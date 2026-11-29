@@ -1,0 +1,48 @@
+export interface Employee {
+  employeeId: string;
+  employeeName: string;
+  photoUrl: string;
+  designation: string;
+  teamName: string;
+  contactNumber: string;
+  email: string;
+  joiningDate: string;
+  employmentStatus: string;
+  reportingManager: string;
+}
+
+export interface EmployeesResponse {
+  ok: boolean;
+  data: Employee[];
+  pagination?: { page: number; pageSize: number; total: number; totalPages: number };
+  lastSyncedAt?: string;
+  error?: string;
+}
+
+export interface MetaResponse {
+  ok: boolean;
+  totalEmployees: number;
+  designations: string[];
+  employmentStatuses: string[];
+  teams: string[];
+  lastSyncedAt?: string;
+  error?: string;
+}
+
+export const DESIGNATIONS = ['Trainee Advisor', 'Executive Advisor', 'Expert Advisor'] as const;
+
+export function initials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+}
+
+export function formatDate(dateStr: string): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
