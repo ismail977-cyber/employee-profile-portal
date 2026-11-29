@@ -9,6 +9,7 @@ export interface Employee {
   joiningDate: string;
   employmentStatus: string;
   reportingManager: string;
+  bloodGroup: string;
 }
 
 export interface EmployeesResponse {
