@@ -57,6 +57,7 @@ export default function EmployeeDetailPage() {
     ['Joining date', formatDate(employee.joiningDate)],
     ['Employment status', employee.employmentStatus],
     ['Reporting manager', employee.reportingManager],
+    ['Blood group', employee.bloodGroup],
   ];
 
   return (
