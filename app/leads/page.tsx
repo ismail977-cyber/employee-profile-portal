@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
 
 type SortKey = 'newest' | 'oldest';
@@ -67,6 +69,17 @@ function deadlineCell(lead: Lead) {
 }
 
 export default function LeadsPage() {
+  const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
+  const role = session?.user?.role;
+  const advisorName = session?.user?.advisorName || '';
+
+  // Sign-in is enforced by middleware too; this keeps the page from
+  // flashing data (or an error) if the session ends mid-visit.
+  useEffect(() => {
+    if (sessionStatus === 'unauthenticated') router.replace('/login');
+  }, [sessionStatus, router]);
+
   const [leads, setLeads] = useState<Lead[]>([]);
   const [stats, setStats] = useState<LeadStats | null>(null);
   const [total, setTotal] = useState(0);
@@ -160,14 +173,15 @@ export default function LeadsPage() {
   );
 
   useEffect(() => {
-    loadAll(false);
-  }, [loadAll]);
+    if (sessionStatus === 'authenticated') loadAll(false);
+  }, [loadAll, sessionStatus]);
 
   // Auto-refresh every 5 minutes.
   useEffect(() => {
+    if (sessionStatus !== 'authenticated') return;
     const t = setInterval(() => loadAll(true), 5 * 60 * 1000);
     return () => clearInterval(t);
-  }, [loadAll]);
+  }, [loadAll, sessionStatus]);
 
   // Reset to page 1 whenever a filter changes.
   useEffect(() => {
@@ -207,6 +221,14 @@ export default function LeadsPage() {
     [stats],
   );
 
+  if (sessionStatus !== 'authenticated') {
+    return (
+      <p className="mt-16 text-center text-sm text-slate-500">
+        {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
+      </p>
+    );
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -215,6 +237,22 @@ export default function LeadsPage() {
           <p className="mt-1 text-sm text-slate-500">
             {stats ? `${stats.total.toLocaleString('en-GB')} leads` : 'Customer Experience Digital Team'} · Live
             data from Google Sheets
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {role === 'team-leader' ? (
+              <span>
+                Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span>{' '}
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                  Team Leader
+                </span>{' '}
+                — viewing all leads
+              </span>
+            ) : (
+              <span>
+                Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span> — showing
+                only your leads{advisorName ? ` (${advisorName})` : ''}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -264,21 +302,23 @@ export default function LeadsPage() {
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           />
         </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Advisor</span>
-          <select
-            value={advisor}
-            onChange={(e) => setAdvisor(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          >
-            <option value="">All advisors</option>
-            {(stats?.advisors || []).map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
+        {role !== 'advisor' && (
+          <label className="block">
+            <span className="text-xs font-medium text-slate-500">Advisor</span>
+            <select
+              value={advisor}
+              onChange={(e) => setAdvisor(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+            >
+              <option value="">All advisors</option>
+              {(stats?.advisors || []).map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Status</span>
           <select
