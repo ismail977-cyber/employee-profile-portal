@@ -30,6 +30,57 @@ export interface MetaResponse {
   error?: string;
 }
 
+export interface Lead {
+  leadId: string;
+  rowNumber: number;
+  submittedAt: string;
+  submittedDate: string;
+  advisorName: string;
+  courseName: string;
+  userName: string;
+  phoneNumber: string;
+  phoneDigits: string;
+  channel: string;
+  status: string;
+  callingStatus: string;
+  remarks: string;
+  followUpNote: string;
+  deadline: string;
+  daysOverdue: number;
+  isOverdue: boolean;
+  isDueToday: boolean;
+}
+
+export interface LeadsResponse {
+  ok: boolean;
+  data: Lead[];
+  pagination?: { page: number; pageSize: number; total: number; totalPages: number };
+  lastSyncedAt?: string;
+  error?: string;
+}
+
+export interface LeadStats {
+  ok: boolean;
+  total: number;
+  purchased: number;
+  pending: number;
+  interested: number;
+  highlyInterested: number;
+  notInterested: number;
+  paymentPending: number;
+  busy: number;
+  notCalled: number;
+  overdue: number;
+  dueToday: number;
+  conversionRate: number;
+  byChannel: Record<string, number>;
+  byStatus: Record<string, number>;
+  advisors: string[];
+  courses: string[];
+  lastSyncedAt?: string;
+  error?: string;
+}
+
 export const DESIGNATIONS = ['Trainee Advisor', 'Executive Advisor', 'Expert Advisor'] as const;
 
 export function initials(name: string): string {
