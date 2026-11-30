@@ -10,6 +10,7 @@ const items = [
   { label: 'KPI Performance', href: '#', soon: true },
   { label: 'Sales Performance', href: '#', soon: true },
   { label: 'Potential Lead Management', href: '/leads', soon: false },
+  { label: 'Analytics', href: '/analytics', soon: false },
   { label: 'Settings', href: '#', soon: true },
 ];
 
