@@ -1,0 +1,411 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
+
+type SortKey = 'newest' | 'oldest';
+type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
+
+const STATUS_OPTIONS = [
+  'Pending',
+  'Interested',
+  'Highly Interested',
+  'Payment Pending',
+  'Purchased',
+  'Not Interested',
+  'Busy',
+  'Not Set',
+];
+
+const CHANNEL_OPTIONS = ['Messenger', 'WhatsApp', 'Live chat'];
+
+const STATUS_BADGE: Record<string, string> = {
+  Purchased: 'bg-emerald-100 text-emerald-800',
+  Pending: 'bg-amber-100 text-amber-800',
+  Interested: 'bg-blue-100 text-blue-800',
+  'Highly Interested': 'bg-violet-100 text-violet-800',
+  'Payment Pending': 'bg-cyan-100 text-cyan-800',
+  'Not Interested': 'bg-red-100 text-red-800',
+  Busy: 'bg-slate-200 text-slate-700',
+  'Not Set': 'bg-slate-100 text-slate-500',
+};
+
+function statusBadge(status: string) {
+  const cls = STATUS_BADGE[status] || 'bg-slate-100 text-slate-600';
+  return (
+    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+      {status}
+    </span>
+  );
+}
+
+function deadlineCell(lead: Lead) {
+  if (!lead.deadline) return <span className="text-slate-400">—</span>;
+  const label = formatDate(lead.deadline);
+  if (lead.isOverdue) {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-red-700">
+        <span className="inline-block h-2 w-2 rounded-full bg-red-500" />
+        {label} · {lead.daysOverdue}d overdue
+      </span>
+    );
+  }
+  if (lead.isDueToday) {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-amber-700">
+        <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+        {label} · Due today
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-slate-700">
+      <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+      {label}
+    </span>
+  );
+}
+
+export default function LeadsPage() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [stats, setStats] = useState<LeadStats | null>(null);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [lastSyncedAt, setLastSyncedAt] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [advisor, setAdvisor] = useState('');
+  const [status, setStatus] = useState('');
+  const [channel, setChannel] = useState('');
+  const [callingStatus, setCallingStatus] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [dueOnly, setDueOnly] = useState(false);
+  const [sort, setSort] = useState<SortKey>('newest');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
+
+  // Debounce the search box so typing does not fire a request per keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await fetch('/api/leadstats');
+      const json = (await res.json()) as LeadStats;
+      if (!res.ok || !json.ok) throw new Error(json.error || `Stats sync failed (HTTP ${res.status}).`);
+      setStats(json);
+      if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load lead statistics.');
+    }
+  }, []);
+
+  const loadLeads = useCallback(
+    async (bypassCache: boolean) => {
+      if (bypassCache) setRefreshing(true);
+      else setLoading(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams({
+          page: String(page),
+          pageSize: String(pageSize),
+          sort,
+        });
+        if (debouncedSearch) qs.set('search', debouncedSearch);
+        if (advisor) qs.set('advisor', advisor);
+        if (status) qs.set('status', status);
+        if (channel) qs.set('channel', channel);
+        if (callingStatus) qs.set('callingStatus', callingStatus);
+        if (overdueOnly) qs.set('overdue', '1');
+        if (dueOnly) qs.set('due', '1');
+        const res = await fetch(`/api/leads?${qs.toString()}`);
+        const json = (await res.json()) as LeadsResponse;
+        if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
+        setLeads(json.data || []);
+        setTotal(json.pagination?.total ?? json.data?.length ?? 0);
+        setTotalPages(json.pagination?.totalPages ?? 1);
+        if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not load leads.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [page, pageSize, sort, debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly],
+  );
+
+  const loadAll = useCallback(
+    (bypassCache: boolean) => {
+      loadStats();
+      loadLeads(bypassCache);
+    },
+    [loadStats, loadLeads],
+  );
+
+  useEffect(() => {
+    loadAll(false);
+  }, [loadAll]);
+
+  // Auto-refresh every 5 minutes.
+  useEffect(() => {
+    const t = setInterval(() => loadAll(true), 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [loadAll]);
+
+  // Reset to page 1 whenever a filter changes.
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, sort, pageSize]);
+
+  function applyKpi(key: KpiKey) {
+    setActiveKpi(key);
+    setStatus('');
+    setCallingStatus('');
+    setOverdueOnly(false);
+    setDueOnly(false);
+    if (key === 'purchased') setStatus('Purchased');
+    else if (key === 'pending') setStatus('Pending');
+    else if (key === 'overdue') setOverdueOnly(true);
+    else if (key === 'dueToday') setDueOnly(true);
+    else if (key === 'notCalled') setCallingStatus('Not Called');
+    else if (key === 'conversion') setStatus('Purchased');
+  }
+
+  const kpis = useMemo(
+    () => [
+      { key: 'total' as KpiKey, label: 'Total Leads', value: stats?.total ?? 0 },
+      { key: 'purchased' as KpiKey, label: 'Purchased', value: stats?.purchased ?? 0 },
+      { key: 'pending' as KpiKey, label: 'Pending', value: stats?.pending ?? 0 },
+      { key: 'overdue' as KpiKey, label: 'Overdue', value: stats?.overdue ?? 0 },
+      { key: 'dueToday' as KpiKey, label: 'Due Today', value: stats?.dueToday ?? 0 },
+      { key: 'notCalled' as KpiKey, label: 'Not Called', value: stats?.notCalled ?? 0 },
+      {
+        key: 'conversion' as KpiKey,
+        label: 'Conversion Rate',
+        value: stats ? `${stats.conversionRate}%` : '—',
+      },
+    ],
+    [stats],
+  );
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Potential Lead Management</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {stats ? `${stats.total.toLocaleString('en-GB')} leads` : 'Customer Experience Digital Team'} · Live
+            data from Google Sheets
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {lastSyncedAt && (
+            <span className="text-xs text-slate-500">
+              Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
+            </span>
+          )}
+          <button
+            onClick={() => loadAll(true)}
+            disabled={refreshing}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          Sync error: {error} Please try Refresh again.
+        </div>
+      )}
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+        {kpis.map((kpi) => (
+          <button
+            key={kpi.key}
+            onClick={() => applyKpi(kpi.key)}
+            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-500 ${
+              activeKpi === kpi.key ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200'
+            }`}
+          >
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{kpi.label}</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{kpi.value}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
+        <label className="block lg:col-span-2">
+          <span className="text-xs font-medium text-slate-500">Search by name / phone / course</span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="e.g. Anika, 017…, HSC 27"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-slate-500">Advisor</span>
+          <select
+            value={advisor}
+            onChange={(e) => setAdvisor(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="">All advisors</option>
+            {(stats?.advisors || []).map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-slate-500">Status</span>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="">All statuses</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-slate-500">Channel</span>
+          <select
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="">All channels</option>
+            {CHANNEL_OPTIONS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-slate-500">Sort</span>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortKey)}
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <label className="flex items-end gap-2 pb-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={overdueOnly}
+            onChange={(e) => {
+              setOverdueOnly(e.target.checked);
+              if (e.target.checked) setActiveKpi('overdue');
+            }}
+            className="h-4 w-4 accent-brand-600"
+          />
+          Overdue only
+        </label>
+      </div>
+
+      {loading ? (
+        <p className="mt-8 text-center text-sm text-slate-500">Loading leads…</p>
+      ) : leads.length === 0 ? (
+        <p className="mt-8 text-center text-sm text-slate-500">No leads match these filters.</p>
+      ) : (
+        <>
+          <p className="mt-6 text-sm text-slate-500">
+            Showing {leads.length} of {total.toLocaleString('en-GB')} leads · Page {page} of {totalPages}
+          </p>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table className="w-full min-w-[960px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-4 py-3 font-medium">Lead ID</th>
+                  <th className="px-4 py-3 font-medium">Submission Date</th>
+                  <th className="px-4 py-3 font-medium">Advisor</th>
+                  <th className="px-4 py-3 font-medium">Course</th>
+                  <th className="px-4 py-3 font-medium">Phone</th>
+                  <th className="px-4 py-3 font-medium">Channel</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Calling Status</th>
+                  <th className="px-4 py-3 font-medium">Follow-up Deadline</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leads.map((lead) => (
+                  <tr key={lead.leadId} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                      {lead.submittedDate ? formatDate(lead.submittedDate) : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">{lead.advisorName || '—'}</td>
+                    <td className="max-w-[220px] truncate px-4 py-3 text-slate-700" title={lead.courseName}>
+                      {lead.courseName || '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.phoneNumber || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.channel || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{statusBadge(lead.status)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.callingStatus}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{deadlineCell(lead)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              Rows per page
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-brand-500"
+              >
+                {[10, 25, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                disabled={page <= 1}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <span className="text-sm text-slate-600">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                disabled={page >= totalPages}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
