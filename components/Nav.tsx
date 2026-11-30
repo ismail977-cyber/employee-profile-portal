@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { signOut, useSession } from 'next-auth/react';
 
 const items = [
   { label: 'Dashboard', href: '#', soon: true },
@@ -14,6 +15,7 @@ const items = [
 
 export default function Nav() {
   const pathname = usePathname();
+  const { data: session, status } = useSession();
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -47,6 +49,35 @@ export default function Nav() {
             </span>
           ))}
         </nav>
+        <div className="ml-auto flex items-center gap-3 text-sm">
+          {status === 'authenticated' && session?.user ? (
+            <>
+              <span className="hidden text-slate-600 sm:inline">
+                {session.user.name || session.user.email}
+                {session.user.role === 'team-leader' && (
+                  <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                    Team Leader
+                  </span>
+                )}
+              </span>
+              <button
+                onClick={() => signOut({ callbackUrl: '/' })}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            status !== 'loading' && (
+              <Link
+                href="/login"
+                className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700"
+              >
+                Sign in
+              </Link>
+            )
+          )}
+        </div>
       </div>
     </header>
   );
