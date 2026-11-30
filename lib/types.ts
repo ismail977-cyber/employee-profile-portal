@@ -106,6 +106,40 @@ export interface LeadStats {
   error?: string;
 }
 
+export interface AdvisorCounts {
+  total: number;
+  purchased: number;
+  pending: number;
+  interested: number;
+  highlyInterested: number;
+  notInterested: number;
+  paymentPending: number;
+  busy: number;
+  notSet: number;
+  notCalled: number;
+  contacted: number;
+  overdue: number;
+  dueToday: number;
+  conversionRate: number;
+  contactRate: number;
+  overdueRate: number;
+}
+
+export interface AdvisorStatRow extends AdvisorCounts {
+  advisorName: string;
+  isUnassigned: boolean;
+}
+
+export interface AdvisorStatsResponse {
+  ok: boolean;
+  role?: string;
+  rows: AdvisorStatRow[];
+  totals: AdvisorCounts | null;
+  unassigned: number;
+  lastSyncedAt?: string;
+  error?: string;
+}
+
 export const DESIGNATIONS = ['Trainee Advisor', 'Executive Advisor', 'Expert Advisor'] as const;
 
 export function initials(name: string): string {
