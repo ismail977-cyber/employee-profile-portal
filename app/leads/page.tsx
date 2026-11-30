@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
 
 type SortKey = 'newest' | 'oldest';
@@ -89,6 +89,10 @@ export default function LeadsPage() {
   const [pageSize, setPageSize] = useState(50);
   const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
 
+  // Guards against out-of-order responses: when filters change quickly,
+  // an older (slower) fetch must never overwrite the newest results.
+  const leadsRequestId = useRef(0);
+
   // Debounce the search box so typing does not fire a request per keystroke.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -109,6 +113,7 @@ export default function LeadsPage() {
 
   const loadLeads = useCallback(
     async (bypassCache: boolean) => {
+      const requestId = ++leadsRequestId.current;
       if (bypassCache) setRefreshing(true);
       else setLoading(true);
       setError('');
@@ -127,16 +132,20 @@ export default function LeadsPage() {
         if (dueOnly) qs.set('due', '1');
         const res = await fetch(`/api/leads?${qs.toString()}`);
         const json = (await res.json()) as LeadsResponse;
+        if (requestId !== leadsRequestId.current) return; // a newer request is already in flight
         if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
         setLeads(json.data || []);
         setTotal(json.pagination?.total ?? json.data?.length ?? 0);
         setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
       } catch (e) {
+        if (requestId !== leadsRequestId.current) return;
         setError(e instanceof Error ? e.message : 'Could not load leads.');
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === leadsRequestId.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [page, pageSize, sort, debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly],
@@ -179,14 +188,16 @@ export default function LeadsPage() {
     else if (key === 'conversion') setStatus('Purchased');
   }
 
+  // While statistics are still loading, show "—" instead of 0 so the
+  // cards never display a misleading zero.
   const kpis = useMemo(
     () => [
-      { key: 'total' as KpiKey, label: 'Total Leads', value: stats?.total ?? 0 },
-      { key: 'purchased' as KpiKey, label: 'Purchased', value: stats?.purchased ?? 0 },
-      { key: 'pending' as KpiKey, label: 'Pending', value: stats?.pending ?? 0 },
-      { key: 'overdue' as KpiKey, label: 'Overdue', value: stats?.overdue ?? 0 },
-      { key: 'dueToday' as KpiKey, label: 'Due Today', value: stats?.dueToday ?? 0 },
-      { key: 'notCalled' as KpiKey, label: 'Not Called', value: stats?.notCalled ?? 0 },
+      { key: 'total' as KpiKey, label: 'Total Leads', value: stats ? stats.total : '—' },
+      { key: 'purchased' as KpiKey, label: 'Purchased', value: stats ? stats.purchased : '—' },
+      { key: 'pending' as KpiKey, label: 'Pending', value: stats ? stats.pending : '—' },
+      { key: 'overdue' as KpiKey, label: 'Overdue', value: stats ? stats.overdue : '—' },
+      { key: 'dueToday' as KpiKey, label: 'Due Today', value: stats ? stats.dueToday : '—' },
+      { key: 'notCalled' as KpiKey, label: 'Not Called', value: stats ? stats.notCalled : '—' },
       {
         key: 'conversion' as KpiKey,
         label: 'Conversion Rate',
@@ -331,6 +342,7 @@ export default function LeadsPage() {
         <>
           <p className="mt-6 text-sm text-slate-500">
             Showing {leads.length} of {total.toLocaleString('en-GB')} leads · Page {page} of {totalPages}
+            {loading && <span className="ml-2 text-slate-400">Updating…</span>}
           </p>
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table className="w-full min-w-[960px] text-left text-sm">
