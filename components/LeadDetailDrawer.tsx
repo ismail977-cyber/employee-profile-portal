@@ -1,0 +1,364 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  formatDate,
+  type Lead,
+  type LeadHistoryEntry,
+  type LeadHistoryResponse,
+} from '@/lib/types';
+
+const EDIT_STATUS_OPTIONS = [
+  'Pending',
+  'Interested',
+  'Highly Interested',
+  'Payment Pending',
+  'Purchased',
+  'Not Interested',
+  'Busy',
+];
+
+const CALLING_STATUS_OPTIONS = [
+  'Not Called',
+  '1st Call Done',
+  '2nd Call Done',
+  'No Answer',
+  'Not Reachable',
+  'Not Interested',
+  'Switched Off',
+  'Purchased',
+];
+
+function changedFields(entry: LeadHistoryEntry): { label: string; from: string; to: string }[] {
+  const out: { label: string; from: string; to: string }[] = [];
+  if (entry.oldStatus !== entry.newStatus)
+    out.push({ label: 'Lead Status', from: entry.oldStatus || '—', to: entry.newStatus });
+  if (entry.oldCallingStatus !== entry.newCallingStatus)
+    out.push({ label: 'Calling Status', from: entry.oldCallingStatus || '—', to: entry.newCallingStatus });
+  if (entry.oldRemarks !== entry.newRemarks)
+    out.push({ label: 'Remarks', from: entry.oldRemarks || '—', to: entry.newRemarks });
+  if (entry.oldFollowUpNote !== entry.newFollowUpNote)
+    out.push({ label: 'Follow-up Note', from: entry.oldFollowUpNote || '—', to: entry.newFollowUpNote });
+  return out;
+}
+
+function formatTimestamp(ts: string): string {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export default function LeadDetailDrawer({
+  leadId,
+  onClose,
+  onSaved,
+}: {
+  leadId: string;
+  onClose: () => void;
+  onSaved: (updated: Lead) => void;
+}) {
+  const [lead, setLead] = useState<Lead | null>(null);
+  const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [status, setStatus] = useState('');
+  const [callingStatus, setCallingStatus] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [followUpNote, setFollowUpNote] = useState('');
+  const [touched, setTouched] = useState({ status: false, callingStatus: false, remarks: false, followUpNote: false });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveSuccess, setSaveSuccess] = useState('');
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}/history`);
+      const json = (await res.json()) as LeadHistoryResponse;
+      if (!res.ok || !json.ok) throw new Error(json.error || `History sync failed (HTTP ${res.status}).`);
+      setHistory(json.data || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load follow-up history.');
+    }
+  }, [leadId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`);
+        const json = (await res.json()) as { ok: boolean; data?: Lead; error?: string };
+        if (cancelled) return;
+        if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Lead sync failed (HTTP ${res.status}).`);
+        const l = json.data;
+        setLead(l);
+        setStatus(l.status);
+        setCallingStatus(l.callingStatus);
+        setRemarks(l.remarks || '');
+        setFollowUpNote(l.followUpNote || '');
+        setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
+        await loadHistory();
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load this lead.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [leadId, loadHistory]);
+
+  // Close on Escape.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  async function save() {
+    if (!lead) return;
+    const body: Record<string, string> = {};
+    if (touched.status) body.status = status;
+    if (touched.callingStatus) body.callingStatus = callingStatus;
+    if (touched.remarks) body.remarks = remarks;
+    if (touched.followUpNote) body.followUpNote = followUpNote;
+    if (Object.keys(body).length === 0) {
+      setSaveSuccess('No changes to save.');
+      return;
+    }
+    setSaving(true);
+    setSaveError('');
+    setSaveSuccess('');
+    try {
+      const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json()) as { ok: boolean; changed?: boolean; data?: Lead; error?: string };
+      if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
+      setLead(json.data);
+      setStatus(json.data.status);
+      setCallingStatus(json.data.callingStatus);
+      setRemarks(json.data.remarks || '');
+      setFollowUpNote(json.data.followUpNote || '');
+      setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
+      setSaveSuccess(json.changed ? 'Saved to the sheet.' : 'No changes to save.');
+      await loadHistory();
+      onSaved(json.data);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save this lead.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const selectClass =
+    'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 disabled:opacity-60';
+  const inputClass =
+    'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500';
+
+  return (
+    <div className="fixed inset-0 z-50" role="dialog" aria-label="Lead details">
+      <button aria-label="Close lead details" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
+      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">{lead ? lead.userName || lead.leadId : leadId}</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {leadId}
+              {lead?.submittedDate ? ` · Submitted ${formatDate(lead.submittedDate)}` : ''}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {loading ? (
+            <p className="mt-4 text-center text-sm text-slate-500">Loading lead…</p>
+          ) : error || !lead ? (
+            <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {error || 'Lead not found.'}
+            </p>
+          ) : (
+            <>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Advisor</dt>
+                  <dd className="mt-0.5 text-slate-800">{lead.advisorName || 'Unassigned'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Course</dt>
+                  <dd className="mt-0.5 text-slate-800">{lead.courseName || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Phone</dt>
+                  <dd className="mt-0.5 text-slate-800">{lead.phoneNumber || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Channel</dt>
+                  <dd className="mt-0.5 text-slate-800">{lead.channel || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Follow-up Deadline</dt>
+                  <dd className="mt-0.5 text-slate-800">
+                    {lead.deadline ? formatDate(lead.deadline) : '—'}
+                    {lead.isOverdue ? ` · ${lead.daysOverdue}d overdue` : lead.isDueToday ? ' · Due today' : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Lead ID</dt>
+                  <dd className="mt-0.5 text-slate-800">{lead.leadId}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-6 space-y-4 border-t border-slate-200 pt-5">
+                <h3 className="text-sm font-semibold text-slate-900">Update follow-up</h3>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-500">Lead Status</span>
+                  <select
+                    value={status}
+                    disabled={saving}
+                    onChange={(e) => {
+                      setStatus(e.target.value);
+                      setTouched((t) => ({ ...t, status: true }));
+                    }}
+                    className={selectClass}
+                  >
+                    {lead.status === 'Not Set' && (
+                      <option value="Not Set" disabled>
+                        Not Set — choose a status
+                      </option>
+                    )}
+                    {EDIT_STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-500">Calling Status</span>
+                  <select
+                    value={callingStatus}
+                    disabled={saving}
+                    onChange={(e) => {
+                      setCallingStatus(e.target.value);
+                      setTouched((t) => ({ ...t, callingStatus: true }));
+                    }}
+                    className={selectClass}
+                  >
+                    {lead.callingStatus === 'Not Set' && (
+                      <option value="Not Set" disabled>
+                        Not Set — choose a calling status
+                      </option>
+                    )}
+                    {CALLING_STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-500">Remarks</span>
+                  <textarea
+                    value={remarks}
+                    rows={3}
+                    disabled={saving}
+                    onChange={(e) => {
+                      setRemarks(e.target.value);
+                      setTouched((t) => ({ ...t, remarks: true }));
+                    }}
+                    placeholder="Add a remark for this lead…"
+                    className={inputClass}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-500">Follow-up Calls Note</span>
+                  <textarea
+                    value={followUpNote}
+                    rows={3}
+                    disabled={saving}
+                    onChange={(e) => {
+                      setFollowUpNote(e.target.value);
+                      setTouched((t) => ({ ...t, followUpNote: true }));
+                    }}
+                    placeholder="What happened on the call…"
+                    className={inputClass}
+                  />
+                </label>
+                {saveError && (
+                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                    {saveError}
+                  </p>
+                )}
+                {saveSuccess && (
+                  <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                    {saveSuccess}
+                  </p>
+                )}
+                <button
+                  onClick={save}
+                  disabled={saving}
+                  className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {saving ? 'Saving…' : 'Save to sheet'}
+                </button>
+                <p className="text-xs text-slate-500">
+                  Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
+                  Earlier entries are never changed.
+                </p>
+              </div>
+
+              <div className="mt-6 border-t border-slate-200 pt-5">
+                <h3 className="text-sm font-semibold text-slate-900">Follow-up history</h3>
+                {history.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-500">No follow-up updates yet for this lead.</p>
+                ) : (
+                  <ol className="mt-3 space-y-4">
+                    {history.map((entry, i) => {
+                      const changes = changedFields(entry);
+                      return (
+                        <li key={`${entry.timestamp}-${i}`} className="border-l-2 border-brand-200 pl-3">
+                          <p className="text-xs text-slate-500">
+                            {formatTimestamp(entry.timestamp)} · {entry.updatedByName || entry.updatedByEmail}
+                            {entry.role === 'team-leader' ? ' · Team Leader' : ''}
+                          </p>
+                          {changes.length === 0 ? (
+                            <p className="mt-1 text-sm text-slate-600">Saved with no changes.</p>
+                          ) : (
+                            <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                              {changes.map((c) => (
+                                <li key={c.label}>
+                                  <span className="font-medium">{c.label}:</span>{' '}
+                                  <span className="text-slate-500">{c.from}</span> →{' '}
+                                  <span className="font-medium">{c.to}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
