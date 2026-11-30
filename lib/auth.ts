@@ -5,12 +5,15 @@ import { callAppsScript } from '@/lib/appscript';
 /**
  * Google Sign-In for the Potential Lead Management module.
  *
- * - Only @10minuteschool.com Google accounts can sign in.
- * - The Apps Script `auth` action checks the email against the Employee
- *   Database sheet (server-side) and returns the role:
+ * Any Google account can attempt sign-in (advisors use personal Gmail
+ * accounts, e.g. name.10ms@gmail.com — NOT @10minuteschool.com).
+ * Authorization is decided ONLY by the Apps Script `auth` action, which
+ * checks the email against the Employee Database sheet (server-side)
+ * and returns the role:
  *     team-leader — ismail@10minuteschool.com (Admin / Team Leader, sees all leads)
  *     advisor    — an advisor row in the Employee Database sheet (sees only own leads)
- * - Any other email is rejected at sign-in.
+ * Any other email is rejected at sign-in: the sheet is the allowlist,
+ * so removing the domain check does not let outsiders in.
  * - The role and advisor name are stored in the JWT so API routes and the
  *   leads page can enforce them without another lookup on every request.
  *   The Apps Script leads endpoints re-derive the role from the email on
@@ -32,7 +35,11 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user }) {
       const email = (user.email || '').trim().toLowerCase();
-      if (!email.endsWith('@10minuteschool.com')) return false;
+      if (!email) return false;
+      // No domain check here on purpose: advisors sign in with personal
+      // Gmail accounts. The Apps Script `auth` action below is the only
+      // gate — it allows only emails listed in the Employee Database
+      // sheet (or the admin list) and rejects everyone else.
       try {
         const { json } = await callAppsScript({ action: 'auth', email });
         const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
