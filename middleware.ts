@@ -1,5 +1,5 @@
 export { default } from 'next-auth/middleware';
 
 export const config = {
-  matcher: ['/leads', '/api/leads', '/api/leadstats', '/api/lead/:path*'],
+  matcher: ['/leads', '/analytics', '/api/leads', '/api/leadstats', '/api/lead/:path*', '/api/advisor-stats'],
 };
