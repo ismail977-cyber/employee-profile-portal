@@ -59,6 +59,30 @@ export interface LeadsResponse {
   error?: string;
 }
 
+export interface LeadHistoryEntry {
+  timestamp: string;
+  leadId: string;
+  rowNumber: number;
+  updatedByEmail: string;
+  updatedByName: string;
+  role: string;
+  oldStatus: string;
+  newStatus: string;
+  oldCallingStatus: string;
+  newCallingStatus: string;
+  oldRemarks: string;
+  newRemarks: string;
+  oldFollowUpNote: string;
+  newFollowUpNote: string;
+}
+
+export interface LeadHistoryResponse {
+  ok: boolean;
+  data: LeadHistoryEntry[];
+  lastSyncedAt?: string;
+  error?: string;
+}
+
 export interface LeadStats {
   ok: boolean;
   total: number;
@@ -72,6 +96,7 @@ export interface LeadStats {
   notCalled: number;
   overdue: number;
   dueToday: number;
+  unassigned: number;
   conversionRate: number;
   byChannel: Record<string, number>;
   byStatus: Record<string, number>;
