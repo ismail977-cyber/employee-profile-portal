@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
+import LeadDetailDrawer from '@/components/LeadDetailDrawer';
 
 type SortKey = 'newest' | 'oldest';
 type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
@@ -20,6 +21,10 @@ const STATUS_OPTIONS = [
 ];
 
 const CHANNEL_OPTIONS = ['Messenger', 'WhatsApp', 'Live chat'];
+
+// Special Advisor-filter value: Team Leader only, shows leads whose
+// advisor name matches nobody in the Employee Database sheet (or is blank).
+const UNASSIGNED_VALUE = '__unassigned__';
 
 const STATUS_BADGE: Record<string, string> = {
   Purchased: 'bg-emerald-100 text-emerald-800',
@@ -101,6 +106,7 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
 
   // Guards against out-of-order responses: when filters change quickly,
   // an older (slower) fetch must never overwrite the newest results.
@@ -137,7 +143,8 @@ export default function LeadsPage() {
           sort,
         });
         if (debouncedSearch) qs.set('search', debouncedSearch);
-        if (advisor) qs.set('advisor', advisor);
+        if (advisor === UNASSIGNED_VALUE) qs.set('unassigned', '1');
+        else if (advisor) qs.set('advisor', advisor);
         if (status) qs.set('status', status);
         if (channel) qs.set('channel', channel);
         if (callingStatus) qs.set('callingStatus', callingStatus);
@@ -311,6 +318,9 @@ export default function LeadsPage() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
             >
               <option value="">All advisors</option>
+              <option value={UNASSIGNED_VALUE}>
+                Unassigned leads{stats?.unassigned ? ` (${stats.unassigned})` : ''}
+              </option>
               {(stats?.advisors || []).map((a) => (
                 <option key={a} value={a}>
                   {a}
@@ -401,7 +411,12 @@ export default function LeadsPage() {
               </thead>
               <tbody>
                 {leads.map((lead) => (
-                  <tr key={lead.leadId} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                  <tr
+                    key={lead.leadId}
+                    onClick={() => setSelectedLeadId(lead.leadId)}
+                    title="Click to view and update this lead"
+                    className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
+                  >
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-700">
                       {lead.submittedDate ? formatDate(lead.submittedDate) : '—'}
@@ -457,6 +472,16 @@ export default function LeadsPage() {
             </div>
           </div>
         </>
+      )}
+      {selectedLeadId && (
+        <LeadDetailDrawer
+          leadId={selectedLeadId}
+          onClose={() => setSelectedLeadId(null)}
+          onSaved={(updated) => {
+            setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
+            loadStats();
+          }}
+        />
       )}
     </div>
   );
