@@ -110,6 +110,25 @@ export default function LeadsPage() {
   const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
+  // Hover tooltip: which lead the mouse is over, and the tooltip element
+  // itself. The tooltip is a fixed-position div rendered at the end of the
+  // page (never clipped by the table's scroll container); its position is
+  // written straight to the element on mouse move so hovering does not
+  // re-render the whole lead list.
+  const [hoveredLead, setHoveredLead] = useState<Lead | null>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+
+  const moveTooltip = (e: React.MouseEvent) => {
+    const el = tooltipRef.current;
+    if (!el) return;
+    const width = el.offsetWidth || 320;
+    const height = el.offsetHeight || 140;
+    const left = Math.min(e.clientX + 14, window.innerWidth - width - 8);
+    const top = Math.min(e.clientY + 16, window.innerHeight - height - 8);
+    el.style.left = `${Math.max(left, 8)}px`;
+    el.style.top = `${Math.max(top, 8)}px`;
+  };
+
   // Guards against out-of-order responses: when filters change quickly,
   // an older (slower) fetch must never overwrite the newest results.
   const leadsRequestId = useRef(0);
@@ -445,7 +464,9 @@ export default function LeadsPage() {
                   <tr
                     key={lead.leadId}
                     onClick={() => setSelectedLead(lead)}
-                    title="Click to view and update this lead"
+                    onMouseEnter={() => setHoveredLead(lead)}
+                    onMouseMove={moveTooltip}
+                    onMouseLeave={() => setHoveredLead(null)}
                     className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
                   >
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId}</td>
@@ -503,6 +524,31 @@ export default function LeadsPage() {
             </div>
           </div>
         </>
+      )}
+      {/* Hover tooltip: shows the row's Remarks and Follow-up Note next to
+          the mouse. Rendered here (outside the table's scroll container)
+          so it is never clipped, and pointer-events-none so it never
+          blocks the row click that opens the detail drawer. */}
+      {hoveredLead && (
+        <div
+          ref={tooltipRef}
+          role="tooltip"
+          className="pointer-events-none fixed left-0 top-0 z-50 w-80 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-lg"
+        >
+          <p className="font-semibold text-slate-900">
+            {hoveredLead.leadId}
+            {hoveredLead.userName ? ` · ${hoveredLead.userName}` : ''}
+          </p>
+          <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">Remarks</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-slate-700">
+            {hoveredLead.remarks || 'No remarks yet'}
+          </p>
+          <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">Follow-up Note</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-slate-700">
+            {hoveredLead.followUpNote || 'No follow-up note yet'}
+          </p>
+          <p className="mt-2 text-xs text-slate-400">Click the row to view and update this lead</p>
+        </div>
       )}
       {selectedLead && (
         <LeadDetailDrawer
