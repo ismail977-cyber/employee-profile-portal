@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
+import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 const items = [
   { label: 'Dashboard', href: '#', soon: true },
@@ -51,6 +52,7 @@ export default function Nav() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
+          <ThemeSwitcher />
           {status === 'authenticated' && session?.user ? (
             <>
               <span className="hidden text-slate-600 sm:inline">
