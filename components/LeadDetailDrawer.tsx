@@ -49,68 +49,86 @@ function formatTimestamp(ts: string): string {
   return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+// The leads list already holds every field this drawer shows, so the page
+// passes the clicked row as `initialLead` and the drawer opens instantly —
+// it never waits on a lead fetch to render. Only the follow-up history is
+// fetched after open, in the background, and it never blocks the drawer.
+// `initialLead` is optional: when it is missing (e.g. a deep link), the
+// drawer falls back to fetching the lead first.
 export default function LeadDetailDrawer({
   leadId,
+  initialLead,
   onClose,
   onSaved,
 }: {
   leadId: string;
+  initialLead?: Lead | null;
   onClose: () => void;
   onSaved: (updated: Lead) => void;
 }) {
-  const [lead, setLead] = useState<Lead | null>(null);
+  const [lead, setLead] = useState<Lead | null>(initialLead || null);
   const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [loading, setLoading] = useState(!initialLead);
   const [error, setError] = useState('');
 
-  const [status, setStatus] = useState('');
-  const [callingStatus, setCallingStatus] = useState('');
-  const [remarks, setRemarks] = useState('');
-  const [followUpNote, setFollowUpNote] = useState('');
+  const [status, setStatus] = useState(initialLead ? initialLead.status : '');
+  const [callingStatus, setCallingStatus] = useState(initialLead ? initialLead.callingStatus : '');
+  const [remarks, setRemarks] = useState(initialLead ? initialLead.remarks || '' : '');
+  const [followUpNote, setFollowUpNote] = useState(initialLead ? initialLead.followUpNote || '' : '');
   const [touched, setTouched] = useState({ status: false, callingStatus: false, remarks: false, followUpNote: false });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
 
   const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError('');
     try {
       const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}/history`);
       const json = (await res.json()) as LeadHistoryResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `History sync failed (HTTP ${res.status}).`);
       setHistory(json.data || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load follow-up history.');
+      setHistoryError(e instanceof Error ? e.message : 'Could not load follow-up history.');
+    } finally {
+      setHistoryLoading(false);
     }
   }, [leadId]);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`);
-        const json = (await res.json()) as { ok: boolean; data?: Lead; error?: string };
-        if (cancelled) return;
-        if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Lead sync failed (HTTP ${res.status}).`);
-        const l = json.data;
-        setLead(l);
-        setStatus(l.status);
-        setCallingStatus(l.callingStatus);
-        setRemarks(l.remarks || '');
-        setFollowUpNote(l.followUpNote || '');
-        setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
-        await loadHistory();
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load this lead.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    // History loads in the background; it never blocks the drawer.
+    loadHistory();
+    // Only fetch the lead itself when the list row was not passed in.
+    if (!initialLead) {
+      (async () => {
+        setLoading(true);
+        setError('');
+        try {
+          const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`);
+          const json = (await res.json()) as { ok: boolean; data?: Lead; error?: string };
+          if (cancelled) return;
+          if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Lead sync failed (HTTP ${res.status}).`);
+          const l = json.data;
+          setLead(l);
+          setStatus(l.status);
+          setCallingStatus(l.callingStatus);
+          setRemarks(l.remarks || '');
+          setFollowUpNote(l.followUpNote || '');
+          setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
+        } catch (e) {
+          if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load this lead.');
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+    }
     return () => {
       cancelled = true;
     };
-  }, [leadId, loadHistory]);
+  }, [leadId, initialLead, loadHistory]);
 
   // Close on Escape.
   useEffect(() => {
@@ -324,7 +342,11 @@ export default function LeadDetailDrawer({
 
               <div className="mt-6 border-t border-slate-200 pt-5">
                 <h3 className="text-sm font-semibold text-slate-900">Follow-up history</h3>
-                {history.length === 0 ? (
+                {historyLoading ? (
+                  <p className="mt-2 text-sm text-slate-500">Loading history…</p>
+                ) : historyError ? (
+                  <p className="mt-2 text-sm text-slate-500">{historyError}</p>
+                ) : history.length === 0 ? (
                   <p className="mt-2 text-sm text-slate-500">No follow-up updates yet for this lead.</p>
                 ) : (
                   <ol className="mt-3 space-y-4">
