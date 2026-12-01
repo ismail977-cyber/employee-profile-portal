@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from 'react';
 
-export type PortalTheme = 'light' | 'dark' | 'blue';
+export type PortalTheme = 'light' | 'dark' | 'blue' | 'brand';
 
 const THEMES: { id: PortalTheme; label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
   { id: 'blue', label: 'Blue' },
+  { id: 'brand', label: 'Brand' },
 ];
 
 const STORAGE_KEY = 'portal-theme';
@@ -30,7 +31,7 @@ function saveTheme(next: PortalTheme) {
 }
 
 /**
- * Light / Dark / Blue theme switcher shown in the Nav on every page.
+ * Light / Dark / Blue / Brand theme switcher shown in the Nav on every page.
  * The choice is saved in localStorage, so each advisor keeps their own
  * theme on their own device. The active theme is applied as
  * data-theme on <html>; see app/globals.css for the theme variables.
@@ -42,7 +43,7 @@ export default function ThemeSwitcher() {
   // localStorage; read it back so the switcher matches on first render.
   useEffect(() => {
     const current = document.documentElement.getAttribute('data-theme');
-    if (current === 'dark' || current === 'blue' || current === 'light') {
+    if (current === 'dark' || current === 'blue' || current === 'brand' || current === 'light') {
       setTheme(current);
     }
   }, []);
