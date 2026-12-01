@@ -102,6 +102,8 @@ export default function LeadsPage() {
   const [callingStatus, setCallingStatus] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [dueOnly, setDueOnly] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [sort, setSort] = useState<SortKey>('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -150,6 +152,8 @@ export default function LeadsPage() {
         if (callingStatus) qs.set('callingStatus', callingStatus);
         if (overdueOnly) qs.set('overdue', '1');
         if (dueOnly) qs.set('due', '1');
+        if (dateFrom) qs.set('dateFrom', dateFrom);
+        if (dateTo) qs.set('dateTo', dateTo);
         const res = await fetch(`/api/leads?${qs.toString()}`);
         const json = (await res.json()) as LeadsResponse;
         if (requestId !== leadsRequestId.current) return; // a newer request is already in flight
@@ -168,7 +172,7 @@ export default function LeadsPage() {
         }
       }
     },
-    [page, pageSize, sort, debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly],
+    [page, pageSize, sort, debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, dateFrom, dateTo],
   );
 
   const loadAll = useCallback(
@@ -193,7 +197,7 @@ export default function LeadsPage() {
   // Reset to page 1 whenever a filter changes.
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, sort, pageSize]);
+  }, [debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, sort, pageSize, dateFrom, dateTo]);
 
   function applyKpi(key: KpiKey) {
     setActiveKpi(key);
@@ -201,6 +205,8 @@ export default function LeadsPage() {
     setCallingStatus('');
     setOverdueOnly(false);
     setDueOnly(false);
+    setDateFrom('');
+    setDateTo('');
     if (key === 'purchased') setStatus('Purchased');
     else if (key === 'pending') setStatus('Pending');
     else if (key === 'overdue') setOverdueOnly(true);
@@ -360,6 +366,26 @@ export default function LeadsPage() {
           </select>
         </label>
         <label className="block">
+          <span className="text-xs font-medium text-slate-500">From date</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            title="Filter by submission date, from this day"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-slate-500">To date</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            title="Filter by submission date, up to this day"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+          />
+        </label>
+        <label className="block">
           <span className="text-xs font-medium text-slate-500">Sort</span>
           <select
             value={sort}
@@ -383,6 +409,11 @@ export default function LeadsPage() {
           Overdue only
         </label>
       </div>
+      {dateFrom && dateTo && dateFrom > dateTo && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          From date is after To date — no leads can match. Please swap the dates.
+        </p>
+      )}
 
       {loading ? (
         <p className="mt-8 text-center text-sm text-slate-500">Loading leads…</p>
