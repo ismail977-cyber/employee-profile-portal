@@ -2,6 +2,146 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+/*
+ * Portal themes: Light (default), Dark, Blue.
+ * The active theme is set on <html> as data-theme="light" | "dark" | "blue"
+ * by the inline script in app/layout.tsx (read from localStorage before
+ * paint) and by components/ThemeSwitcher.tsx. Each theme only redefines
+ * the CSS variables below; the mapping rules further down re-point the
+ * Tailwind color utilities the portal already uses at those variables,
+ * so no page needs to be rewritten to support a new theme.
+ */
+:root,
+[data-theme='light'] {
+  --page-bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #334155;
+  --text-3: #64748b;
+  --text-muted: #94a3b8;
+  --accent: #4338ca;
+  --accent-strong: #3730a3;
+  --accent-soft: #eef2ff;
+  --accent-text: #3730a3;
+  --accent-border: #4f46e5;
+  color-scheme: light;
 }
+
+[data-theme='dark'] {
+  --page-bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #334155;
+  --surface-3: #475569;
+  --border: #334155;
+  --border-strong: #475569;
+  --text: #f1f5f9;
+  --text-2: #cbd5e1;
+  --text-3: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #6366f1;
+  --accent-strong: #4f46e5;
+  --accent-soft: #312e81;
+  --accent-text: #a5b4fc;
+  --accent-border: #818cf8;
+  color-scheme: dark;
+}
+
+[data-theme='blue'] {
+  --page-bg: #eff6ff;
+  --surface: #ffffff;
+  --surface-2: #dbeafe;
+  --surface-3: #bfdbfe;
+  --border: #bfdbfe;
+  --border-strong: #93c5fd;
+  --text: #172554;
+  --text-2: #1e3a8a;
+  --text-3: #4a6b8a;
+  --text-muted: #7aa0c4;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --accent-text: #1e40af;
+  --accent-border: #3b82f6;
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--page-bg);
+  color: var(--text);
+  @apply antialiased;
+}
+
+/*
+ * Theme mapping. These rules are unlayered, so they win over Tailwind's
+ * layered utilities. Every color utility used anywhere in app/ or
+ * components/ is listed here, so switching themes recolors the whole
+ * portal: home, employee profile, leads, analytics, login, drawer, nav.
+ */
+
+/* Neutral surfaces, text and borders */
+.bg-white { background-color: var(--surface); }
+.bg-slate-50 { background-color: var(--page-bg); }
+.bg-slate-100 { background-color: var(--surface-2); }
+.bg-slate-200 { background-color: var(--surface-3); }
+.text-slate-900 { color: var(--text); }
+.text-slate-800 { color: var(--text); }
+.text-slate-700 { color: var(--text-2); }
+.text-slate-600 { color: var(--text-2); }
+.text-slate-500 { color: var(--text-3); }
+.text-slate-400 { color: var(--text-muted); }
+.border-slate-200 { border-color: var(--border); }
+.border-slate-300 { border-color: var(--border-strong); }
+.border-slate-100 { border-color: var(--border); }
+.hover\:bg-slate-50:hover { background-color: var(--surface-2); }
+.hover\:text-slate-900:hover { color: var(--text); }
+.hover\:text-slate-800:hover { color: var(--text); }
+
+/* Brand / accent (indigo in Light and Dark, blue in Blue theme) */
+.bg-brand-50 { background-color: var(--accent-soft); }
+.bg-brand-500 { background-color: var(--accent); }
+.bg-brand-600 { background-color: var(--accent); }
+.bg-brand-700 { background-color: var(--accent-strong); }
+.hover\:bg-brand-700:hover { background-color: var(--accent-strong); }
+.text-brand-600 { color: var(--accent-text); }
+.text-brand-700 { color: var(--accent-text); }
+.border-brand-500 { border-color: var(--accent-border); }
+.border-brand-200 { border-color: var(--accent-soft); }
+.border-brand-600 { border-color: var(--accent); }
+.focus\:border-brand-500:focus { border-color: var(--accent-border); }
+.hover\:border-brand-500:hover { border-color: var(--accent-border); }
+.ring-brand-600 { --tw-ring-color: var(--accent); }
+.accent-brand-600 { accent-color: var(--accent); }
+
+/*
+ * Status badges in the Dark theme: the light pastel backgrounds and dark
+ * text used in Light/Blue would be unreadable on dark surfaces, so they
+ * get dark backgrounds with light text. (Light and Blue keep Tailwind's
+ * defaults, which are readable on their light surfaces.)
+ */
+[data-theme='dark'] .bg-red-50 { background-color: #450a0a; }
+[data-theme='dark'] .bg-red-100 { background-color: #7f1d1d; }
+[data-theme='dark'] .bg-red-500 { background-color: #ef4444; }
+[data-theme='dark'] .text-red-800 { color: #fca5a5; }
+[data-theme='dark'] .text-red-700 { color: #f87171; }
+[data-theme='dark'] .border-red-200 { border-color: #7f1d1d; }
+[data-theme='dark'] .bg-emerald-50 { background-color: #064e3b; }
+[data-theme='dark'] .bg-emerald-100 { background-color: #065f46; }
+[data-theme='dark'] .bg-emerald-500 { background-color: #10b981; }
+[data-theme='dark'] .text-emerald-800 { color: #6ee7b7; }
+[data-theme='dark'] .border-emerald-200 { border-color: #065f46; }
+[data-theme='dark'] .bg-amber-100 { background-color: #78350f; }
+[data-theme='dark'] .bg-amber-500 { background-color: #f59e0b; }
+[data-theme='dark'] .text-amber-800 { color: #fcd34d; }
+[data-theme='dark'] .text-amber-700 { color: #fbbf24; }
+[data-theme='dark'] .bg-blue-100 { background-color: #1e3a8a; }
+[data-theme='dark'] .text-blue-800 { color: #93c5fd; }
+[data-theme='dark'] .bg-violet-100 { background-color: #4c1d95; }
+[data-theme='dark'] .text-violet-800 { color: #c4b5fd; }
+[data-theme='dark'] .bg-purple-100 { background-color: #581c87; }
+[data-theme='dark'] .text-purple-800 { color: #d8b4fe; }
+[data-theme='dark'] .bg-cyan-100 { background-color: #164e63; }
+[data-theme='dark'] .text-cyan-800 { color: #67e8f9; }

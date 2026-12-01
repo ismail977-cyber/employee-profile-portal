@@ -11,6 +11,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      {/* Apply the saved theme before first paint so the page never flashes
+          the wrong theme. Reads localStorage 'portal-theme' ('light' |
+          'dark' | 'blue'); Light is the default when nothing is saved. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){try{var t=localStorage.getItem('portal-theme');if(t==='dark'||t==='blue'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
+        }}
+      />
       <body>
         <AuthSessionProvider>
           <Nav />
