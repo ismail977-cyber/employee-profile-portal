@@ -76,6 +76,22 @@ body {
 }
 
 /*
+ * Form controls: several inputs/selects carry no bg class of their own,
+ * so without this they fall back to the browser's native field colour
+ * (medium grey in dark mode) instead of the themed surface.
+ */
+input,
+select,
+textarea {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+input::placeholder {
+  color: var(--text-muted);
+}
+
+/*
  * Theme mapping. These rules are unlayered, so they win over Tailwind's
  * layered utilities. Every color utility used anywhere in app/ or
  * components/ is listed here, so switching themes recolors the whole
