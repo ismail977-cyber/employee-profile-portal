@@ -106,7 +106,7 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
   // Guards against out-of-order responses: when filters change quickly,
   // an older (slower) fetch must never overwrite the newest results.
@@ -413,7 +413,7 @@ export default function LeadsPage() {
                 {leads.map((lead) => (
                   <tr
                     key={lead.leadId}
-                    onClick={() => setSelectedLeadId(lead.leadId)}
+                    onClick={() => setSelectedLead(lead)}
                     title="Click to view and update this lead"
                     className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
                   >
@@ -473,10 +473,11 @@ export default function LeadsPage() {
           </div>
         </>
       )}
-      {selectedLeadId && (
+      {selectedLead && (
         <LeadDetailDrawer
-          leadId={selectedLeadId}
-          onClose={() => setSelectedLeadId(null)}
+          leadId={selectedLead.leadId}
+          initialLead={selectedLead}
+          onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
             loadStats();
