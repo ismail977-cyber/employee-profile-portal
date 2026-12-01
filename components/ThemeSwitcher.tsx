@@ -12,6 +12,23 @@ const THEMES: { id: PortalTheme; label: string }[] = [
 
 const STORAGE_KEY = 'portal-theme';
 
+/** Write the theme to a cookie as well as localStorage, so the server can
+ * render data-theme on <html> for the next page load (see app/layout.tsx).
+ * This is what makes the choice survive a reload even when localStorage
+ * is unavailable or cleared. */
+function saveTheme(next: PortalTheme) {
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    // Private browsing etc. — theme still applies for this session.
+  }
+  try {
+    document.cookie = `${STORAGE_KEY}=${next}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // Cookie blocked — localStorage / the pre-paint script still apply it.
+  }
+}
+
 /**
  * Light / Dark / Blue theme switcher shown in the Nav on every page.
  * The choice is saved in localStorage, so each advisor keeps their own
@@ -33,11 +50,7 @@ export default function ThemeSwitcher() {
   const applyTheme = (next: PortalTheme) => {
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Private browsing etc. — theme still applies for this session.
-    }
+    saveTheme(next);
   };
 
   return (
