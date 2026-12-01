@@ -3,13 +3,14 @@
 @tailwind utilities;
 
 /*
- * Portal themes: Light (default), Dark, Blue.
- * The active theme is set on <html> as data-theme="light" | "dark" | "blue"
- * by the inline script in app/layout.tsx (read from localStorage before
- * paint) and by components/ThemeSwitcher.tsx. Each theme only redefines
- * the CSS variables below; the mapping rules further down re-point the
- * Tailwind color utilities the portal already uses at those variables,
- * so no page needs to be rewritten to support a new theme.
+ * Portal themes: Light (default), Dark, Blue, Brand (10 Minute School).
+ * The active theme is set on <html> as data-theme="light" | "dark" |
+ * "blue" | "brand" by the inline script in app/layout.tsx (read from
+ * localStorage before paint) and by components/ThemeSwitcher.tsx. Each
+ * theme only redefines the CSS variables below; the mapping rules
+ * further down re-point the Tailwind color utilities the portal already
+ * uses at those variables, so no page needs to be rewritten to support
+ * a new theme.
  */
 :root,
 [data-theme='light'] {
@@ -66,6 +67,29 @@
   --accent-soft: #dbeafe;
   --accent-text: #1e40af;
   --accent-border: #3b82f6;
+  color-scheme: light;
+}
+
+/*
+ * Brand theme: 10 Minute School's own brand colours — signature red
+ * #EB2026 with Raisin Black #221F20 text (from the 10MS brand system).
+ */
+[data-theme='brand'] {
+  --page-bg: #fdf6f6;
+  --surface: #ffffff;
+  --surface-2: #fdecec;
+  --surface-3: #fbd5d5;
+  --border: #f3d2d2;
+  --border-strong: #f0a8a8;
+  --text: #221f20;
+  --text-2: #453e3f;
+  --text-3: #7a6e6f;
+  --text-muted: #a89c9d;
+  --accent: #eb2026;
+  --accent-strong: #c81a20;
+  --accent-soft: #fdecec;
+  --accent-text: #b91c1c;
+  --accent-border: #f2696d;
   color-scheme: light;
 }
 

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: 'Employee directory for the Customer Experience Digital Team at 10 Minute School.',
 };
 
-type PortalTheme = 'light' | 'dark' | 'blue';
+type PortalTheme = 'light' | 'dark' | 'blue' | 'brand';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // Render the saved theme on <html> server-side, from the portal-theme
@@ -17,19 +17,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // choice survive a reload: the page is served already themed, with no
   // flash and no dependence on localStorage.
   const saved = cookies().get('portal-theme')?.value;
-  const theme: PortalTheme = saved === 'dark' || saved === 'blue' ? saved : 'light';
+  const theme: PortalTheme =
+    saved === 'dark' || saved === 'blue' || saved === 'brand' ? saved : 'light';
 
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       {/* Apply the saved theme before first paint so the page never flashes
           the wrong theme. Reads localStorage 'portal-theme' ('light' |
-          'dark' | 'blue'); Light is the default when nothing is saved.
-          The server-rendered data-theme above already agrees with this
-          whenever the cookie is set; this script covers the localStorage
-          backup and any case where the cookie is missing. */}
+          'dark' | 'blue' | 'brand'); Light is the default when nothing is
+          saved. The server-rendered data-theme above already agrees with
+          this whenever the cookie is set; this script covers the
+          localStorage backup and any case where the cookie is missing. */}
       <script
         dangerouslySetInnerHTML={{
-          __html: `(function(){try{var t=localStorage.getItem('portal-theme');if(t==='dark'||t==='blue'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
+          __html: `(function(){try{var t=localStorage.getItem('portal-theme');if(t==='dark'||t==='blue'||t==='brand'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
         }}
       />
       <body>
