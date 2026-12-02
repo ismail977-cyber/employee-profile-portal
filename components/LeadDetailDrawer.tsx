@@ -6,6 +6,7 @@ import {
   type Lead,
   type LeadHistoryEntry,
   type LeadHistoryResponse,
+  type LeadUpdateResponse,
 } from '@/lib/types';
 
 const EDIT_STATUS_OPTIONS = [
@@ -39,6 +40,10 @@ function changedFields(entry: LeadHistoryEntry): { label: string; from: string; 
     out.push({ label: 'Remarks', from: entry.oldRemarks || '—', to: entry.newRemarks });
   if (entry.oldFollowUpNote !== entry.newFollowUpNote)
     out.push({ label: 'Follow-up Note', from: entry.oldFollowUpNote || '—', to: entry.newFollowUpNote });
+  if (entry.newExpiry === 'Removed')
+    out.push({ label: 'Lead', from: 'Active', to: 'Removed from portal & sheet' });
+  else if (entry.newExpiry)
+    out.push({ label: 'Next follow-up expiry', from: '—', to: formatDate(entry.newExpiry) });
   return out;
 }
 
@@ -60,11 +65,16 @@ export default function LeadDetailDrawer({
   initialLead,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   leadId: string;
   initialLead?: Lead | null;
   onClose: () => void;
   onSaved: (updated: Lead) => void;
+  /** Called when a save permanently removed the lead (both statuses Not
+   *  Interested). The parent drops the row from the list and closes the
+   *  drawer. */
+  onDeleted: (leadId: string) => void;
 }) {
   const [lead, setLead] = useState<Lead | null>(initialLead || null);
   const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
@@ -81,6 +91,7 @@ export default function LeadDetailDrawer({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -139,13 +150,43 @@ export default function LeadDetailDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  async function save() {
-    if (!lead) return;
+  // Only the fields the advisor actually touched are sent — untouched
+  // fields keep their sheet values.
+  function buildBody(): Record<string, string> {
     const body: Record<string, string> = {};
     if (touched.status) body.status = status;
     if (touched.callingStatus) body.callingStatus = callingStatus;
     if (touched.remarks) body.remarks = remarks;
     if (touched.followUpNote) body.followUpNote = followUpNote;
+    return body;
+  }
+
+  async function save() {
+    if (!lead) return;
+    const body = buildBody();
+    if (Object.keys(body).length === 0) {
+      setSaveSuccess('No changes to save.');
+      return;
+    }
+    // Not Interested removal needs an explicit confirm first: when the
+    // save leaves BOTH statuses Not Interested, the lead is permanently
+    // removed from the portal and the Google Sheet.
+    const effStatus = touched.status ? status : lead.status;
+    const effCalling = touched.callingStatus ? callingStatus : lead.callingStatus;
+    if (
+      effStatus === 'Not Interested' &&
+      effCalling === 'Not Interested' &&
+      (touched.status || touched.callingStatus)
+    ) {
+      setConfirmDelete(true);
+      return;
+    }
+    await doSave();
+  }
+
+  async function doSave() {
+    if (!lead) return;
+    const body = buildBody();
     if (Object.keys(body).length === 0) {
       setSaveSuccess('No changes to save.');
       return;
@@ -153,21 +194,33 @@ export default function LeadDetailDrawer({
     setSaving(true);
     setSaveError('');
     setSaveSuccess('');
+    setConfirmDelete(false);
     try {
       const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const json = (await res.json()) as { ok: boolean; changed?: boolean; data?: Lead; error?: string };
-      if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
+      const json = (await res.json()) as LeadUpdateResponse;
+      if (!res.ok || !json.ok) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
+      if (json.deleted) {
+        // The lead is gone from the portal and the sheet — the parent
+        // removes the row, shows a notice and closes this drawer.
+        onDeleted(leadId);
+        return;
+      }
+      if (!json.data) throw new Error('Save succeeded but no lead was returned.');
       setLead(json.data);
       setStatus(json.data.status);
       setCallingStatus(json.data.callingStatus);
       setRemarks(json.data.remarks || '');
       setFollowUpNote(json.data.followUpNote || '');
       setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
-      setSaveSuccess(json.changed ? 'Saved to the sheet.' : 'No changes to save.');
+      setSaveSuccess(
+        json.changed
+          ? `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.`
+          : 'No changes to save.',
+      );
       await loadHistory();
       onSaved(json.data);
     } catch (e) {
@@ -229,7 +282,7 @@ export default function LeadDetailDrawer({
                   <dd className="mt-0.5 text-slate-800">{lead.channel || '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500">Follow-up Deadline</dt>
+                  <dt className="text-xs font-medium text-slate-500">Next Follow-up Expiry</dt>
                   <dd className="mt-0.5 text-slate-800">
                     {lead.deadline ? formatDate(lead.deadline) : '—'}
                     {lead.isOverdue ? ` · ${lead.daysOverdue}d overdue` : lead.isDueToday ? ' · Due today' : ''}
@@ -327,6 +380,31 @@ export default function LeadDetailDrawer({
                     {saveSuccess}
                   </p>
                 )}
+                {confirmDelete && (
+                  <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                    <p className="font-semibold">Remove this lead permanently?</p>
+                    <p className="mt-1">
+                      Both Lead Status and Calling Status are Not Interested. Saving will permanently remove this
+                      lead from the portal and the Google Sheet. This cannot be undone.
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => doSave()}
+                        disabled={saving}
+                        className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {saving ? 'Removing…' : 'Remove lead'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDelete(false)}
+                        disabled={saving}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <button
                   onClick={save}
                   disabled={saving}
@@ -336,7 +414,8 @@ export default function LeadDetailDrawer({
                 </button>
                 <p className="text-xs text-slate-500">
                   Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
-                  Earlier entries are never changed.
+                  Every successful save renews the lead&apos;s validity for 5 more days. Setting both statuses to
+                  Not Interested permanently removes the lead.
                 </p>
               </div>
 
