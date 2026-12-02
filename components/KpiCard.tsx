@@ -34,7 +34,7 @@ interface KpiCardProps {
   iconClass: string;
   rows: KpiRow[];
   trend?: KpiTrend | null;
-  sparkline?: (number | null)[] | null;
+  sparkline?: (number | null)[] | null;  sparklineCaption?: string;
   progress?: { pct: number | null; label: string } | null;
   alert?: { text: string; tone: 'amber' | 'red' } | null;
   /** Tooltip text explaining the KPI and how it is calculated. */
@@ -92,7 +92,7 @@ export default function KpiCard({
   iconClass,
   rows,
   trend,
-  sparkline,
+  sparkline, sparklineCaption,
   progress,
   alert,
   info,
@@ -147,7 +147,7 @@ export default function KpiCard({
       {sparkline && sparkline.length > 1 && (
         <span className="mt-3 block">
           <Sparkline values={sparkline} />
-          <span className="mt-1 block text-[11px] text-slate-400">Last 7 days</span>
+          <span className="mt-1 block text-[11px] text-slate-400">{sparklineCaption ?? 'Last 7 days'}</span>
         </span>
       )}
       {alert && (
