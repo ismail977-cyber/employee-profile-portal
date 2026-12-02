@@ -92,6 +92,7 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [lastSyncedAt, setLastSyncedAt] = useState('');
 
   const [search, setSearch] = useState('');
@@ -306,6 +307,18 @@ export default function LeadsPage() {
       {error && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           Sync error: {error} Please try Refresh again.
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
+          <span>{notice}</span>
+          <button onClick={() => setNotice('')} aria-label="Dismiss" className="font-semibold">
+            ✕
+          </button>
         </div>
       )}
 
@@ -557,6 +570,12 @@ export default function LeadsPage() {
           onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
+            loadStats();
+          }}
+          onDeleted={(id) => {
+            setLeads((prev) => prev.filter((l) => l.leadId !== id));
+            setSelectedLead(null);
+            setNotice(`Lead ${id} removed — marked Not Interested in both Lead Status and Calling Status.`);
             loadStats();
           }}
         />
