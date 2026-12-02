@@ -31,7 +31,7 @@ export async function POST(
   const appsParams: Record<string, string> = { action: 'updateLead', id: params.id, userEmail: email };
   const userName = session?.user?.name;
   if (userName) appsParams.userName = userName;
-  for (const key of ['status', 'callingStatus', 'remarks', 'followUpNote']) {
+  for (const key of ['status', 'callingStatus', 'remarks', 'followUpNote', 'expectedPhoneDigits', 'expectedUserName', 'expectedSubmittedDate']) {
     if (typeof body[key] === 'string') appsParams[key] = body[key] as string;
   }
   const { status, json } = await callAppsScript(appsParams);
