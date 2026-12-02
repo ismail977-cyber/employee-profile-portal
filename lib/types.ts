@@ -96,6 +96,17 @@ export interface LeadUpdateResponse {
   error?: string;
 }
 
+/** Response of POST /api/submit-lead (Apps Script `submitLead` action). */
+export interface SubmitLeadResponse {
+  ok: boolean;
+  /** The newly created lead, as it now reads from the sheet. */
+  data?: Lead;
+  /** True when the same mobile + course was already submitted in the
+   *  last 24 hours — the lead was NOT created. */
+  duplicate?: boolean;
+  error?: string;
+}
+
 export interface LeadHistoryResponse {
   ok: boolean;
   data: LeadHistoryEntry[];
