@@ -223,9 +223,9 @@ export default function AnalyticsPage() {
   }
 
   // Dashboard-derived values for the premium KPI cards. All real data:
-  // week-over-week changes use the submission date + current status.
-  const pendingWeekChange = dash ? pctChange(dash.thisWeek.pendingNew, dash.prevWeek.pendingNew) : null;
-  const notCalledWeekChange = dash ? pctChange(dash.thisWeek.notCalledNew, dash.prevWeek.notCalledNew) : null;
+  // Range-vs-previous-range changes, so the Pending / Not Called trend chips follow the selected date range.
+  const pendingRangeChange = dash ? pctChange(dash.range.pendingNew, dash.prevRange.pendingNew) : null;
+  const notCalledRangeChange = dash ? pctChange(dash.range.notCalledNew, dash.prevRange.notCalledNew) : null;
   const pendingAlert =
     dash && dash.prevWeek.pendingNew > 0 && dash.thisWeek.pendingNew > dash.prevWeek.pendingNew * 1.25
       ? {
@@ -249,7 +249,7 @@ export default function AnalyticsPage() {
       : null;
   // For the "Today" range a single-day chart is meaningless, so the
   // analytics charts show the last 7 days instead.
-  const chartSeries = dash ? (range === 'today' ? dash.series7 : dash.series) : [];
+  const chartSeries = dash ? (range === 'today' ? dash.series7 : dash.series) : []; const sparkSeries = chartSeries; const sparkCaption = dash ? range === 'today' ? 'Last 7 days' : `${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}` : 'Last 7 days';
   const donutSegments = dash
     ? STATUS_ORDER.filter((s) => (dash.byStatus[s] ?? 0) > 0).map((s) => ({
         label: s,
@@ -331,7 +331,7 @@ export default function AnalyticsPage() {
             ).map((opt) => (
               <button
                 key={opt.id}
-                onClick={() => setRange(opt.id)}
+                onClick={() => {    if (opt.id === 'custom' && (!customFrom || !customTo)) {      const t = isoLocal(new Date());      setCustomFrom(addDaysIso(t, -6));      setCustomTo(t);    }    setRange(opt.id);  }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                   range === opt.id
                     ? 'bg-brand-600 text-white shadow-sm'
@@ -362,9 +362,7 @@ export default function AnalyticsPage() {
                 />
                 {customFrom && customTo && customFrom > customTo && (
                   <span className="text-xs font-medium text-red-600">
-                    From date is after To date — no data can match. Please swap the dates.
-                  </span>
-                )}
+                    From date is after To date — no data can match. Please swap the dates. </span> )} {(!customFrom || !customTo) && (<span className="text-xs font-medium text-amber-600">Pick a start and end date — showing Last 7 Days until then.</span>)}
               </span>
             )}
             <span className="ml-auto flex items-center gap-3 text-xs text-slate-400">
@@ -379,7 +377,7 @@ export default function AnalyticsPage() {
               )}
               <span>
                 {range === 'today'
-                  ? 'Charts show the last 7 days'
+                  ? formatDate(dash.dateFrom)
                   : `${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}`}
               </span>
             </span>
@@ -387,60 +385,9 @@ export default function AnalyticsPage() {
 
           <div className={dashLoading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <KpiCard
-                label="Total Leads"
-                value={String(dash.totals.total)}
-                icon={<IconUsers />}
-                iconClass="bg-brand-50 text-brand-600"
-                rows={[
-                  { label: 'New today', value: `+${dash.today.newLeads}` },
-                  { label: 'This week', value: `+${dash.thisWeek.newLeads}` },
-                  { label: 'This month', value: `+${dash.thisMonth.newLeads}` },
-                ]}
-                trend={{
-                  pct: dash.rangeChange.newLeads,
-                  label: rangeLabel,
-                  good: dash.rangeChange.newLeads === null ? null : dash.rangeChange.newLeads > 0,
-                }}
-                sparkline={dash.series7.map((d) => d.newLeads)}
-                info="All leads submitted so far. New today / this week / this month count leads by their submission date. The trend compares new leads in the selected range with the previous equal-length range."
-              />
-              <KpiCard
-                label="Purchased"
-                value={String(dash.totals.purchased)}
-                icon={<IconCheck />}
-                iconClass="bg-emerald-50 text-emerald-600"
-                rows={[
-                  { label: 'Purchased today', value: `+${dash.today.purchased}` },
-                  { label: 'This week', value: `+${dash.thisWeek.purchased}` },
-                  { label: 'This month', value: `+${dash.thisMonth.purchased}` },
-                ]}
-                trend={{
-                  pct: dash.rangeChange.purchased,
-                  label: rangeLabel,
-                  good: dash.rangeChange.purchased === null ? null : dash.rangeChange.purchased > 0,
-                }}
-                sparkline={dash.series7.map((d) => d.purchased)}
-                info="Leads whose current status is Purchased. Today / this week / this month count leads submitted in that period and now Purchased — the sheet records no purchase date, so this is cohort-based, not a purchase-date count."
-              />
-              <KpiCard
-                label="Pending"
-                value={String(dash.totals.pending)}
-                icon={<IconClock />}
-                iconClass="bg-amber-50 text-amber-600"
-                rows={[
-                  { label: 'Share of total', value: `${dash.totals.pendingPct}%` },
-                  { label: 'New this week', value: `+${dash.thisWeek.pendingNew}` },
-                  { label: 'New this month', value: `+${dash.thisMonth.pendingNew}` },
-                ]}
-                trend={{
-                  pct: pendingWeekChange,
-                  label: 'vs Previous Week',
-                  good: pendingWeekChange === null ? null : pendingWeekChange < 0,
-                }}
-                alert={pendingAlert}
-                info="Leads whose current status is Pending — not yet purchased or completed. The trend compares newly submitted pending leads this week with last week; a decrease is good."
-              />
+              <KpiCard   label="Total Leads"   value={String(dash.range.newLeads)}   icon={<IconUsers />}   iconClass="bg-brand-50 text-brand-600"   rows={[     { label: 'All-time total', value: String(dash.totals.total) },     { label: 'New today', value: `+${dash.today.newLeads}` },     { label: 'This week', value: `+${dash.thisWeek.newLeads}` },   ]}   trend={{     pct: dash.rangeChange.newLeads,     label: rangeLabel,     good: dash.rangeChange.newLeads === null ? null : dash.rangeChange.newLeads > 0,   }}   sparkline={sparkSeries.map((d) => d.newLeads)}   sparklineCaption={sparkCaption}   info="New leads submitted in the selected date range. The all-time total is shown below; new today / this week count leads by their submission date. The trend compares new leads in the selected range with the previous equal-length range." />
+              <KpiCard   label="Purchased"   value={String(dash.range.purchased)}   icon={<IconCheck />}   iconClass="bg-emerald-50 text-emerald-600"   rows={[     { label: 'All-time purchased', value: String(dash.totals.purchased) },     { label: 'Purchased today', value: `+${dash.today.purchased}` },     { label: 'This week', value: `+${dash.thisWeek.purchased}` },   ]}   trend={{     pct: dash.rangeChange.purchased,     label: rangeLabel,     good: dash.rangeChange.purchased === null ? null : dash.rangeChange.purchased > 0,   }}   sparkline={sparkSeries.map((d) => d.purchased)}   sparklineCaption={sparkCaption}   info="Leads submitted in the selected range and now Purchased. The all-time purchased count is shown below; today / this week count leads submitted in that period and now Purchased — the sheet records no purchase date, so this is cohort-based, not a purchase-date count." />
+              <KpiCard   label="Pending"   value={String(dash.range.pendingNew)}   icon={<IconClock />}   iconClass="bg-amber-50 text-amber-600"   rows={[     { label: 'All-time pending', value: String(dash.totals.pending) },     { label: 'New today', value: `+${dash.today.pendingNew}` },     { label: 'New this week', value: `+${dash.thisWeek.pendingNew}` },   ]}   trend={{     pct: pendingRangeChange,     label: rangeLabel,     good: pendingRangeChange === null ? null : pendingRangeChange < 0,   }}   alert={pendingAlert}   info="Leads submitted in the selected range whose current status is Pending — not yet purchased or completed. The trend compares newly submitted pending leads in the range with the previous equal-length range; a decrease is good." />
               <KpiCard
                 label="Overdue"
                 value={String(dash.totals.overdue)}
@@ -476,43 +423,8 @@ export default function AnalyticsPage() {
                 }}
                 info="Leads whose 5-day follow-up deadline is today. Followed up means the calling status shows a call was made; the sheet records no call date, so this uses the current calling status."
               />
-              <KpiCard
-                label="Not Called"
-                value={String(dash.totals.notCalled)}
-                icon={<IconPhone />}
-                iconClass="bg-slate-100 text-slate-600"
-                rows={[
-                  { label: 'New today', value: `+${dash.today.notCalledNew}` },
-                  { label: 'New this week', value: `+${dash.thisWeek.notCalledNew}` },
-                  { label: 'Share of total', value: `${dash.totals.notCalledPct}%` },
-                ]}
-                trend={{
-                  pct: notCalledWeekChange,
-                  label: 'vs Previous Week',
-                  good: notCalledWeekChange === null ? null : notCalledWeekChange < 0,
-                }}
-                alert={notCalledAlert}
-                info="Leads that have never been called (calling status Not Called or Not Set). The trend compares newly submitted uncalled leads this week with last week; a decrease is good."
-              />
-              <KpiCard
-                label="Conversion Rate"
-                value={`${dash.totals.conversionRate}%`}
-                icon={<IconPercent />}
-                iconClass="bg-violet-50 text-violet-600"
-                rows={[
-                  { label: 'Today', value: fmtConv(dash.today.conversion) },
-                  { label: 'This week', value: fmtConv(dash.thisWeek.conversion) },
-                  { label: 'This month', value: fmtConv(dash.thisMonth.conversion) },
-                ]}
-                trend={{
-                  pct: dash.rangeChange.conversionPts,
-                  unit: 'pts',
-                  label: rangeLabel,
-                  good: dash.rangeChange.conversionPts === null ? null : dash.rangeChange.conversionPts > 0,
-                }}
-                sparkline={dash.series7.map((d) => d.conversion)}
-                info="Purchased ÷ Total Leads × 100. Today / week / month use leads submitted in that period and now Purchased. The trend is a percentage-POINT difference vs the previous equal-length period."
-              />
+              <KpiCard   label="Not Called"   value={String(dash.range.notCalledNew)}   icon={<IconPhone />}   iconClass="bg-slate-100 text-slate-600"   rows={[     { label: 'All-time not called', value: String(dash.totals.notCalled) },     { label: 'New today', value: `+${dash.today.notCalledNew}` },     { label: 'New this week', value: `+${dash.thisWeek.notCalledNew}` },   ]}   trend={{     pct: notCalledRangeChange,     label: rangeLabel,     good: notCalledRangeChange === null ? null : notCalledRangeChange < 0,   }}   alert={notCalledAlert}   info="Leads submitted in the selected range that have never been called (calling status Not Called or Not Set). The trend compares newly submitted uncalled leads in the range with the previous equal-length range; a decrease is good." />
+              <KpiCard   label="Conversion Rate"   value={fmtConv(dash.range.conversion)}   icon={<IconPercent />}   iconClass="bg-violet-50 text-violet-600"   rows={[     { label: 'All time', value: `${dash.totals.conversionRate}%` },     { label: 'Today', value: fmtConv(dash.today.conversion) },     { label: 'This week', value: fmtConv(dash.thisWeek.conversion) },   ]}   trend={{     pct: dash.rangeChange.conversionPts,     unit: 'pts',     label: rangeLabel,     good: dash.rangeChange.conversionPts === null ? null : dash.rangeChange.conversionPts > 0,   }}   sparkline={sparkSeries.map((d) => d.conversion)}   sparklineCaption={sparkCaption}   info="Purchased ÷ new leads in the selected range × 100. Today / this week use leads submitted in that period and now Purchased. The trend is a percentage-POINT difference vs the previous equal-length period." />
             </div>
 
             <section className="mt-8">
