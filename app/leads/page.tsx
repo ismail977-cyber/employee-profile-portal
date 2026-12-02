@@ -3,8 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
+import { formatDate, type DashboardResponse, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
 import LeadDetailDrawer from '@/components/LeadDetailDrawer';
+import KpiCard, {
+  IconAlert,
+  IconCalendar,
+  IconCheck,
+  IconClock,
+  IconPercent,
+  IconPhone,
+  IconUsers,
+} from '@/components/KpiCard';
+import { BarChart, DonutChart, LineChart, shortDate } from '@/components/charts';
 
 type SortKey = 'newest' | 'oldest';
 type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
@@ -25,6 +35,53 @@ const CHANNEL_OPTIONS = ['Messenger', 'WhatsApp', 'Live chat'];
 // Special Advisor-filter value: Team Leader only, shows leads whose
 // advisor name matches nobody in the Employee Database sheet (or is blank).
 const UNASSIGNED_VALUE = '__unassigned__';
+
+const STATUS_COLORS: Record<string, string> = {
+  Purchased: '#10b981',
+  Pending: '#f59e0b',
+  Interested: '#3b82f6',
+  'Highly Interested': '#8b5cf6',
+  'Payment Pending': '#06b6d4',
+  'Not Interested': '#ef4444',
+  Busy: '#94a3b8',
+  'Not Set': '#cbd5e1',
+};
+
+const STATUS_ORDER = [
+  'Purchased',
+  'Pending',
+  'Interested',
+  'Highly Interested',
+  'Payment Pending',
+  'Not Interested',
+  'Busy',
+  'Not Set',
+];
+
+type DashRange = 'today' | '7d' | '30d' | 'month' | 'custom';
+
+function isoLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// Add N days to a yyyy-MM-dd string (UTC math, no DST surprises).
+function addDaysIso(iso: string, days: number): string {
+  const parts = iso.split('-').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function pctChange(cur: number, prev: number): number | null {
+  if (!prev) return null;
+  return Math.round(((cur - prev) / prev) * 1000) / 10;
+}
+
+function fmtConv(v: number | null): string {
+  return v === null ? '—' : `${v}%`;
+}
 
 const STATUS_BADGE: Record<string, string> = {
   Purchased: 'bg-emerald-100 text-emerald-800',
@@ -110,6 +167,13 @@ export default function LeadsPage() {
   const [activeKpi, setActiveKpi] = useState<KpiKey>('total');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
+  // Sales Analytics Dashboard (premium KPI cards + charts).
+  const [dash, setDash] = useState<DashboardResponse | null>(null);
+  const [dashError, setDashError] = useState('');
+  const [range, setRange] = useState<DashRange>('7d');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+
   // Hover tooltip: which lead the mouse is over, and the tooltip element
   // itself. The tooltip is a fixed-position div rendered at the end of the
   // page (never clipped by the table's scroll container); its position is
@@ -150,6 +214,50 @@ export default function LeadsPage() {
       setError(e instanceof Error ? e.message : 'Could not load lead statistics.');
     }
   }, []);
+
+  // Date-range window for the dashboard charts and comparisons.
+  const rangeWindow = useMemo(() => {
+    const todayIso = isoLocal(new Date());
+    if (range === 'today') return { from: todayIso, to: todayIso };
+    if (range === '30d') return { from: addDaysIso(todayIso, -29), to: todayIso };
+    if (range === 'month') return { from: todayIso.slice(0, 8) + '01', to: todayIso };
+    if (
+      range === 'custom' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(customFrom) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(customTo) &&
+      customFrom <= customTo
+    ) {
+      return { from: customFrom, to: customTo };
+    }
+    return { from: addDaysIso(todayIso, -6), to: todayIso };
+  }, [range, customFrom, customTo]);
+
+  const rangeLabel =
+    range === 'today'
+      ? 'vs Yesterday'
+      : range === '7d'
+        ? 'vs Previous 7 Days'
+        : range === '30d'
+          ? 'vs Previous 30 Days'
+          : range === 'month'
+            ? 'vs Previous Month'
+            : 'vs Previous Period';
+
+  // Sales Analytics Dashboard data (premium KPI cards + charts). All
+  // figures are real sheet data; nothing is fabricated.
+  const loadDashboard = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({ dateFrom: rangeWindow.from, dateTo: rangeWindow.to });
+      const res = await fetch(`/api/dashboard?${qs.toString()}`);
+      const json = (await res.json()) as DashboardResponse;
+      if (!res.ok || !json.ok) throw new Error(json.error || `Dashboard sync failed (HTTP ${res.status}).`);
+      setDash(json);
+      setDashError('');
+      if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
+    } catch (e) {
+      setDashError(e instanceof Error ? e.message : 'Could not load analytics.');
+    }
+  }, [rangeWindow]);
 
   const loadLeads = useCallback(
     async (bypassCache: boolean) => {
@@ -197,9 +305,10 @@ export default function LeadsPage() {
   const loadAll = useCallback(
     (bypassCache: boolean) => {
       loadStats();
+      loadDashboard();
       loadLeads(bypassCache);
     },
-    [loadStats, loadLeads],
+    [loadStats, loadDashboard, loadLeads],
   );
 
   useEffect(() => {
@@ -212,6 +321,11 @@ export default function LeadsPage() {
     const t = setInterval(() => loadAll(true), 5 * 60 * 1000);
     return () => clearInterval(t);
   }, [loadAll, sessionStatus]);
+
+  // Reload dashboard figures when the date-range filter changes.
+  useEffect(() => {
+    if (sessionStatus === 'authenticated') loadDashboard();
+  }, [loadDashboard, sessionStatus]);
 
   // Reset to page 1 whenever a filter changes.
   useEffect(() => {
@@ -252,6 +366,42 @@ export default function LeadsPage() {
     ],
     [stats],
   );
+
+  // Dashboard-derived values for the premium KPI cards. All real data:
+  // week-over-week changes use the submission date + current status.
+  const pendingWeekChange = dash ? pctChange(dash.thisWeek.pendingNew, dash.prevWeek.pendingNew) : null;
+  const notCalledWeekChange = dash ? pctChange(dash.thisWeek.notCalledNew, dash.prevWeek.notCalledNew) : null;
+  const pendingAlert =
+    dash && dash.prevWeek.pendingNew > 0 && dash.thisWeek.pendingNew > dash.prevWeek.pendingNew * 1.25
+      ? {
+          text: `New pending leads are up sharply vs last week (${dash.thisWeek.pendingNew} vs ${dash.prevWeek.pendingNew}).`,
+          tone: 'amber' as const,
+        }
+      : null;
+  const notCalledAlert =
+    dash && dash.prevWeek.notCalledNew > 0 && dash.thisWeek.notCalledNew > dash.prevWeek.notCalledNew * 1.25
+      ? {
+          text: `Uncalled leads are accumulating — ${dash.thisWeek.notCalledNew} new uncalled this week vs ${dash.prevWeek.notCalledNew} last week.`,
+          tone: 'amber' as const,
+        }
+      : null;
+  const overdueAlert =
+    dash && dash.totals.overduePct >= 20
+      ? {
+          text: `Critical: ${dash.totals.overduePct}% of all leads are overdue and need immediate follow-up.`,
+          tone: 'red' as const,
+        }
+      : null;
+  // For the "Today" range a single-day chart is meaningless, so the
+  // analytics charts show the last 7 days instead.
+  const chartSeries = dash ? (range === 'today' ? dash.series7 : dash.series) : [];
+  const donutSegments = dash
+    ? STATUS_ORDER.filter((s) => (dash.byStatus[s] ?? 0) > 0).map((s) => ({
+        label: s,
+        value: dash.byStatus[s],
+        color: STATUS_COLORS[s],
+      }))
+    : [];
 
   if (sessionStatus !== 'authenticated') {
     return (
@@ -309,20 +459,257 @@ export default function LeadsPage() {
         </div>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
-        {kpis.map((kpi) => (
-          <button
-            key={kpi.key}
-            onClick={() => applyKpi(kpi.key)}
-            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-500 ${
-              activeKpi === kpi.key ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200'
-            }`}
-          >
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{kpi.label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{kpi.value}</p>
-          </button>
-        ))}
-      </div>
+      {/* ---- Sales Analytics Dashboard (premium KPI cards + charts) ---- */}
+      {dash ? (
+        <>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Date range</span>
+            {(
+              [
+                { id: 'today', label: 'Today' },
+                { id: '7d', label: 'Last 7 Days' },
+                { id: '30d', label: 'Last 30 Days' },
+                { id: 'month', label: 'This Month' },
+                { id: 'custom', label: 'Custom' },
+              ] as { id: DashRange; label: string }[]
+            ).map((r) => (
+              <button
+                key={r.id}
+                onClick={() => setRange(r.id)}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  range === r.id
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-500'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+            {range === 'custom' && (
+              <span className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-brand-500"
+                  aria-label="Custom range start"
+                />
+                <span className="text-sm text-slate-400">to</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-brand-500"
+                  aria-label="Custom range end"
+                />
+              </span>
+            )}
+            <span className="ml-auto text-xs text-slate-400">
+              {range === 'today'
+                ? 'Charts show the last 7 days'
+                : `${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}`}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="Total Leads"
+              value={dash.totals.total.toLocaleString('en-GB')}
+              icon={<IconUsers />}
+              iconClass="bg-indigo-100 text-indigo-700"
+              rows={[
+                { label: 'New today', value: `+${dash.today.newLeads}` },
+                { label: 'New this week', value: `+${dash.thisWeek.newLeads}` },
+                { label: 'New this month', value: `+${dash.thisMonth.newLeads}` },
+              ]}
+              trend={{
+                pct: dash.rangeChange.newLeads,
+                label: rangeLabel,
+                good: dash.rangeChange.newLeads === null ? null : dash.rangeChange.newLeads >= 0,
+              }}
+              sparkline={dash.series7.map((d) => d.newLeads)}
+              info="All leads ever submitted. New-lead counts use the submission date. The trend compares new leads in the selected period with the previous equal-length period."
+              onClick={() => applyKpi('total')}
+              active={activeKpi === 'total'}
+            />
+            <KpiCard
+              label="Purchased"
+              value={dash.totals.purchased.toLocaleString('en-GB')}
+              icon={<IconCheck />}
+              iconClass="bg-emerald-100 text-emerald-700"
+              rows={[
+                { label: 'Purchased today', value: `+${dash.today.purchased}` },
+                { label: 'Purchased this week', value: `+${dash.thisWeek.purchased}` },
+                { label: 'Purchased this month', value: `+${dash.thisMonth.purchased}` },
+              ]}
+              trend={{
+                pct: dash.rangeChange.purchased,
+                label: rangeLabel,
+                good: dash.rangeChange.purchased === null ? null : dash.rangeChange.purchased >= 0,
+              }}
+              sparkline={dash.series7.map((d) => d.purchased)}
+              info="Leads whose current status is Purchased. Period figures count leads submitted in that period and now Purchased (cohort basis) — the sheet records no purchase date."
+              onClick={() => applyKpi('purchased')}
+              active={activeKpi === 'purchased'}
+            />
+            <KpiCard
+              label="Pending"
+              value={dash.totals.pending.toLocaleString('en-GB')}
+              icon={<IconClock />}
+              iconClass="bg-amber-100 text-amber-700"
+              rows={[
+                { label: 'Share of total', value: `${dash.totals.pendingPct}%` },
+                { label: 'New this week', value: `+${dash.thisWeek.pendingNew}` },
+                { label: 'New this month', value: `+${dash.thisMonth.pendingNew}` },
+              ]}
+              trend={{
+                pct: pendingWeekChange,
+                label: 'vs Previous Week',
+                good: pendingWeekChange === null ? null : pendingWeekChange <= 0,
+              }}
+              alert={pendingAlert ?? undefined}
+              info="Leads whose current status is Pending. Pending excludes Purchased and Not Interested. Some pending leads are also overdue — see the Overdue card."
+              onClick={() => applyKpi('pending')}
+              active={activeKpi === 'pending'}
+            />
+            <KpiCard
+              label="Overdue"
+              value={dash.totals.overdue.toLocaleString('en-GB')}
+              icon={<IconAlert />}
+              iconClass="bg-red-100 text-red-700"
+              rows={[
+                { label: 'Share of total', value: `${dash.totals.overduePct}%` },
+                { label: "From this week's intake", value: `${dash.overdueDetail.fromThisWeek}` },
+                { label: 'Due today', value: `${dash.totals.dueToday}` },
+              ]}
+              trend={{ pct: null, label: '', good: null, unavailable: true, unavailableText: 'Historical data unavailable' }}
+              alert={overdueAlert ?? undefined}
+              info="Leads past their 5-day follow-up deadline and not Purchased or Not Interested. A historical overdue trend is unavailable — the sheet keeps no daily snapshots, so no trend is shown."
+              onClick={() => applyKpi('overdue')}
+              active={activeKpi === 'overdue'}
+            />
+            <KpiCard
+              label="Due Today"
+              value={dash.totals.dueToday.toLocaleString('en-GB')}
+              icon={<IconCalendar />}
+              iconClass="bg-cyan-100 text-cyan-700"
+              rows={[
+                { label: 'Followed up', value: `${dash.dueTodayDetail.actioned}` },
+                { label: 'Remaining', value: `${dash.dueTodayDetail.remaining}` },
+              ]}
+              progress={{ pct: dash.dueTodayDetail.completionPct, label: 'Follow-ups completed today' }}
+              info="Leads whose 5-day deadline is today. Followed up = the current calling status shows a call was made; the sheet records no call date."
+              onClick={() => applyKpi('dueToday')}
+              active={activeKpi === 'dueToday'}
+            />
+            <KpiCard
+              label="Not Called"
+              value={dash.totals.notCalled.toLocaleString('en-GB')}
+              icon={<IconPhone />}
+              iconClass="bg-violet-100 text-violet-700"
+              rows={[
+                { label: 'New today', value: `+${dash.today.notCalledNew}` },
+                { label: 'New this week', value: `+${dash.thisWeek.notCalledNew}` },
+                { label: 'Share of total', value: `${dash.totals.notCalledPct}%` },
+              ]}
+              trend={{
+                pct: notCalledWeekChange,
+                label: 'vs Previous Week',
+                good: notCalledWeekChange === null ? null : notCalledWeekChange <= 0,
+              }}
+              alert={notCalledAlert ?? undefined}
+              info="Leads whose calling status is Not Called — no first call yet. New figures use the submission date. A falling number is good."
+              onClick={() => applyKpi('notCalled')}
+              active={activeKpi === 'notCalled'}
+            />
+            <KpiCard
+              label="Conversion Rate"
+              value={`${dash.totals.conversionRate}%`}
+              icon={<IconPercent />}
+              iconClass="bg-blue-100 text-blue-700"
+              rows={[
+                { label: 'Today', value: fmtConv(dash.today.conversion) },
+                { label: 'This week', value: fmtConv(dash.thisWeek.conversion) },
+                { label: 'This month', value: fmtConv(dash.thisMonth.conversion) },
+              ]}
+              trend={{
+                pct: dash.rangeChange.conversionPts,
+                unit: 'pts',
+                label: rangeLabel,
+                good: dash.rangeChange.conversionPts === null ? null : dash.rangeChange.conversionPts >= 0,
+              }}
+              sparkline={dash.series7.map((d) => d.conversion)}
+              info="Purchased ÷ Total leads × 100. Period figures use the leads submitted in that period (cohort basis)."
+              onClick={() => applyKpi('conversion')}
+              active={activeKpi === 'conversion'}
+            />
+          </div>
+
+          <section className="mt-8">
+            <h2 className="text-lg font-bold text-slate-900">Sales Analytics</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {range === 'today'
+                ? 'Last 7 days — today is the final point on each chart.'
+                : `Daily figures for ${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}. Purchases and conversion are cohort-based: leads submitted that day and now Purchased.`}
+            </p>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <h3 className="text-sm font-bold text-slate-900">Lead Acquisition Trend</h3>
+                <p className="mt-0.5 text-xs text-slate-500">New leads received per day</p>
+                <div className="mt-3">
+                  <LineChart points={chartSeries.map((d) => ({ label: shortDate(d.date), value: d.newLeads }))} />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <h3 className="text-sm font-bold text-slate-900">Purchase Performance</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Leads submitted per day and now Purchased</p>
+                <div className="mt-3">
+                  <BarChart points={chartSeries.map((d) => ({ label: shortDate(d.date), value: d.purchased }))} />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <h3 className="text-sm font-bold text-slate-900">Lead Status Distribution</h3>
+                <p className="mt-0.5 text-xs text-slate-500">All leads by current status</p>
+                <div className="mt-4">
+                  <DonutChart segments={donutSegments} />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <h3 className="text-sm font-bold text-slate-900">Conversion Performance</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Daily conversion rate (Purchased ÷ new leads)</p>
+                <div className="mt-3">
+                  <LineChart
+                    points={chartSeries.map((d) => ({ label: shortDate(d.date), value: d.conversion }))}
+                    suffix="%"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : (
+        <>
+          {dashError && (
+            <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+              Premium analytics unavailable right now ({dashError}) — showing basic counts.
+            </p>
+          )}
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+            {kpis.map((kpi) => (
+              <button
+                key={kpi.key}
+                onClick={() => applyKpi(kpi.key)}
+                className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-500 ${
+                  activeKpi === kpi.key ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200'
+                }`}
+              >
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{kpi.label}</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{kpi.value}</p>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
         <label className="block lg:col-span-2">
