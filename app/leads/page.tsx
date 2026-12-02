@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
 import LeadDetailDrawer from '@/components/LeadDetailDrawer';
+import SubmitLeadForm from '@/components/SubmitLeadForm';
 
 type SortKey = 'newest' | 'oldest';
 type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
@@ -93,6 +94,7 @@ export default function LeadsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [showSubmitForm, setShowSubmitForm] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState('');
 
   const [search, setSearch] = useState('');
@@ -295,9 +297,15 @@ export default function LeadsPage() {
             </span>
           )}
           <button
+            onClick={() => setShowSubmitForm(true)}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          >
+            Submit New Lead
+          </button>
+          <button
             onClick={() => loadAll(true)}
             disabled={refreshing}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -578,6 +586,14 @@ export default function LeadsPage() {
             setNotice(`Lead ${id} removed — marked Not Interested in both Lead Status and Calling Status.`);
             loadStats();
           }}
+        />
+      )}
+      {showSubmitForm && (
+        <SubmitLeadForm
+          courses={stats?.courses || []}
+          channels={Object.keys(stats?.byChannel || {})}
+          onClose={() => setShowSubmitForm(false)}
+          onSubmitted={() => loadAll(true)}
         />
       )}
     </div>
