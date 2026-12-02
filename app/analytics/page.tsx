@@ -278,8 +278,8 @@ export default function AnalyticsPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {isTeamLeader
-              ? 'Advisor-wise lead performance · Live data from Google Sheets'
-              : 'Your lead performance · Live data from Google Sheets'}
+              ? 'Advisor-wise lead performance · Live data from Supabase'
+              : 'Your lead performance · Live data from Supabase'}
           </p>
           <p className="mt-1 text-sm text-slate-500">
             Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span>{' '}
