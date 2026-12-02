@@ -17,9 +17,6 @@ function normalizeBdPhone(raw: string): string | null {
 }
 
 interface Props {
-  /** Course names from the live sheet data (leadstats `courses`) — never
-   *  hardcoded. Empty while the stats are still loading. */
-  courses: string[];
   /** Lead source channels from the live sheet data (leadstats `byChannel`
    *  keys) — the same options the Google Form offers. */
   channels: string[];
@@ -31,9 +28,11 @@ interface Props {
 
 /** Slide-out "Submit New Lead" form. Appends ONE row to the SAME Google
  *  Sheet the Google Form writes to, with the exact form column mapping.
- *  On failure the entered values stay in the form; on success the form
- *  is cleared and "Lead submitted successfully!" is shown. */
-export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted }: Props) {
+ *  The course name is a free-text field — advisors type the course name
+ *  themselves, there is no dropdown list. On failure the entered values
+ *  stay in the form; on success the form is cleared and
+ *  "Lead submitted successfully!" is shown. */
+export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props) {
   const [studentName, setStudentName] = useState('');
   const [phone, setPhone] = useState('');
   const [course, setCourse] = useState('');
@@ -44,7 +43,7 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const listsReady = courses.length > 0 && channels.length > 0;
+  const channelsReady = channels.length > 0;
 
   // Close on Escape.
   useEffect(() => {
@@ -60,7 +59,7 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
     if (!studentName.trim()) errs.studentName = 'Student name is required.';
     if (!phone.trim()) errs.phone = 'Mobile number is required.';
     else if (!normalizeBdPhone(phone)) errs.phone = 'Enter a valid Bangladeshi mobile number (01XXXXXXXXX).';
-    if (!course) errs.course = 'Please choose the interested course.';
+    if (!course.trim()) errs.course = 'Course name is required.';
     if (!channel) errs.channel = 'Please choose the lead source channel.';
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
@@ -79,7 +78,7 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
         body: JSON.stringify({
           studentName: studentName.trim(),
           phone: normalizeBdPhone(phone),
-          course,
+          course: course.trim(),
           channel,
           remarks: remarks.trim(),
         }),
@@ -138,9 +137,9 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
               {error}
             </div>
           )}
-          {!listsReady && (
+          {!channelsReady && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Course and channel lists are still loading — please wait a moment.
+              Channel list is still loading — please wait a moment.
             </div>
           )}
 
@@ -183,20 +182,16 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
               <label htmlFor="new-lead-course" className={LABEL_CLASS}>
                 Interested Course Name <span className="text-red-600">*</span>
               </label>
-              <select
+              <input
                 id="new-lead-course"
+                type="text"
                 value={course}
                 onChange={(e) => setCourse(e.target.value)}
-                disabled={submitting || courses.length === 0}
+                disabled={submitting}
+                maxLength={200}
+                placeholder="Type the course name"
                 className={INPUT_CLASS}
-              >
-                <option value="">{courses.length === 0 ? 'Loading courses…' : 'Select a course'}</option>
-                {courses.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              />
               {fieldErrors.course && <p className="mt-1 text-xs text-red-600">{fieldErrors.course}</p>}
             </div>
 
@@ -249,7 +244,7 @@ export default function SubmitLeadForm({ courses, channels, onClose, onSubmitted
           </button>
           <button
             onClick={submit}
-            disabled={submitting || !listsReady}
+            disabled={submitting || !channelsReady}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {submitting ? 'Submitting…' : 'Submit Lead'}
