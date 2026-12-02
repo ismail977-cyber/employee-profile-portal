@@ -1,14 +1,17 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { callAppsScript } from '@/lib/appscript';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { getPortalUser, getLeadFromSupabase } from '@/lib/leads-supabase';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/lead/[id] — one lead. POST /api/lead/[id] — update its Status /
- *  Calling Status / Remarks / Follow-up Note in the sheet (Phase 3).
- *  Requires a signed-in session; the session email is passed to Apps
- *  Script, which re-derives the role server-side and enforces ownership
- *  (advisors may only update their own leads). */
+/** GET /api/lead/[id] — one lead, read from Supabase (portal switch,
+ *  2026-12-02). POST /api/lead/[id] — update its Status / Calling Status /
+ *  Remarks / Follow-up Note in the sheet via Apps Script (Phase 3), which
+ *  mirrors the change to Supabase. Requires a signed-in session; the
+ *  session email is re-checked server-side and ownership is enforced
+ *  (advisors may only view/update their own leads). */
 export async function GET(
   _request: Request,
   { params }: { params: { id: string } },
@@ -16,8 +19,17 @@ export async function GET(
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
-  const { status, json } = await callAppsScript({ action: 'lead', id: params.id, userEmail: email });
-  return Response.json(json, { status });
+  if (!isSupabaseConfigured()) {
+    return Response.json({ ok: false, error: 'Supabase is not configured.' }, { status: 503 });
+  }
+  const user = await getPortalUser(email);
+  if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
+  try {
+    const result = await getLeadFromSupabase(user, params.id);
+    return Response.json(result);
+  } catch (err) {
+    return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });
+  }
 }
 
 export async function POST(
