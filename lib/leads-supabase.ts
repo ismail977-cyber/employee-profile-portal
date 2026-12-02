@@ -1,0 +1,732 @@
+/**
+ * Lead reads from Supabase (portal switch, 2026-12-02).
+ * Server-side only — uses the service_role client from lib/supabase.ts.
+ * Replaces the Apps Script `leads` / `leadstats` / `dashboard` /
+ * `advisorStats` / `lead` / `leadHistory` actions for READS. Writes
+ * (updateLead / submitLead) still go through Apps Script, which mirrors
+ * them to Supabase — so the Sheet stays the live record for writes.
+ *
+ * Every function here reproduces the Apps Script logic exactly:
+ * - Lead identity stays LEAD-<sheet_row> (sheet_row is stable in
+ *   Supabase — deletes never renumber other rows).
+ * - submitted_at is stored as Dhaka wall-clock expressed as +00 (the
+ *   bulk import convention), so the UTC components of the stored value
+ *   ARE the Dhaka local time — never convert from UTC.
+ * - Deadline / expiry: next_follow_up_expiry when set, else submission
+ *   date + 4 calendar days (submission day is Day 1, Day 5 is the
+ *   deadline; Overdue from Day 6). Same rules as rowToLead_ in the
+ *   Apps Script.
+ * - Status normalisation: blank or the literal word "Status" -> "Not
+ *   Set"; blank calling status -> "Not Set".
+ * - Role scoping is re-derived per request via the Apps Script `auth`
+ *   action (single-row lookup, fast) — the JWT role is never trusted
+ *   for scoping, exactly like the Apps Script endpoints.
+ * - Unassigned = blank advisor name, or a name matching nobody in the
+ *   Employee Database sheet (fetched via the Apps Script `employees`
+ *   action, cached 60s server-side there).
+ */
+
+import { getSupabase } from '@/lib/supabase';
+import { callAppsScript } from '@/lib/appscript';
+import type {
+  Lead,
+  LeadHistoryEntry,
+  LeadStats,
+  AdvisorCounts,
+  AdvisorStatRow,
+  AdvisorStatsResponse,
+  DashboardPeriod,
+  DashboardDayPoint,
+  DashboardResponse,
+} from '@/lib/types';
+
+// ---------- Supabase row shapes ----------
+
+export interface SupabaseLeadRow {
+  sheet_row: number;
+  submitted_at: string | null;
+  advisor_name: string | null;
+  course_name: string | null;
+  user_name: string | null;
+  phone_number: string | null;
+  phone_digits: string | null;
+  channel: string | null;
+  lead_status: string | null;
+  calling_status: string | null;
+  remarks: string | null;
+  follow_up_note: string | null;
+  next_follow_up_expiry: string | null;
+}
+
+export interface SupabaseHistoryRow {
+  changed_at: string | null;
+  lead_code: string | null;
+  sheet_row: number | null;
+  updated_by_email: string | null;
+  updated_by_name: string | null;
+  role: string | null;
+  old_lead_status: string | null;
+  new_lead_status: string | null;
+  old_calling_status: string | null;
+  new_calling_status: string | null;
+  old_remarks: string | null;
+  new_remarks: string | null;
+  old_follow_up_note: string | null;
+  new_follow_up_note: string | null;
+  new_expiry_date: string | null;
+}
+
+// ---------- Auth / user ----------
+
+export interface PortalUser {
+  email: string;
+  role: 'team-leader' | 'advisor';
+  advisorName: string;
+  employeeId: string;
+}
+
+/** Re-derive the signed-in user's role from the Apps Script `auth` action
+ *  (the Employee Database sheet is the allowlist). Returns null when the
+ *  email is not authorized. */
+export async function getPortalUser(email: string): Promise<PortalUser | null> {
+  const { json } = await callAppsScript({ action: 'auth', email });
+  const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
+  if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor')) return null;
+  return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '' };
+}
+
+/** Normalized Employee Names from the Employee Database sheet (for the
+ *  Unassigned check). */
+export async function getEmployeeNameSet(): Promise<Set<string>> {
+  const { json } = await callAppsScript({ action: 'employees', pageSize: '200' });
+  const data = json as { ok?: boolean; data?: { employeeName?: string }[] };
+  const set = new Set<string>();
+  (data.data || []).forEach((e) => {
+    if (e.employeeName) set.add(normName_(e.employeeName));
+  });
+  return set;
+}
+
+// ---------- Date / name helpers (Asia/Dhaka) ----------
+
+const LEAD_CLOSED_STATUSES = ['Purchased', 'Not Interested'];
+
+const dhakaDateFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Dhaka',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const dhakaDateTimeFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Dhaka',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+/** Today's date (yyyy-MM-dd) in Asia/Dhaka. */
+export function todayDhaka(): string {
+  return dhakaDateFmt.format(new Date());
+}
+
+/** Add N calendar days to a yyyy-MM-dd string, return yyyy-MM-dd. */
+export function addDaysStr(dateStr: string, days: number): string {
+  const d = new Date(Date.UTC(+dateStr.slice(0, 4), +dateStr.slice(5, 7) - 1, +dateStr.slice(8, 10)));
+  d.setUTCDate(d.getUTCDate() + days);
+  const p = (n: number) => (n < 10 ? '0' : '') + n;
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
+export function normName_(s: string | null | undefined): string {
+  return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeLeadStatus_(v: string | null | undefined): string {
+  const s = String(v == null ? '' : v).trim();
+  if (!s || s === 'Status') return 'Not Set';
+  return s;
+}
+
+function normalizeCallingStatus_(v: string | null | undefined): string {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return 'Not Set';
+  return s;
+}
+
+/** The stored submitted_at is Dhaka wall-clock expressed as +00, so its
+ *  UTC components ARE the Dhaka local time. Render them as an ISO string
+ *  with the +06:00 offset, exactly like the Apps Script leadSubmittedIso_. */
+function utcWallClockIso(stored: string): string {
+  const d = new Date(stored);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 19) + '+06:00';
+}
+
+function utcDatePart(stored: string): string {
+  const d = new Date(stored);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
+/** Render a true instant (e.g. a follow_up_history changed_at) as an ISO
+ *  string in Asia/Dhaka wall-clock with +06:00 — the same shape the sheet
+ *  history timestamps have. */
+function dhakaIso(stored: string): string {
+  const parts = dhakaDateTimeFmt.formatToParts(new Date(stored));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  let hour = get('hour');
+  if (hour === '24') hour = '00'; // ICU midnight quirk with hour12:false
+  return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}:${get('second')}+06:00`;
+}
+
+// ---------- Row mapping (mirrors rowToLead_ in the Apps Script) ----------
+
+export function toLead(r: SupabaseLeadRow): Lead {
+  const submittedAt = r.submitted_at ? utcWallClockIso(r.submitted_at) : '';
+  const submittedDate = r.submitted_at ? utcDatePart(r.submitted_at) : '';
+  const status = normalizeLeadStatus_(r.lead_status);
+  const callingStatus = normalizeCallingStatus_(r.calling_status);
+  const storedExpiry = String(r.next_follow_up_expiry || '').trim();
+  const deadline = /^\d{4}-\d{2}-\d{2}$/.test(storedExpiry)
+    ? storedExpiry
+    : submittedDate
+      ? addDaysStr(submittedDate, 4)
+      : '';
+  const today = todayDhaka();
+  const isDueToday = Boolean(deadline) && deadline === today;
+  let daysOverdue = 0;
+  let isOverdue = false;
+  if (deadline && deadline < today && LEAD_CLOSED_STATUSES.indexOf(status) === -1 && callingStatus !== 'Purchased') {
+    isOverdue = true;
+    daysOverdue = Math.floor(
+      (Date.parse(today + 'T00:00:00Z') - Date.parse(deadline + 'T00:00:00Z')) / 86400000,
+    );
+  }
+  return {
+    leadId: 'LEAD-' + (r.sheet_row ?? 0),
+    rowNumber: r.sheet_row ?? 0,
+    submittedAt,
+    submittedDate,
+    advisorName: r.advisor_name ?? '',
+    courseName: r.course_name ?? '',
+    userName: r.user_name ?? '',
+    phoneNumber: r.phone_number ?? '',
+    phoneDigits: r.phone_digits ?? (r.phone_number ?? '').replace(/\D/g, ''),
+    channel: r.channel ?? '',
+    status,
+    callingStatus,
+    remarks: r.remarks ?? '',
+    followUpNote: r.follow_up_note ?? '',
+    deadline,
+    nextFollowUpExpiry: deadline,
+    daysOverdue,
+    isOverdue,
+    isDueToday,
+  };
+}
+
+export function toHistoryEntry(r: SupabaseHistoryRow): LeadHistoryEntry {
+  return {
+    timestamp: r.changed_at ? dhakaIso(r.changed_at) : '',
+    leadId: r.lead_code ?? '',
+    rowNumber: r.sheet_row ?? 0,
+    updatedByEmail: r.updated_by_email ?? '',
+    updatedByName: r.updated_by_name ?? '',
+    role: r.role ?? '',
+    oldStatus: r.old_lead_status ?? '',
+    newStatus: r.new_lead_status ?? '',
+    oldCallingStatus: r.old_calling_status ?? '',
+    newCallingStatus: r.new_calling_status ?? '',
+    oldRemarks: r.old_remarks ?? '',
+    newRemarks: r.new_remarks ?? '',
+    oldFollowUpNote: r.old_follow_up_note ?? '',
+    newFollowUpNote: r.new_follow_up_note ?? '',
+    newExpiry: r.new_expiry_date ?? '',
+  };
+}
+
+// ---------- Fetch helpers ----------
+
+/** Fetch ALL rows of a query, paging in 1,000-row pages (PostgREST
+ *  returns at most 1,000 rows per request by default). */
+async function fetchAll<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  for (;;) {
+    const { data, error } = await build(from, from + PAGE - 1);
+    if (error) throw new Error('Supabase read failed: ' + error.message);
+    const rows = (data || []) as T[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+    from += PAGE;
+  }
+  return out;
+}
+
+const LEAD_COLUMNS =
+  'sheet_row,submitted_at,advisor_name,course_name,user_name,phone_number,phone_digits,channel,lead_status,calling_status,remarks,follow_up_note,next_follow_up_expiry';
+const STATS_COLUMNS =
+  'submitted_at,advisor_name,course_name,channel,lead_status,calling_status,next_follow_up_expiry';
+const DASH_COLUMNS = 'submitted_at,advisor_name,lead_status,calling_status,next_follow_up_expiry';
+
+/** All lead rows the user may see (Team Leader: all; advisor: only rows
+ *  whose Advisor name matches their Employee Name, normalized). */
+async function fetchScopedLeads(user: PortalUser, columns: string): Promise<SupabaseLeadRow[]> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured.');
+  const rows = await fetchAll<SupabaseLeadRow>(async (from, to) => {
+    const { data, error } = await sb.from('leads').select(columns).range(from, to);
+    return { data: data as SupabaseLeadRow[] | null, error: error as { message: string } | null };
+  });
+  if (user.role === 'team-leader') return rows;
+  const name = normName_(user.advisorName);
+  return rows.filter((r) => normName_(r.advisor_name) === name);
+}
+
+function isUnassignedLead_(lead: Lead, nameSet: Set<string>): boolean {
+  const n = normName_(lead.advisorName);
+  return !n || !nameSet.has(n);
+}
+
+function parseLeadId_(id: string): number {
+  const m = String(id || '').trim().match(/^LEAD-(\d+)$/);
+  if (!m) return 0;
+  const row = parseInt(m[1], 10);
+  return row >= 2 ? row : 0;
+}
+
+// ---------- Leads list (mirrors listLeads_) ----------
+
+export interface LeadListQuery {
+  page?: string;
+  pageSize?: string;
+  search?: string;
+  advisor?: string;
+  status?: string;
+  channel?: string;
+  course?: string;
+  callingStatus?: string;
+  overdue?: string;
+  due?: string;
+  sort?: string;
+  unassigned?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
+  const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
+  let list = rows.map(toLead);
+
+  const search = String(q.search || '').trim().toLowerCase();
+  const searchDigits = search.replace(/\D/g, '');
+  if (search) {
+    list = list.filter((x) => {
+      if (x.advisorName.toLowerCase().indexOf(search) !== -1) return true;
+      if (x.userName.toLowerCase().indexOf(search) !== -1) return true;
+      if (x.courseName.toLowerCase().indexOf(search) !== -1) return true;
+      if (x.phoneNumber.toLowerCase().indexOf(search) !== -1) return true;
+      if (searchDigits && x.phoneDigits.indexOf(searchDigits) !== -1) return true;
+      return false;
+    });
+  }
+  if (q.advisor) list = list.filter((x) => x.advisorName === q.advisor);
+  if (q.unassigned === '1') {
+    if (user.role !== 'team-leader') return { ok: false, error: 'Unauthorized: Team Leader only' };
+    const nameSet = await getEmployeeNameSet();
+    list = list.filter((x) => isUnassignedLead_(x, nameSet));
+  }
+  if (q.status) list = list.filter((x) => x.status === q.status);
+  if (q.channel) list = list.filter((x) => x.channel === q.channel);
+  if (q.course) list = list.filter((x) => x.courseName === q.course);
+  if (q.callingStatus) list = list.filter((x) => x.callingStatus === q.callingStatus);
+  if (q.overdue === '1') list = list.filter((x) => x.isOverdue);
+  if (q.due === '1') list = list.filter((x) => x.isDueToday);
+  const dateFrom = String(q.dateFrom || '').trim();
+  const dateTo = String(q.dateTo || '').trim();
+  if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    return { ok: false, error: 'Invalid dateFrom: use yyyy-MM-dd' };
+  }
+  if (dateTo && !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    return { ok: false, error: 'Invalid dateTo: use yyyy-MM-dd' };
+  }
+  if (dateFrom) list = list.filter((x) => x.submittedDate && x.submittedDate >= dateFrom);
+  if (dateTo) list = list.filter((x) => x.submittedDate && x.submittedDate <= dateTo);
+
+  const sort = String(q.sort || 'newest');
+  list.sort((a, b) => {
+    const ta = a.submittedAt || '';
+    const tb = b.submittedAt || '';
+    if (sort === 'oldest') return ta < tb ? -1 : ta > tb ? 1 : a.rowNumber - b.rowNumber;
+    return tb < ta ? -1 : tb > ta ? 1 : b.rowNumber - a.rowNumber;
+  });
+
+  const pageSize = Math.min(Math.max(parseInt(q.pageSize || '', 10) || 50, 1), 200);
+  let page = Math.max(parseInt(q.page || '', 10) || 1, 1);
+  const total = list.length;
+  const totalPages = Math.max(Math.ceil(total / pageSize), 1);
+  if (page > totalPages) page = totalPages;
+  const items = list.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
+  return {
+    ok: true,
+    data: items,
+    pagination: { page, pageSize, total, totalPages },
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+// ---------- Lead stats (mirrors leadStats_) ----------
+
+export async function leadStatsFromSupabase(user: PortalUser): Promise<LeadStats> {
+  const rows = await fetchScopedLeads(user, STATS_COLUMNS);
+  const leads = rows.map(toLead);
+  const total = leads.length;
+  const counts = {
+    purchased: 0, pending: 0, interested: 0, highlyInterested: 0,
+    notInterested: 0, paymentPending: 0, busy: 0, notCalled: 0, overdue: 0, dueToday: 0,
+  };
+  const byChannel: Record<string, number> = {};
+  const byStatus: Record<string, number> = {};
+  const advisors: Record<string, boolean> = {};
+  const courses: Record<string, boolean> = {};
+  leads.forEach((x) => {
+    if (x.status === 'Purchased') counts.purchased++;
+    else if (x.status === 'Pending') counts.pending++;
+    else if (x.status === 'Interested') counts.interested++;
+    else if (x.status === 'Highly Interested') counts.highlyInterested++;
+    else if (x.status === 'Not Interested') counts.notInterested++;
+    else if (x.status === 'Payment Pending') counts.paymentPending++;
+    else if (x.status === 'Busy') counts.busy++;
+    if (x.callingStatus === 'Not Called') counts.notCalled++;
+    if (x.isOverdue) counts.overdue++;
+    if (x.isDueToday) counts.dueToday++;
+    if (x.channel) byChannel[x.channel] = (byChannel[x.channel] || 0) + 1;
+    byStatus[x.status] = (byStatus[x.status] || 0) + 1;
+    if (x.advisorName) advisors[x.advisorName] = true;
+    if (x.courseName) courses[x.courseName] = true;
+  });
+  const conversionRate = total > 0 ? Math.round((counts.purchased / total) * 1000) / 10 : 0;
+  let unassigned = 0;
+  if (user.role === 'team-leader') {
+    const nameSet = await getEmployeeNameSet();
+    leads.forEach((x) => {
+      if (isUnassignedLead_(x, nameSet)) unassigned++;
+    });
+  }
+  return {
+    ok: true, total, purchased: counts.purchased, pending: counts.pending,
+    interested: counts.interested, highlyInterested: counts.highlyInterested,
+    notInterested: counts.notInterested, paymentPending: counts.paymentPending,
+    busy: counts.busy, notCalled: counts.notCalled, overdue: counts.overdue,
+    dueToday: counts.dueToday, unassigned, conversionRate,
+    byChannel, byStatus,
+    advisors: Object.keys(advisors).sort(), courses: Object.keys(courses).sort(),
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+// ---------- Sales Analytics Dashboard (mirrors dashboard_) ----------
+
+function pctChange_(cur: number, prev: number): number | null {
+  if (!prev || prev === 0) return null;
+  return Math.round(((cur - prev) / prev) * 1000) / 10;
+}
+
+function convRate_(purchased: number, total: number): number | null {
+  if (!total || total === 0) return null;
+  return Math.round((purchased / total) * 1000) / 10;
+}
+
+function dowDhaka_(dateStr: string): number {
+  return new Date(Date.UTC(+dateStr.slice(0, 4), +dateStr.slice(5, 7) - 1, +dateStr.slice(8, 10))).getUTCDay();
+}
+
+function weekStartStr_(dateStr: string): string {
+  const offset = (dowDhaka_(dateStr) + 6) % 7; // days since Monday
+  return addDaysStr(dateStr, -offset);
+}
+
+function monthStartStr_(dateStr: string): string {
+  return dateStr.slice(0, 8) + '01';
+}
+
+function prevMonthRange_(dateStr: string): { from: string; to: string } {
+  const y = parseInt(dateStr.slice(0, 4), 10);
+  const m = parseInt(dateStr.slice(5, 7), 10); // 1-12
+  const prevY = m === 1 ? y - 1 : y;
+  const prevM = m === 1 ? 12 : m - 1;
+  const p = (n: number) => (n < 10 ? '0' : '') + n;
+  const from = prevY + '-' + p(prevM) + '-01';
+  const daysInPrev = new Date(Date.UTC(prevY, prevM, 0)).getUTCDate();
+  return { from, to: prevY + '-' + p(prevM) + '-' + p(daysInPrev) };
+}
+
+function periodBucket_(list: Lead[], from: string, to: string): DashboardPeriod {
+  const b: DashboardPeriod = { newLeads: 0, purchased: 0, pendingNew: 0, notCalledNew: 0, conversion: null };
+  list.forEach((x) => {
+    if (!x.submittedDate || x.submittedDate < from || x.submittedDate > to) return;
+    b.newLeads++;
+    if (x.status === 'Purchased') b.purchased++;
+    if (x.status === 'Pending') b.pendingNew++;
+    if (x.callingStatus === 'Not Called') b.notCalledNew++;
+  });
+  b.conversion = convRate_(b.purchased, b.newLeads);
+  return b;
+}
+
+function dailySeries_(list: Lead[], from: string, to: string): DashboardDayPoint[] {
+  const days: string[] = [];
+  let cur = from;
+  while (cur <= to) {
+    days.push(cur);
+    cur = addDaysStr(cur, 1);
+  }
+  const byDate: Record<string, DashboardDayPoint> = {};
+  days.forEach((d) => {
+    byDate[d] = { date: d, newLeads: 0, purchased: 0, conversion: null };
+  });
+  list.forEach((x) => {
+    if (!x.submittedDate) return;
+    const p = byDate[x.submittedDate];
+    if (!p) return;
+    p.newLeads++;
+    if (x.status === 'Purchased') p.purchased++;
+  });
+  days.forEach((d) => {
+    const p = byDate[d];
+    p.conversion = convRate_(p.purchased, p.newLeads);
+  });
+  return days.map((d) => byDate[d]);
+}
+
+export async function dashboardFromSupabase(
+  user: PortalUser,
+  dateFromIn: string,
+  dateToIn: string,
+): Promise<DashboardResponse> {
+  const today = todayDhaka();
+  const dateFrom = dateFromIn || addDaysStr(today, -6);
+  const dateTo = dateToIn || today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    return { ok: false, error: 'Invalid dateFrom/dateTo: use yyyy-MM-dd' } as unknown as DashboardResponse;
+  }
+  if (dateFrom > dateTo) {
+    return { ok: false, error: 'dateFrom is after dateTo' } as unknown as DashboardResponse;
+  }
+  const rangeDays =
+    Math.round((Date.parse(dateTo + 'T00:00:00Z') - Date.parse(dateFrom + 'T00:00:00Z')) / 86400000) + 1;
+  if (rangeDays > 31) {
+    return { ok: false, error: 'Date range too long: max 31 days' } as unknown as DashboardResponse;
+  }
+
+  const rows = await fetchScopedLeads(user, DASH_COLUMNS);
+  const leads = rows.map(toLead);
+  const total = leads.length;
+  const counts = { purchased: 0, pending: 0, notCalled: 0, overdue: 0, dueToday: 0 };
+  const byStatus: Record<string, number> = {};
+  leads.forEach((x) => {
+    if (x.status === 'Purchased') counts.purchased++;
+    if (x.status === 'Pending') counts.pending++;
+    if (x.callingStatus === 'Not Called') counts.notCalled++;
+    if (x.isOverdue) counts.overdue++;
+    if (x.isDueToday) counts.dueToday++;
+    byStatus[x.status] = (byStatus[x.status] || 0) + 1;
+  });
+  const conversionRate = convRate_(counts.purchased, total);
+  const yesterday = addDaysStr(today, -1);
+  const weekStart = weekStartStr_(today);
+  const prevWeekStart = addDaysStr(weekStart, -7);
+  const prevWeekEnd = addDaysStr(weekStart, -1);
+  const monthStart = monthStartStr_(today);
+  const prevMonth = prevMonthRange_(today);
+  const prevTo = addDaysStr(dateFrom, -1);
+  const prevFrom = addDaysStr(prevTo, -(rangeDays - 1));
+
+  const rangeB = periodBucket_(leads, dateFrom, dateTo);
+  const prevRangeB = periodBucket_(leads, prevFrom, prevTo);
+
+  let dueActioned = 0;
+  leads.forEach((x) => {
+    if (!x.isDueToday) return;
+    if (x.callingStatus !== 'Not Called' && x.callingStatus !== 'Not Set') dueActioned++;
+  });
+  const dueRemaining = counts.dueToday - dueActioned;
+  const dueCompletion =
+    counts.dueToday > 0 ? Math.round((dueActioned / counts.dueToday) * 1000) / 10 : null;
+
+  let overdueThisWeek = 0;
+  leads.forEach((x) => {
+    if (x.isOverdue && x.submittedDate && x.submittedDate >= weekStart && x.submittedDate <= today) {
+      overdueThisWeek++;
+    }
+  });
+
+  return {
+    ok: true,
+    role: user.role,
+    dateFrom,
+    dateTo,
+    rangeDays,
+    totals: {
+      total, purchased: counts.purchased, pending: counts.pending,
+      overdue: counts.overdue, dueToday: counts.dueToday, notCalled: counts.notCalled,
+      conversionRate: conversionRate === null ? 0 : conversionRate,
+      pendingPct: total > 0 ? Math.round((counts.pending / total) * 1000) / 10 : 0,
+      overduePct: total > 0 ? Math.round((counts.overdue / total) * 1000) / 10 : 0,
+      notCalledPct: total > 0 ? Math.round((counts.notCalled / total) * 1000) / 10 : 0,
+    },
+    today: periodBucket_(leads, today, today),
+    yesterday: periodBucket_(leads, yesterday, yesterday),
+    thisWeek: periodBucket_(leads, weekStart, today),
+    prevWeek: periodBucket_(leads, prevWeekStart, prevWeekEnd),
+    thisMonth: periodBucket_(leads, monthStart, today),
+    prevMonth: periodBucket_(leads, prevMonth.from, prevMonth.to),
+    range: rangeB,
+    prevRange: prevRangeB,
+    rangeChange: {
+      newLeads: pctChange_(rangeB.newLeads, prevRangeB.newLeads),
+      purchased: pctChange_(rangeB.purchased, prevRangeB.purchased),
+      conversionPts:
+        rangeB.conversion === null || prevRangeB.conversion === null
+          ? null
+          : Math.round((rangeB.conversion - prevRangeB.conversion) * 10) / 10,
+    },
+    dueTodayDetail: {
+      dueToday: counts.dueToday,
+      actioned: dueActioned,
+      remaining: dueRemaining,
+      completionPct: dueCompletion,
+    },
+    overdueDetail: {
+      total: counts.overdue,
+      pct: total > 0 ? Math.round((counts.overdue / total) * 1000) / 10 : 0,
+      fromThisWeek: overdueThisWeek,
+      trendAvailable: false,
+    },
+    series: dailySeries_(leads, dateFrom, dateTo),
+    series7: dailySeries_(leads, addDaysStr(today, -6), today),
+    byStatus,
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+// ---------- Advisor stats (mirrors advisorStats_ + statsFor_) ----------
+
+function statsFor_(list: Lead[]): AdvisorCounts {
+  const c: AdvisorCounts = {
+    total: list.length, purchased: 0, pending: 0, interested: 0,
+    highlyInterested: 0, notInterested: 0, paymentPending: 0, busy: 0,
+    notSet: 0, notCalled: 0, contacted: 0, overdue: 0, dueToday: 0,
+    conversionRate: 0, contactRate: 0, overdueRate: 0,
+  };
+  list.forEach((x) => {
+    if (x.status === 'Purchased') c.purchased++;
+    else if (x.status === 'Pending') c.pending++;
+    else if (x.status === 'Interested') c.interested++;
+    else if (x.status === 'Highly Interested') c.highlyInterested++;
+    else if (x.status === 'Not Interested') c.notInterested++;
+    else if (x.status === 'Payment Pending') c.paymentPending++;
+    else if (x.status === 'Busy') c.busy++;
+    else c.notSet++;
+    if (x.callingStatus === 'Not Called' || x.callingStatus === 'Not Set') c.notCalled++;
+    else c.contacted++;
+    if (x.isOverdue) c.overdue++;
+    if (x.isDueToday) c.dueToday++;
+  });
+  c.conversionRate = c.total > 0 ? Math.round((c.purchased / c.total) * 1000) / 10 : 0;
+  c.contactRate = c.total > 0 ? Math.round((c.contacted / c.total) * 1000) / 10 : 0;
+  c.overdueRate = c.total > 0 ? Math.round((c.overdue / c.total) * 1000) / 10 : 0;
+  return c;
+}
+
+export async function advisorStatsFromSupabase(user: PortalUser): Promise<AdvisorStatsResponse> {
+  const rows = await fetchScopedLeads(user, DASH_COLUMNS);
+  const leads = rows.map(toLead);
+  const nameSet = await getEmployeeNameSet();
+  const groups: Record<string, { advisorName: string; rows: Lead[] }> = {};
+  leads.forEach((x) => {
+    const key = user.role === 'advisor' ? normName_(x.advisorName) : x.advisorName;
+    if (!groups[key]) groups[key] = { advisorName: x.advisorName, rows: [] };
+    groups[key].rows.push(x);
+  });
+  const tableRows: AdvisorStatRow[] = Object.keys(groups).map((k) => {
+    const g = groups[k];
+    const s = statsFor_(g.rows);
+    return {
+      ...s,
+      advisorName: user.role === 'advisor' ? user.advisorName : g.advisorName || 'Unassigned',
+      isUnassigned: isUnassignedLead_({ advisorName: g.advisorName } as Lead, nameSet),
+    };
+  });
+  tableRows.sort((a, b) => b.total - a.total);
+  let unassigned = 0;
+  if (user.role === 'team-leader') {
+    leads.forEach((x) => {
+      if (isUnassignedLead_(x, nameSet)) unassigned++;
+    });
+  }
+  return {
+    ok: true,
+    role: user.role,
+    rows: tableRows,
+    totals: statsFor_(leads),
+    unassigned,
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+// ---------- One lead + its history ----------
+
+export async function getLeadFromSupabase(
+  user: PortalUser,
+  id: string,
+): Promise<{ ok: boolean; data?: Lead; lastSyncedAt?: string; error?: string }> {
+  const rowNumber = parseLeadId_(id);
+  if (!rowNumber) return { ok: false, error: 'Invalid lead id: ' + id };
+  const sb = getSupabase();
+  if (!sb) return { ok: false, error: 'Supabase is not configured.' };
+  const { data, error } = await sb
+    .from('leads')
+    .select(LEAD_COLUMNS)
+    .eq('sheet_row', rowNumber)
+    .maybeSingle();
+  if (error) return { ok: false, error: 'Supabase read failed: ' + error.message };
+  if (!data) return { ok: false, error: 'Lead not found: ' + id };
+  const lead = toLead(data as SupabaseLeadRow);
+  if (lead.leadId !== id) return { ok: false, error: 'Lead not found: ' + id };
+  if (user.role === 'advisor' && normName_(lead.advisorName) !== normName_(user.advisorName)) {
+    return { ok: false, error: 'Not authorized to view this lead' };
+  }
+  return { ok: true, data: lead, lastSyncedAt: new Date().toISOString() };
+}
+
+export async function getLeadHistoryFromSupabase(
+  user: PortalUser,
+  id: string,
+): Promise<{ ok: boolean; data?: LeadHistoryEntry[]; lastSyncedAt?: string; error?: string }> {
+  const leadRes = await getLeadFromSupabase(user, id);
+  if (!leadRes.ok || !leadRes.data) {
+    return { ok: false, error: leadRes.error || 'Lead not found: ' + id };
+  }
+  const sb = getSupabase();
+  if (!sb) return { ok: false, error: 'Supabase is not configured.' };
+  const { data, error } = await sb
+    .from('follow_up_history')
+    .select(
+      'changed_at,lead_code,sheet_row,updated_by_email,updated_by_name,role,old_lead_status,new_lead_status,old_calling_status,new_calling_status,old_remarks,new_remarks,old_follow_up_note,new_follow_up_note,new_expiry_date',
+    )
+    .eq('lead_code', id)
+    .order('changed_at', { ascending: false })
+    .limit(500);
+  if (error) return { ok: false, error: 'Supabase read failed: ' + error.message };
+  const entries = ((data || []) as SupabaseHistoryRow[]).map(toHistoryEntry);
+  return { ok: true, data: entries, lastSyncedAt: new Date().toISOString() };
+}
