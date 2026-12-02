@@ -39,8 +39,11 @@ interface KpiCardProps {
   alert?: { text: string; tone: 'amber' | 'red' } | null;
   /** Tooltip text explaining the KPI and how it is calculated. */
   info: string;
-  onClick: () => void;
-  active: boolean;
+  /** Optional: when given, the whole card is a button that runs onClick
+   *  (on /leads it filters the lead table). When omitted, the card is a
+   *  plain display-only div (on /analytics there is no table to filter). */
+  onClick?: () => void;
+  active?: boolean;
 }
 
 function trendChip(trend: KpiTrend) {
@@ -94,15 +97,17 @@ export default function KpiCard({
   alert,
   info,
   onClick,
-  active,
+  active = false,
 }: KpiCardProps) {
+  const clickable = typeof onClick === 'function';
+  const Tag = (clickable ? 'button' : 'div') as 'button' | 'div';
   return (
-    <button
+    <Tag
       onClick={onClick}
-      title={`${label} — click to filter the lead table. ${info}`}
-      className={`group flex w-full flex-col rounded-2xl border bg-white p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
-        active ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200 hover:border-brand-500'
-      }`}
+      title={clickable ? `${label} — click to filter the lead table. ${info}` : `${label}. ${info}`}
+      className={`group flex w-full flex-col rounded-2xl border bg-white p-4 text-left shadow-sm transition duration-200 sm:p-5 ${
+        clickable ? 'hover:-translate-y-0.5 hover:shadow-md' : ''
+      } ${active ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200 hover:border-brand-500'}`}
     >
       <span className="flex items-start justify-between gap-2">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>{icon}</span>
@@ -154,7 +159,7 @@ export default function KpiCard({
           {alert.text}
         </span>
       )}
-    </button>
+    </Tag>
   );
 }
 
