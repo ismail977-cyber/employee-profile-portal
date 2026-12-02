@@ -140,6 +140,65 @@ export interface AdvisorStatsResponse {
   error?: string;
 }
 
+// ---------- Sales Analytics Dashboard ----------
+// Cohort rule: a period's purchases = leads submitted in that period whose
+// status is now Purchased; period conversion = those purchases / leads
+// submitted in that period. The sheet records no close date and no daily
+// snapshots, so an overdue trend over time is unavailable by design.
+
+export interface DashboardPeriod {
+  newLeads: number;
+  purchased: number;
+  pendingNew: number;
+  notCalledNew: number;
+  conversion: number | null;
+}
+
+export interface DashboardDayPoint {
+  date: string;
+  newLeads: number;
+  purchased: number;
+  conversion: number | null;
+}
+
+export interface DashboardTotals {
+  total: number;
+  purchased: number;
+  pending: number;
+  overdue: number;
+  dueToday: number;
+  notCalled: number;
+  conversionRate: number;
+  pendingPct: number;
+  overduePct: number;
+  notCalledPct: number;
+}
+
+export interface DashboardResponse {
+  ok: boolean;
+  role?: string;
+  dateFrom: string;
+  dateTo: string;
+  rangeDays: number;
+  totals: DashboardTotals;
+  today: DashboardPeriod;
+  yesterday: DashboardPeriod;
+  thisWeek: DashboardPeriod;
+  prevWeek: DashboardPeriod;
+  thisMonth: DashboardPeriod;
+  prevMonth: DashboardPeriod;
+  range: DashboardPeriod;
+  prevRange: DashboardPeriod;
+  rangeChange: { newLeads: number | null; purchased: number | null; conversionPts: number | null };
+  dueTodayDetail: { dueToday: number; actioned: number; remaining: number; completionPct: number | null };
+  overdueDetail: { total: number; pct: number; fromThisWeek: number; trendAvailable: boolean };
+  series: DashboardDayPoint[];
+  series7: DashboardDayPoint[];
+  byStatus: Record<string, number>;
+  lastSyncedAt?: string;
+  error?: string;
+}
+
 export const DESIGNATIONS = ['Trainee Advisor', 'Executive Advisor', 'Expert Advisor'] as const;
 
 export function initials(name: string): string {
