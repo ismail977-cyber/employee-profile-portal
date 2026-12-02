@@ -271,7 +271,7 @@ export default function LeadsPage() {
           <h1 className="text-2xl font-bold text-slate-900">Potential Lead Management</h1>
           <p className="mt-1 text-sm text-slate-500">
             {stats ? `${stats.total.toLocaleString('en-GB')} leads` : 'Customer Experience Digital Team'} · Live
-            data from Google Sheets
+            data from Supabase
           </p>
           <p className="mt-1 text-sm text-slate-500">
             {role === 'team-leader' ? (
