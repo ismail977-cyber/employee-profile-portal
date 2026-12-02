@@ -46,6 +46,10 @@ export interface Lead {
   remarks: string;
   followUpNote: string;
   deadline: string;
+  /** Next follow-up expiry (yyyy-MM-dd, Asia/Dhaka) — same as deadline:
+   *  the column K expiry when set, otherwise submission date + 4 days.
+   *  Every successful follow-up save resets it to the save date + 4 days. */
+  nextFollowUpExpiry: string;
   daysOverdue: number;
   isOverdue: boolean;
   isDueToday: boolean;
@@ -74,6 +78,22 @@ export interface LeadHistoryEntry {
   newRemarks: string;
   oldFollowUpNote: string;
   newFollowUpNote: string;
+  /** Next follow-up expiry set by this save (yyyy-MM-dd), or 'Removed'
+   *  when the save permanently removed the lead. Empty for saves made
+   *  before the validity feature existed. */
+  newExpiry?: string;
+}
+
+export interface LeadUpdateResponse {
+  ok: boolean;
+  changed?: boolean;
+  /** True when the save permanently removed the lead (both statuses Not
+   *  Interested). No `data` is returned in that case. */
+  deleted?: boolean;
+  leadId?: string;
+  data?: Lead;
+  lastSyncedAt?: string;
+  error?: string;
 }
 
 export interface LeadHistoryResponse {
