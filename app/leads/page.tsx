@@ -170,6 +170,8 @@ export default function LeadsPage() {
   // Sales Analytics Dashboard (premium KPI cards + charts).
   const [dash, setDash] = useState<DashboardResponse | null>(null);
   const [dashError, setDashError] = useState('');
+  const [dashLoading, setDashLoading] = useState(false);
+  const dashRequestId = useRef(0);
   const [range, setRange] = useState<DashRange>('7d');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -244,18 +246,27 @@ export default function LeadsPage() {
             : 'vs Previous Period';
 
   // Sales Analytics Dashboard data (premium KPI cards + charts). All
-  // figures are real sheet data; nothing is fabricated.
+  // figures are real sheet data; nothing is fabricated. The request-id
+  // guard means a slower older fetch never overwrites newer results,
+  // and dashLoading drives the "Updating analytics…" indicator so the
+  // previous range's numbers are never mistaken for fresh ones.
   const loadDashboard = useCallback(async () => {
+    const requestId = ++dashRequestId.current;
+    setDashLoading(true);
     try {
       const qs = new URLSearchParams({ dateFrom: rangeWindow.from, dateTo: rangeWindow.to });
       const res = await fetch(`/api/dashboard?${qs.toString()}`);
       const json = (await res.json()) as DashboardResponse;
+      if (requestId !== dashRequestId.current) return; // a newer request is already in flight
       if (!res.ok || !json.ok) throw new Error(json.error || `Dashboard sync failed (HTTP ${res.status}).`);
       setDash(json);
       setDashError('');
       if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
     } catch (e) {
+      if (requestId !== dashRequestId.current) return;
       setDashError(e instanceof Error ? e.message : 'Could not load analytics.');
+    } finally {
+      if (requestId === dashRequestId.current) setDashLoading(false);
     }
   }, [rangeWindow]);
 
@@ -504,14 +515,26 @@ export default function LeadsPage() {
                 />
               </span>
             )}
-            <span className="ml-auto text-xs text-slate-400">
-              {range === 'today'
-                ? 'Charts show the last 7 days'
-                : `${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}`}
+            <span className="ml-auto flex items-center gap-3 text-xs text-slate-400">
+              {dashLoading && (
+                <span className="inline-flex items-center gap-1.5 font-medium text-brand-700">
+                  <span
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600"
+                    aria-hidden
+                  />
+                  Updating analytics…
+                </span>
+              )}
+              <span>
+                {range === 'today'
+                  ? 'Charts show the last 7 days'
+                  : `${formatDate(dash.dateFrom)} – ${formatDate(dash.dateTo)}`}
+              </span>
             </span>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={dashLoading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label="Total Leads"
               value={dash.totals.total.toLocaleString('en-GB')}
@@ -686,6 +709,7 @@ export default function LeadsPage() {
               </div>
             </div>
           </section>
+          </div>
         </>
       ) : (
         <>
