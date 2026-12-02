@@ -151,13 +151,21 @@ export default function LeadDetailDrawer({
   }, [onClose]);
 
   // Only the fields the advisor actually touched are sent — untouched
-  // fields keep their sheet values.
+  // fields keep their sheet values. The expected* fields are the identity
+  // fingerprint of the lead the advisor opened (see the server comment in
+  // updateLead_): they prove the sheet row is still the SAME lead, so a
+  // save can never land on the wrong row if rows shifted meanwhile.
   function buildBody(): Record<string, string> {
     const body: Record<string, string> = {};
     if (touched.status) body.status = status;
     if (touched.callingStatus) body.callingStatus = callingStatus;
     if (touched.remarks) body.remarks = remarks;
     if (touched.followUpNote) body.followUpNote = followUpNote;
+    if (lead) {
+      body.expectedPhoneDigits = lead.phoneDigits || '';
+      body.expectedUserName = lead.userName || '';
+      body.expectedSubmittedDate = lead.submittedDate || '';
+    }
     return body;
   }
 
