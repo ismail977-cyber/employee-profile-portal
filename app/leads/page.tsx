@@ -82,9 +82,11 @@ export default function LeadsPage() {
 
   // Sign-in is enforced by middleware too; this keeps the page from
   // flashing data (or an error) if the session ends mid-visit.
+  // Viewers (@10minuteschool.com, analytics only) are sent to /analytics.
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
-  }, [sessionStatus, router]);
+    else if (role === 'viewer') router.replace('/analytics');
+  }, [sessionStatus, role, router]);
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [stats, setStats] = useState<LeadStats | null>(null);
