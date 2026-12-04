@@ -1,4 +1,4 @@
-// Individual advisor detail drawer for the Live Team Dashboard.
+// Individual advisor detail drawer for the Live Team Activity Dashboard.
 // Shows one advisor's sessions for the selected day, a per-activity
 // breakdown, and — Team Leader only — a Stop button on a running
 // activity (reason required, 1–500 chars). Advisors and QA see no
