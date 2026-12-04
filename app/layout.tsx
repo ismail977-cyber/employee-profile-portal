@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import Nav from '@/components/Nav';
 import AuthSessionProvider from '@/components/SessionProvider';
 import './globals.css';
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 
 type PortalTheme = 'light' | 'dark' | 'blue' | 'brand';
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Render the saved theme on <html> server-side, from the portal-theme
   // cookie set by components/ThemeSwitcher.tsx. This is what makes the
   // choice survive a reload: the page is served already themed, with no
@@ -19,6 +21,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const saved = cookies().get('portal-theme')?.value;
   const theme: PortalTheme =
     saved === 'dark' || saved === 'blue' || saved === 'brand' ? saved : 'light';
+
+  // Read the session on the server and hand it to the client provider, so
+  // useSession() is already resolved on first paint. Without this the Nav
+  // renders with an empty auth area while /api/auth/session loads, then
+  // the header reflows when the user name / Sign out button appears — and
+  // a nav click landing in that reflow window could be lost (the nav
+  // links themselves move). getServerSession only decodes the JWT from
+  // the cookie (the Apps Script auth call happens at sign-in time only),
+  // so this adds no network call to page loads.
+  const session = await getServerSession(authOptions);
 
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
@@ -34,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         }}
       />
       <body>
-        <AuthSessionProvider>
+        <AuthSessionProvider session={session}>
           <Nav />
           <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
           <footer className="mx-auto max-w-7xl px-4 pb-8 text-center text-xs text-slate-400 sm:px-6">
