@@ -15,13 +15,28 @@ import {
   type ActivityCategoryDto,
 } from '@/lib/activity-format';
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 export default function ActivitySettingsPage() {
@@ -163,9 +178,13 @@ export default function ActivitySettingsPage() {
 
   if (sessionStatus !== 'authenticated') {
     return (
-      <p className="mt-16 text-center text-sm text-slate-500">
-        {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
-      </p>
+      <div className="mt-16 space-y-3">
+        <p className="sr-only">
+          {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
+        </p>
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
     );
   }
 
