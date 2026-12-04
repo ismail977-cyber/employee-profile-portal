@@ -562,7 +562,7 @@ export default function ActivityPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Team Activity is live</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Live Team Dashboard is now available — see who is active right now, today&apos;s team totals and
+            The Live Team Activity Dashboard is now available — see who is active right now, today&apos;s team totals and
             team analytics. Activity Reports are ready too — filter by advisor, activity and date, and export
             CSV.
           </p>
@@ -570,7 +570,7 @@ export default function ActivityPage() {
             href="/activity/live"
             className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
-            Open Live Team Dashboard
+            Open Live Team Activity Dashboard
           </Link>{' '}
           {role === 'team-leader' && (
             <Link
