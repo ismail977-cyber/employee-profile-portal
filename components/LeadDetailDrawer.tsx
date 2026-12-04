@@ -16,7 +16,6 @@ const EDIT_STATUS_OPTIONS = [
   'Payment Pending',
   'Purchased',
   'Not Interested',
-  'Busy',
 ];
 
 const CALLING_STATUS_OPTIONS = [
@@ -324,6 +323,11 @@ export default function LeadDetailDrawer({
                     {lead.status === 'Not Set' && (
                       <option value="Not Set" disabled>
                         Not Set — choose a status
+                      </option>
+                    )}
+                    {lead.status === 'Busy' && (
+                      <option value="Busy" disabled>
+                        Busy
                       </option>
                     )}
                     {EDIT_STATUS_OPTIONS.map((s) => (
