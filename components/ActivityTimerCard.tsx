@@ -25,6 +25,7 @@ interface ActivityTimerCardProps {
   nowMs: number;
   onManualEntry: () => void;
   onViewHistory: () => void;
+  onRequestCorrection: () => void;
 }
 
 export default function ActivityTimerCard({
@@ -40,6 +41,7 @@ export default function ActivityTimerCard({
   nowMs,
   onManualEntry,
   onViewHistory,
+  onRequestCorrection,
 }: ActivityTimerCardProps) {
   const elapsedSeconds = session
     ? Math.max(0, Math.floor((nowMs - new Date(session.startTime).getTime()) / 1000))
@@ -106,6 +108,12 @@ export default function ActivityTimerCard({
               Manual Time Entry
             </button>
             <button
+              onClick={onRequestCorrection}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Request Time Correction
+            </button>
+            <button
               onClick={onViewHistory}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
@@ -150,6 +158,12 @@ export default function ActivityTimerCard({
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Manual Time Entry
+            </button>
+            <button
+              onClick={onRequestCorrection}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Request Time Correction
             </button>
             <button
               onClick={onViewHistory}
