@@ -12,15 +12,24 @@ import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
 import type { Employee } from '@/lib/types';
 import type { PortalUser } from '@/lib/leads-supabase';
-import { ActivityAuthError, canManageActivity } from '@/lib/activity-auth';
+import { ActivityAuthError, canManageActivity, requireAdvisorIdentity } from '@/lib/activity-auth';
 import {
   ACTIVITY_ICON_KEYS,
   EXPECTED_WORK_SECONDS,
   MAX_MANUAL_SECONDS,
   addDaysIso,
+  dhakaDateOf,
   dhakaDayBounds,
   dhakaTodayIso,
+  formatDhakaDateTimeShort,
+  formatDuration,
+  isValidDhakaDate,
   type ActivityCategoryDto,
+  type ActivityReportDto,
+  type ActivityReportReconciliation,
+  type ActivityReportRowDto,
+  type ActivityReportStatus,
+  type ActivityReportSummaryDto,
   type ActivitySessionDto,
   type ActivitySessionStatus,
   type AdvisorDetailDto,
@@ -1491,6 +1500,315 @@ export async function updateCategory(
     changes: patch,
   });
   return category;
+}
+
+// ---------------------------------------------------------------------------
+// Activity Reports (Phase 5)
+// ---------------------------------------------------------------------------
+
+export const MAX_REPORT_RANGE_DAYS = 92;
+const REPORT_SUMMARY_PAGE_SIZE = 1000;
+const REPORT_SUMMARY_ROW_CAP = 50000;
+
+export interface ActivityReportOpts {
+  from: string;
+  to: string;
+  advisorId?: string;
+  activityId?: string;
+  status?: ActivityReportStatus;
+  reconciliationStatus?: ActivityReportReconciliation;
+  team?: string;
+  page: number;
+  pageSize: number;
+}
+
+const REPORT_STATUSES: ActivityReportStatus[] = ['active', 'completed', 'force_stopped'];
+const REPORT_RECONCILIATION_STATUSES: ActivityReportReconciliation[] = [
+  'none',
+  'pending',
+  'approved',
+  'rejected',
+];
+
+function validateReportRange(from: string, to: string): void {
+  if (!isValidDhakaDate(from) || !isValidDhakaDate(to)) {
+    throw new ActivityError(400, 'Invalid date format. Use yyyy-MM-dd.');
+  }
+  if (from > to) throw new ActivityError(400, 'From date is after To date.');
+  const dayCount =
+    Math.round((new Date(to + 'T00:00:00Z').getTime() - new Date(from + 'T00:00:00Z').getTime()) / 86400000) + 1;
+  if (dayCount > MAX_REPORT_RANGE_DAYS) {
+    throw new ActivityError(400, `Date range cannot exceed ${MAX_REPORT_RANGE_DAYS} days.`);
+  }
+}
+
+function emptyReportSummary(): ActivityReportSummaryDto {
+  return {
+    totalSeconds: 0,
+    totalCount: 0,
+    completedCount: 0,
+    avgSeconds: 0,
+    longestSeconds: 0,
+    shortestSeconds: 0,
+    byActivity: [],
+    byAdvisor: [],
+  };
+}
+
+function toReportRow(row: SessionRow): ActivityReportRowDto {
+  const s = toSession(row);
+  const isActive = s.status === 'active';
+  return {
+    id: s.id,
+    date: dhakaDateOf(s.startTime),
+    advisorName: row.advisor_name || '',
+    employeeId: row.employee_id || '',
+    activityName: s.activityName,
+    icon: s.icon,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    durationSeconds: isActive
+      ? Math.max(0, Math.floor((Date.now() - new Date(s.startTime).getTime()) / 1000))
+      : (s.durationSeconds ?? 0),
+    status: s.status,
+    reconciliationStatus: (row.reconciliation_status || 'none') as ActivityReportReconciliation,
+    source: s.source,
+  };
+}
+
+interface ResolvedReportScope {
+  employeeId?: string;
+  teamEmployeeIds?: string[];
+}
+
+/** Role scoping for reports. Advisors are FORCED to their own id (any
+ *  advisorId/team they send is ignored). TL/QA may filter by advisor
+ *  (must exist in the roster) and/or team. */
+async function resolveReportScope(
+  user: PortalUser,
+  opts: Omit<ActivityReportOpts, 'page' | 'pageSize'>,
+): Promise<ResolvedReportScope> {
+  if (user.role === 'advisor') {
+    const { employeeId } = requireAdvisorIdentity(user);
+    return { employeeId };
+  }
+  let employeeId: string | undefined;
+  if (opts.advisorId) {
+    const roster = await getTeamRoster();
+    if (!roster.some((r) => r.employeeId === opts.advisorId)) {
+      throw new ActivityError(404, 'Advisor not found.');
+    }
+    employeeId = opts.advisorId;
+  }
+  let teamEmployeeIds: string[] | undefined;
+  if (opts.team) {
+    const roster = await getTeamRoster();
+    teamEmployeeIds = roster.filter((r) => r.team === opts.team).map((r) => r.employeeId);
+  }
+  return { employeeId, teamEmployeeIds };
+}
+
+async function assertActivityExists(activityId: string): Promise<void> {
+  const { data, error } = await db()
+    .from('activity_categories')
+    .select('id')
+    .eq('id', activityId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new ActivityError(400, 'Activity not found.');
+}
+
+function buildReportQuery(
+  from: string,
+  to: string,
+  scope: ResolvedReportScope,
+  opts: Omit<ActivityReportOpts, 'page' | 'pageSize'>,
+) {
+  const boundsFrom = dhakaDayBounds(from).from;
+  const boundsTo = dhakaDayBounds(to).to;
+  let query = db()
+    .from('activity_sessions')
+    .select(SESSION_SELECT, { count: 'exact' })
+    .gte('start_time', boundsFrom)
+    .lt('start_time', boundsTo);
+  if (scope.employeeId) query = query.eq('employee_id', scope.employeeId);
+  // Never pass an empty array to .in() — the caller short-circuits the
+  // empty-team case before querying.
+  if (scope.teamEmployeeIds) query = query.in('employee_id', scope.teamEmployeeIds);
+  if (opts.activityId) query = query.eq('activity_id', opts.activityId);
+  if (opts.status) query = query.eq('status', opts.status);
+  if (opts.reconciliationStatus) query = query.eq('reconciliation_status', opts.reconciliationStatus);
+  return query;
+}
+
+/** Fetch the FULL filtered set in 1,000-row chunks (for the summary and
+ *  the CSV). Capped at 50,000 rows as a safety valve — realistic volumes
+ *  (31 advisors, 92 days) are far below it. */
+async function fetchAllReportSessions(
+  from: string,
+  to: string,
+  scope: ResolvedReportScope,
+  opts: Omit<ActivityReportOpts, 'page' | 'pageSize'>,
+): Promise<SessionRow[]> {
+  const all: SessionRow[] = [];
+  let offset = 0;
+  for (;;) {
+    const { data, error } = await buildReportQuery(from, to, scope, opts)
+      .order('start_time', { ascending: false })
+      .range(offset, offset + REPORT_SUMMARY_PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const chunk = (data ?? []) as unknown as SessionRow[];
+    all.push(...chunk);
+    if (chunk.length < REPORT_SUMMARY_PAGE_SIZE) break;
+    offset += REPORT_SUMMARY_PAGE_SIZE;
+    if (offset >= REPORT_SUMMARY_ROW_CAP) break;
+  }
+  return all;
+}
+
+/** Aggregate the full filtered set. "Completed" here means ended
+ *  (end_time set) — completed and force-stopped sessions alike, matching
+ *  the convention in the other summary functions. */
+function summarizeReportRows(rows: ActivityReportRowDto[]): ActivityReportSummaryDto {
+  let totalSeconds = 0;
+  let completedCount = 0;
+  let completedSeconds = 0;
+  let longestSeconds = 0;
+  let shortestSeconds = 0;
+  const byActivityMap = new Map<string, { name: string; icon: string; seconds: number; count: number }>();
+  const byAdvisorMap = new Map<string, { employeeId: string; name: string; seconds: number; count: number }>();
+  for (const r of rows) {
+    totalSeconds += r.durationSeconds;
+    if (r.endTime) {
+      completedCount += 1;
+      completedSeconds += r.durationSeconds;
+      if (longestSeconds === 0 || r.durationSeconds > longestSeconds) longestSeconds = r.durationSeconds;
+      if (shortestSeconds === 0 || r.durationSeconds < shortestSeconds) shortestSeconds = r.durationSeconds;
+    }
+    const a = byActivityMap.get(r.activityName) ?? { name: r.activityName, icon: r.icon, seconds: 0, count: 0 };
+    a.seconds += r.durationSeconds;
+    a.count += 1;
+    byActivityMap.set(r.activityName, a);
+    const adv = byAdvisorMap.get(r.employeeId) ?? {
+      employeeId: r.employeeId,
+      name: r.advisorName,
+      seconds: 0,
+      count: 0,
+    };
+    adv.seconds += r.durationSeconds;
+    adv.count += 1;
+    byAdvisorMap.set(r.employeeId, adv);
+  }
+  return {
+    totalSeconds,
+    totalCount: rows.length,
+    completedCount,
+    avgSeconds: completedCount > 0 ? Math.round(completedSeconds / completedCount) : 0,
+    longestSeconds,
+    shortestSeconds,
+    byActivity: [...byActivityMap.values()].sort((a, b) => b.seconds - a.seconds),
+    byAdvisor: [...byAdvisorMap.values()].sort((a, b) => b.seconds - a.seconds),
+  };
+}
+
+function validateReportFilters(opts: Omit<ActivityReportOpts, 'page' | 'pageSize'>): void {
+  if (opts.status && !REPORT_STATUSES.includes(opts.status)) {
+    throw new ActivityError(400, 'Invalid status filter.');
+  }
+  if (opts.reconciliationStatus && !REPORT_RECONCILIATION_STATUSES.includes(opts.reconciliationStatus)) {
+    throw new ActivityError(400, 'Invalid reconciliation status filter.');
+  }
+}
+
+/** Paginated report rows + a summary covering the FULL filtered set
+ *  (not just the page). */
+export async function getActivityReport(user: PortalUser, opts: ActivityReportOpts): Promise<ActivityReportDto> {
+  validateReportRange(opts.from, opts.to);
+  validateReportFilters(opts);
+  if (opts.activityId) await assertActivityExists(opts.activityId);
+  const scope = await resolveReportScope(user, opts);
+  const page = Math.max(1, Math.floor(opts.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize) || 25));
+  if (scope.teamEmployeeIds && scope.teamEmployeeIds.length === 0) {
+    return {
+      from: opts.from,
+      to: opts.to,
+      rows: [],
+      pagination: { page, pageSize, total: 0, totalPages: 0 },
+      summary: emptyReportSummary(),
+    };
+  }
+  const { data, error, count } = await buildReportQuery(opts.from, opts.to, scope, opts)
+    .order('start_time', { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(error.message);
+  const rows = ((data ?? []) as unknown as SessionRow[]).map(toReportRow);
+  const allRows = await fetchAllReportSessions(opts.from, opts.to, scope, opts);
+  const summary = summarizeReportRows(allRows.map(toReportRow));
+  const total = count ?? 0;
+  return {
+    from: opts.from,
+    to: opts.to,
+    rows,
+    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    summary,
+  };
+}
+
+const REPORT_STATUS_LABELS: Record<ActivityReportStatus, string> = {
+  active: 'Active',
+  completed: 'Completed',
+  force_stopped: 'Stopped by TL',
+};
+
+const REPORT_RECONCILIATION_LABELS: Record<ActivityReportReconciliation, string> = {
+  none: 'None',
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
+function csvEscape(value: string): string {
+  if (/[",\n\r]/.test(value)) return '"' + value.replace(/"/g, '""') + '"';
+  return value;
+}
+
+/** The full filtered set as RFC 4180 CSV (max 50,000 rows, same cap as
+ *  the summary fetch). Same filters and role scoping as getActivityReport. */
+export async function exportActivityReportCsv(
+  user: PortalUser,
+  opts: Omit<ActivityReportOpts, 'page' | 'pageSize'>,
+): Promise<string> {
+  validateReportRange(opts.from, opts.to);
+  validateReportFilters(opts);
+  if (opts.activityId) await assertActivityExists(opts.activityId);
+  const scope = await resolveReportScope(user, opts);
+  let rows: ActivityReportRowDto[] = [];
+  if (!(scope.teamEmployeeIds && scope.teamEmployeeIds.length === 0)) {
+    const allRows = await fetchAllReportSessions(opts.from, opts.to, scope, opts);
+    rows = allRows.map(toReportRow);
+  }
+  const lines: string[] = [
+    'Date,Advisor Name,Employee ID,Activity Name,Start,End,Total Duration,Activity Status,Reconciliation Status',
+  ];
+  for (const r of rows) {
+    lines.push(
+      [
+        r.date,
+        r.advisorName,
+        r.employeeId,
+        r.activityName,
+        formatDhakaDateTimeShort(r.startTime),
+        formatDhakaDateTimeShort(r.endTime),
+        formatDuration(r.durationSeconds),
+        REPORT_STATUS_LABELS[r.status],
+        REPORT_RECONCILIATION_LABELS[r.reconciliationStatus],
+      ]
+        .map(csvEscape)
+        .join(','),
+    );
+  }
+  return lines.join('\r\n') + '\r\n';
 }
 
 /** Map a thrown error to the JSON response activity routes return. */
