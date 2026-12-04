@@ -1,185 +1,51 @@
-'use client';
+// Employee directory home page — async SERVER component.
+//
+// The directory's first paint used to be a client fetch ("Loading
+// employees…") that took ~2s, and a nav click landing in that window
+// could get lost (the first-click-does-nothing issue). The initial list
+// is now fetched here, on the server, with the same parameters the
+// client used on first load (page 1, pageSize 50, sort name_asc), so the
+// page paints with content immediately and the nav is usable from the
+// first moment. The interactive directory itself lives in
+// components/EmployeeDirectory.tsx and receives the data as props.
+//
+// If the server fetch fails, the page still renders — with empty data
+// and the error message passed through, so it shows the same error
+// state as a failed client fetch, never a crash or a blank screen.
+import { callAppsScript } from '@/lib/appscript';
+import EmployeeDirectory from '@/components/EmployeeDirectory';
+import type { Employee, EmployeesResponse } from '@/lib/types';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import EmployeeCard from '@/components/EmployeeCard';
-import { DESIGNATIONS, type Employee, type EmployeesResponse } from '@/lib/types';
+export const dynamic = 'force-dynamic';
 
-type SortKey = 'name_asc' | 'name_desc' | 'id_asc' | 'joining_new' | 'joining_old';
+export default async function DirectoryPage() {
+  let initialEmployees: Employee[] = [];
+  let initialTotal = 0;
+  let initialLastSyncedAt = '';
+  let initialError = '';
 
-export default function DirectoryPage() {
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
-  const [lastSyncedAt, setLastSyncedAt] = useState('');
-
-  const [search, setSearch] = useState('');
-  const [designation, setDesignation] = useState('');
-  const [status, setStatus] = useState('');
-  const [team, setTeam] = useState('');
-  const [sort, setSort] = useState<SortKey>('name_asc');
-
-  const load = useCallback(async (bypassCache: boolean) => {
-    if (bypassCache) setRefreshing(true);
-    else setLoading(true);
-    setError('');
-    try {
-      const qs = new URLSearchParams({ page: '1', pageSize: '50', sort });
-      if (bypassCache) qs.set('refresh', '1');
-      const res = await fetch(`/api/employees?${qs.toString()}`);
-      const json = (await res.json()) as EmployeesResponse;
-      if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
-      setEmployees(json.data || []);
-      setTotal(json.pagination?.total ?? json.data?.length ?? 0);
-      setLastSyncedAt(json.lastSyncedAt || '');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load employees.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [sort]);
-
-  useEffect(() => {
-    load(false);
-  }, [load]);
-
-  // Auto-refresh every 5 minutes.
-  useEffect(() => {
-    const t = setInterval(() => load(true), 5 * 60 * 1000);
-    return () => clearInterval(t);
-  }, [load]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return employees.filter((e) => {
-      if (q && !e.employeeName.toLowerCase().includes(q) && !e.employeeId.toLowerCase().includes(q)) return false;
-      if (designation && e.designation !== designation) return false;
-      if (status && e.employmentStatus !== status) return false;
-      if (team && e.teamName !== team) return false;
-      return true;
+  try {
+    const { json } = await callAppsScript({
+      action: 'employees',
+      page: '1',
+      pageSize: '50',
+      sort: 'name_asc',
     });
-  }, [employees, search, designation, status, team]);
-
-  const teams = useMemo(() => [...new Set(employees.map((e) => e.teamName).filter(Boolean))].sort(), [employees]);
-  const statuses = useMemo(
-    () => [...new Set(employees.map((e) => e.employmentStatus).filter(Boolean))].sort(),
-    [employees],
-  );
+    const data = json as EmployeesResponse;
+    if (!data || !data.ok) throw new Error(data?.error || 'Sync failed.');
+    initialEmployees = data.data || [];
+    initialTotal = data.pagination?.total ?? data.data?.length ?? 0;
+    initialLastSyncedAt = data.lastSyncedAt || '';
+  } catch (e) {
+    initialError = e instanceof Error ? e.message : 'Could not load employees.';
+  }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Employee Profile</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {total ? `${total} advisors` : 'Customer Experience Digital Team'} · Live data from Google Sheets
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {lastSyncedAt && (
-            <span className="text-xs text-slate-500">
-              Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
-            </span>
-          )}
-          <button
-            onClick={() => load(true)}
-            disabled={refreshing}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          Sync error: {error} Please try Refresh again.
-        </div>
-      )}
-
-      <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Search by name / ID</span>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="e.g. Tanvir or TE225"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          />
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Designation</span>
-          <select
-            value={designation}
-            onChange={(e) => setDesignation(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          >
-            <option value="">All designations</option>
-            {DESIGNATIONS.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Status</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          >
-            <option value="">All statuses</option>
-            {statuses.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Team</span>
-          <select
-            value={team}
-            onChange={(e) => setTeam(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          >
-            <option value="">All teams</option>
-            {teams.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">Sort</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          >
-            <option value="name_asc">Name A–Z</option>
-            <option value="name_desc">Name Z–A</option>
-            <option value="id_asc">Employee ID</option>
-            <option value="joining_new">Joining date (newest)</option>
-            <option value="joining_old">Joining date (oldest)</option>
-          </select>
-        </label>
-      </div>
-
-      {loading ? (
-        <p className="mt-8 text-center text-sm text-slate-500">Loading employees…</p>
-      ) : filtered.length === 0 ? (
-        <p className="mt-8 text-center text-sm text-slate-500">No employees match these filters.</p>
-      ) : (
-        <>
-          <p className="mt-6 text-sm text-slate-500">
-            Showing {filtered.length} of {total} employees
-          </p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((e) => (
-              <EmployeeCard key={e.employeeId} employee={e} />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    <EmployeeDirectory
+      initialEmployees={initialEmployees}
+      initialTotal={initialTotal}
+      initialLastSyncedAt={initialLastSyncedAt}
+      initialError={initialError}
+    />
   );
 }
