@@ -6,7 +6,7 @@
 // creates the completed session. Nothing changes silently.
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import ActivityIcon from '@/components/ActivityIcon';
@@ -20,13 +20,28 @@ import {
   type ReconciliationRequestDto,
 } from '@/lib/activity-format';
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 function reconStatusPill(status: string) {
@@ -82,6 +97,25 @@ export default function ReconciliationPage() {
   // Detail drawer + review dialog
   const [selected, setSelected] = useState<ReconciliationRequestDto | null>(null);
   const [reviewDecision, setReviewDecision] = useState<'approved' | 'rejected' | null>(null);
+
+  // Focus management: move focus into the drawer when it opens and hand
+  // it back to the row that opened it when it closes, so keyboard users
+  // are never stranded.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerPrevFocus = useRef<Element | null>(null);
+  const reviewRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    drawerPrevFocus.current = document.activeElement;
+    drawerRef.current?.focus();
+    return () => {
+      (drawerPrevFocus.current as HTMLElement | null)?.focus?.();
+    };
+  }, [selected]);
+  // When the Approve/Reject panel opens, focus its remarks field.
+  useEffect(() => {
+    if (reviewDecision) reviewRef.current?.focus();
+  }, [reviewDecision]);
   const [reviewRemarks, setReviewRemarks] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
@@ -178,9 +212,13 @@ export default function ReconciliationPage() {
 
   if (sessionStatus !== 'authenticated') {
     return (
-      <p className="mt-16 text-center text-sm text-slate-500">
-        {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
-      </p>
+      <div className="mt-16 space-y-3">
+        <p className="sr-only">
+          {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
+        </p>
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
     );
   }
 
@@ -382,7 +420,7 @@ export default function ReconciliationPage() {
               setReviewDecision(null);
             }}
           />
-          <div className="relative h-full w-full max-w-lg overflow-y-auto bg-white p-5 shadow-xl">
+          <div ref={drawerRef} tabIndex={-1} className="relative h-full w-full max-w-lg overflow-y-auto bg-white p-5 shadow-xl focus:outline-none">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Correction request</h2>
@@ -501,6 +539,7 @@ export default function ReconciliationPage() {
                     ({reviewRemarks.length}/500)
                   </span>
                   <textarea
+                    ref={reviewRef}
                     value={reviewRemarks}
                     onChange={(e) => setReviewRemarks(e.target.value)}
                     maxLength={500}
