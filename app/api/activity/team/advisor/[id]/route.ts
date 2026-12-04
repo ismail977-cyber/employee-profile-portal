@@ -1,5 +1,5 @@
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { assertActivityAccess, requireActivityUser } from '@/lib/activity-auth';
+import { assertActivityAccess, requireActivityUser, requireAdvisorIdentity } from '@/lib/activity-auth';
 import { ActivityError, activityErrorResponse, getAdvisorDetail, todayDhakaIso } from '@/lib/activity';
 import { isValidDhakaDate } from '@/lib/activity-format';
 
@@ -9,7 +9,9 @@ const MAX_RANGE_DAYS = 31;
 
 /** GET /api/activity/team/advisor/[id]?from=&to= — one advisor's
  *  sessions and summary for a Dhaka date range (max 31 days). Team
- *  Leader, QA and advisors. Defaults to today. */
+ *  Leader and QA may view any advisor; advisors may view ONLY their
+ *  own id (an advisor reading another advisor's history is forbidden).
+ *  Defaults to today. */
 export async function GET(
   request: Request,
   { params }: { params: { id: string } },
@@ -17,6 +19,13 @@ export async function GET(
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
+    // Advisors may only read their own history — never a colleague's.
+    if (user.role === 'advisor') {
+      const { employeeId } = requireAdvisorIdentity(user);
+      if (employeeId !== decodeURIComponent(params.id)) {
+        throw new ActivityError(403, 'You can only view your own activity history.');
+      }
+    }
     if (!isSupabaseConfigured()) {
       return Response.json({ ok: false, error: 'Supabase is not configured.' }, { status: 503 });
     }
