@@ -284,6 +284,14 @@ export default function LeadsPage() {
                 </span>{' '}
                 — viewing all leads
               </span>
+            ) : role === 'qa' ? (
+              <span>
+                Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span>{' '}
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                  QA
+                </span>{' '}
+                — viewing all leads (read-only)
+              </span>
             ) : (
               <span>
                 Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span> — showing
@@ -298,12 +306,14 @@ export default function LeadsPage() {
               Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
             </span>
           )}
-          <button
-            onClick={() => setShowSubmitForm(true)}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-          >
-            Submit New Lead
-          </button>
+          {role !== 'qa' && (
+            <button
+              onClick={() => setShowSubmitForm(true)}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              Submit New Lead
+            </button>
+          )}
           <button
             onClick={() => loadAll(true)}
             disabled={refreshing}
@@ -570,13 +580,14 @@ export default function LeadsPage() {
           <p className="mt-0.5 whitespace-pre-wrap text-slate-700">
             {hoveredLead.followUpNote || 'No follow-up note yet'}
           </p>
-          <p className="mt-2 text-xs text-slate-400">Click the row to view and update this lead</p>
+          <p className="mt-2 text-xs text-slate-400">{role === 'qa' ? 'Click the row to view this lead' : 'Click the row to view and update this lead'}</p>
         </div>
       )}
       {selectedLead && (
         <LeadDetailDrawer
           leadId={selectedLead.leadId}
           initialLead={selectedLead}
+          readOnly={role === 'qa'}
           onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
