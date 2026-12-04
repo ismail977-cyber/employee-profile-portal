@@ -572,12 +572,14 @@ export default function ActivityPage() {
           >
             Open Live Team Dashboard
           </Link>{' '}
-          <Link
-            href="/activity/reconciliation"
-            className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Open Time Reconciliation
-          </Link>{' '}
+          {role === 'team-leader' && (
+            <Link
+              href="/activity/reconciliation"
+              className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Open Time Reconciliation
+            </Link>
+          )}{' '}
           <Link
             href="/activity/reports"
             className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
