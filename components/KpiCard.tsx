@@ -34,7 +34,9 @@ interface KpiCardProps {
   iconClass: string;
   rows: KpiRow[];
   trend?: KpiTrend | null;
-  sparkline?: (number | null)[] | null;  sparklineCaption?: string;
+  sparkline?: (number | null)[] | null;
+  /** Caption under the sparkline. Defaults to 'Last 7 days'. */
+  sparklineCaption?: string;
   progress?: { pct: number | null; label: string } | null;
   alert?: { text: string; tone: 'amber' | 'red' } | null;
   /** Tooltip text explaining the KPI and how it is calculated. */
@@ -92,7 +94,8 @@ export default function KpiCard({
   iconClass,
   rows,
   trend,
-  sparkline, sparklineCaption,
+  sparkline,
+  sparklineCaption,
   progress,
   alert,
   info,
@@ -111,13 +114,28 @@ export default function KpiCard({
     >
       <span className="flex items-start justify-between gap-2">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>{icon}</span>
-        <span
-          title={info}
-          aria-label={`About ${label}`}
-          className="flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400"
-        >
-          i
-        </span>
+        {clickable ? (
+          // The info text is already in the card button's title, so the
+          // indicator stays decorative here (a nested button is invalid).
+          <span
+            title={info}
+            aria-hidden
+            className="flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400"
+          >
+            i
+          </span>
+        ) : (
+          // Display-only card: the "i" is the only way to reach the info
+          // text, so it is a real focusable button with an accessible name.
+          <button
+            type="button"
+            title={info}
+            aria-label={`About ${label}`}
+            className="flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400"
+          >
+            i
+          </button>
+        )}
       </span>
       <span className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</span>
       <span className="mt-1 text-[28px] font-bold leading-none text-slate-900">{value}</span>
