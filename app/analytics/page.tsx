@@ -278,9 +278,10 @@ export default function AnalyticsPage() {
 
   const totals = stats?.totals;
   const isTeamLeader = role === 'team-leader';
-  // Viewers (any @10minuteschool.com account) see the same full-team
-  // analytics as the Team Leader, read-only — never the advisor view.
-  const canSeeTeam = role === 'team-leader' || role === 'viewer';
+  // Viewers (any @10minuteschool.com account) and QA accounts see the
+  // same full-team analytics as the Team Leader, read-only — never the
+  // advisor view.
+  const canSeeTeam = role === 'team-leader' || role === 'viewer' || role === 'qa';
 
   return (
     <div>
@@ -304,6 +305,11 @@ export default function AnalyticsPage() {
             {role === 'viewer' && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                 Viewer
+              </span>
+            )}
+            {role === 'qa' && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                QA
               </span>
             )}
           </p>
@@ -608,11 +614,11 @@ export default function AnalyticsPage() {
       ) : (
         <>
           <p className="mt-6 text-sm text-slate-500">
-            {isTeamLeader
+            {canSeeTeam
               ? `${rows.length} advisors · Click a column to sort`
               : 'Your performance across all your leads'}
             {totals ? ` · Contact rate ${totals.contactRate}%` : ''}
-            {isTeamLeader && stats ? ` · Unassigned leads ${stats.unassigned}` : ''}
+            {canSeeTeam && stats ? ` · Unassigned leads ${stats.unassigned}` : ''}
           </p>
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table className="w-full min-w-[860px] text-left text-sm">
@@ -667,7 +673,7 @@ export default function AnalyticsPage() {
           <p className="mt-4 text-xs text-slate-500">
             Conversion = Purchased ÷ Total Leads. Contact Rate = leads with any call attempt ÷ Total Leads. A
             No Answer or Not Reachable call counts as contacted, but it never clears the 5-day follow-up deadline.
-            {isTeamLeader &&
+            {canSeeTeam &&
               ' Advisor names are grouped exactly as written in the sheet, so spelling variants appear as separate rows. Rows marked Unassigned have no matching advisor in the Employee Database.'}
           </p>
         </>
