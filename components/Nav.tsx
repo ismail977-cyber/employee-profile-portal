@@ -15,6 +15,7 @@ const items = [
   { label: 'Activity Tracker', href: '/activity', soon: false },
   { label: 'Live Team Dashboard', href: '/activity/live', soon: false },
   { label: 'Time Reconciliation', href: '/activity/reconciliation', soon: false },
+  { label: 'Activity Reports', href: '/activity/reports', soon: false },
   { label: 'Activity Settings', href: '/activity/settings', soon: false },
   { label: 'Settings', href: '#', soon: true },
 ];
@@ -35,6 +36,7 @@ export default function Nav() {
           item.href !== '/activity' &&
           item.href !== '/activity/live' &&
           item.href !== '/activity/reconciliation' &&
+          item.href !== '/activity/reports' &&
           item.href !== '/activity/settings',
       );
     }
