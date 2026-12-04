@@ -278,16 +278,19 @@ export default function AnalyticsPage() {
 
   const totals = stats?.totals;
   const isTeamLeader = role === 'team-leader';
+  // Viewers (any @10minuteschool.com account) see the same full-team
+  // analytics as the Team Leader, read-only — never the advisor view.
+  const canSeeTeam = role === 'team-leader' || role === 'viewer';
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            {isTeamLeader ? 'Team Analytics' : 'My Performance'}
+            {canSeeTeam ? 'Team Analytics' : 'My Performance'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {isTeamLeader
+            {canSeeTeam
               ? 'Advisor-wise lead performance · Live data from Supabase'
               : 'Your lead performance · Live data from Supabase'}
           </p>
@@ -296,6 +299,11 @@ export default function AnalyticsPage() {
             {isTeamLeader && (
               <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
                 Team Leader
+              </span>
+            )}
+            {role === 'viewer' && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                Viewer
               </span>
             )}
           </p>
