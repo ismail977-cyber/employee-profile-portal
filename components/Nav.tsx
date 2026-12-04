@@ -13,7 +13,7 @@ const items = [
   { label: 'Potential Lead Management', href: '/leads', soon: false },
   { label: 'Lead Analytics Performance', href: '/analytics', soon: false },
   { label: 'Activity Tracker', href: '/activity', soon: false },
-  { label: 'Live Team Dashboard', href: '/activity/live', soon: false },
+  { label: 'Live Activity Dashboard', href: '/activity/live', soon: false },
   { label: 'Time Reconciliation', href: '/activity/reconciliation', soon: false },
   { label: 'Activity Reports', href: '/activity/reports', soon: false },
   { label: 'Activity Settings', href: '/activity/settings', soon: false },
@@ -26,7 +26,9 @@ export default function Nav() {
   // Viewers (@10minuteschool.com, analytics only) never see the
   // Potential Lead Management link — they have no access to leads — nor
   // any Activity Tracker page, which they cannot use either. Advisors
-  // see everything except Activity Settings (Team Leader + QA only).
+  // see everything except Activity Settings (Team Leader + QA only) and
+  // Time Reconciliation (Team Leader only). QA sees everything except
+  // Time Reconciliation (Team Leader only).
   const visibleItems = (() => {
     const role = session?.user?.role;
     if (role === 'viewer') {
@@ -41,7 +43,12 @@ export default function Nav() {
       );
     }
     if (role === 'advisor') {
-      return items.filter((item) => item.href !== '/activity/settings');
+      return items.filter(
+        (item) => item.href !== '/activity/settings' && item.href !== '/activity/reconciliation',
+      );
+    }
+    if (role === 'qa') {
+      return items.filter((item) => item.href !== '/activity/reconciliation');
     }
     return items;
   })();
