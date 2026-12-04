@@ -66,11 +66,16 @@ export default function LeadDetailDrawer({
   onClose,
   onSaved,
   onDeleted,
+  readOnly,
 }: {
   leadId: string;
   initialLead?: Lead | null;
   onClose: () => void;
   onSaved: (updated: Lead) => void;
+  /** QA accounts open the drawer read-only: every field is disabled and
+   *  there is no Save button. The API routes and Apps Script also block
+   *  QA writes server-side — this only hides the controls. */
+  readOnly?: boolean;
   /** Called when a save permanently removed the lead (both statuses Not
    *  Interested). The parent drops the row from the list and closes the
    *  drawer. */
@@ -171,6 +176,7 @@ export default function LeadDetailDrawer({
 
   async function save() {
     if (!lead) return;
+    if (readOnly) return;
     const body = buildBody();
     if (Object.keys(body).length === 0) {
       setSaveSuccess('No changes to save.');
@@ -303,12 +309,12 @@ export default function LeadDetailDrawer({
               </dl>
 
               <div className="mt-6 space-y-4 border-t border-slate-200 pt-5">
-                <h3 className="text-sm font-semibold text-slate-900">Update follow-up</h3>
+                <h3 className="text-sm font-semibold text-slate-900">{readOnly ? 'Follow-up details' : 'Update follow-up'}</h3>
                 <label className="block">
                   <span className="text-xs font-medium text-slate-500">Lead Status</span>
                   <select
                     value={status}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     onChange={(e) => {
                       setStatus(e.target.value);
                       setTouched((t) => ({ ...t, status: true }));
@@ -331,7 +337,7 @@ export default function LeadDetailDrawer({
                   <span className="text-xs font-medium text-slate-500">Calling Status</span>
                   <select
                     value={callingStatus}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     onChange={(e) => {
                       setCallingStatus(e.target.value);
                       setTouched((t) => ({ ...t, callingStatus: true }));
@@ -355,7 +361,7 @@ export default function LeadDetailDrawer({
                   <textarea
                     value={remarks}
                     rows={3}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     onChange={(e) => {
                       setRemarks(e.target.value);
                       setTouched((t) => ({ ...t, remarks: true }));
@@ -369,7 +375,7 @@ export default function LeadDetailDrawer({
                   <textarea
                     value={followUpNote}
                     rows={3}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     onChange={(e) => {
                       setFollowUpNote(e.target.value);
                       setTouched((t) => ({ ...t, followUpNote: true }));
@@ -413,18 +419,27 @@ export default function LeadDetailDrawer({
                     </div>
                   </div>
                 )}
-                <button
-                  onClick={save}
-                  disabled={saving}
-                  className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {saving ? 'Saving…' : 'Save to sheet'}
-                </button>
-                <p className="text-xs text-slate-500">
-                  Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
-                  Every successful save renews the lead&apos;s validity for 5 more days. Setting both statuses to
-                  Not Interested permanently removes the lead.
-                </p>
+                {readOnly ? (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                    You are viewing this lead as QA — read-only. QA accounts can check follow-up activity but
+                    cannot change lead status.
+                  </p>
+                ) : (
+                  <>
+                    <button
+                      onClick={save}
+                      disabled={saving}
+                      className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                    >
+                      {saving ? 'Saving…' : 'Save to sheet'}
+                    </button>
+                    <p className="text-xs text-slate-500">
+                      Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
+                      Every successful save renews the lead&apos;s validity for 5 more days. Setting both statuses to
+                      Not Interested permanently removes the lead.
+                    </p>
+                  </>
+                )}
               </div>
 
               <div className="mt-6 border-t border-slate-200 pt-5">

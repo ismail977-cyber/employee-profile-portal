@@ -71,6 +71,11 @@ export default function Nav() {
                     Viewer
                   </span>
                 )}
+                {session.user.role === 'qa' && (
+                  <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                    QA
+                  </span>
+                )}
               </span>
               <button
                 onClick={() => signOut({ callbackUrl: '/' })}
