@@ -197,6 +197,52 @@ export const ACTIVITY_ICON_KEYS: string[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Activity Reports DTOs (Phase 5)
+// ---------------------------------------------------------------------------
+
+export type ActivityReportStatus = 'active' | 'completed' | 'force_stopped';
+export type ActivityReportReconciliation = 'none' | 'pending' | 'approved' | 'rejected';
+
+export interface ActivityReportRowDto {
+  id: string;
+  /** yyyy-MM-dd (Asia/Dhaka) of the session start. */
+  date: string;
+  advisorName: string;
+  employeeId: string;
+  activityName: string;
+  icon: string;
+  startTime: string; // ISO instant
+  endTime: string | null; // ISO instant, null while active
+  /** Completed: stored duration. Active: live elapsed from start. */
+  durationSeconds: number;
+  status: ActivityReportStatus;
+  reconciliationStatus: ActivityReportReconciliation;
+  source: string;
+}
+
+export interface ActivityReportSummaryDto {
+  /** Sum of all durations in the filtered set (completed + live active). */
+  totalSeconds: number;
+  totalCount: number;
+  completedCount: number;
+  /** Over completed sessions only; 0 when none. */
+  avgSeconds: number;
+  longestSeconds: number; // 0 when no completed sessions
+  shortestSeconds: number; // 0 when no completed sessions
+  byActivity: { name: string; icon: string; seconds: number; count: number }[]; // desc by seconds
+  byAdvisor: { employeeId: string; name: string; seconds: number; count: number }[]; // desc by seconds
+}
+
+export interface ActivityReportDto {
+  from: string; // yyyy-MM-dd (Asia/Dhaka)
+  to: string; // yyyy-MM-dd (Asia/Dhaka)
+  rows: ActivityReportRowDto[]; // one page, newest first
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  /** Covers the FULL filtered set, not just this page. */
+  summary: ActivityReportSummaryDto;
+}
+
+// ---------------------------------------------------------------------------
 // Duration formatting
 // ---------------------------------------------------------------------------
 
@@ -265,6 +311,36 @@ export function dhakaDayBounds(dateIso: string): { from: string; to: string } {
     from: new Date(fromMs).toISOString(),
     to: new Date(fromMs + 24 * 3600 * 1000).toISOString(),
   };
+}
+
+/** "2026-12-04" in Asia/Dhaka for an ISO instant. */
+export function dhakaDateOf(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: DHAKA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+/** "2026-12-04 14:35" in Asia/Dhaka for an ISO instant ('' when null). */
+export function formatDhakaDateTimeShort(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: DHAKA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
 
 /** "2:35 PM" in Asia/Dhaka for an ISO instant. */
