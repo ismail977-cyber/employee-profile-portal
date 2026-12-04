@@ -26,13 +26,28 @@ import type { Employee, EmployeesResponse } from '@/lib/types';
 
 type RangeId = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'custom';
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 function dhakaClock(nowMs: number): string {
@@ -229,6 +244,8 @@ export default function ActivityReportsPage() {
   const exportCsv = useCallback(async () => {
     setExporting(true);
     setExportError('');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
       const qs = new URLSearchParams({ from: rangeWindow.from, to: rangeWindow.to });
       if (activityId) qs.set('activityId', activityId);
@@ -238,7 +255,9 @@ export default function ActivityReportsPage() {
         if (advisorFilter) qs.set('advisorId', advisorFilter);
         if (teamFilter) qs.set('team', teamFilter);
       }
-      const res = await fetch(`/api/activity/reports/export?${qs.toString()}`);
+      const res = await fetch(`/api/activity/reports/export?${qs.toString()}`, {
+        signal: controller.signal,
+      });
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error((json && json.error) || `Export failed (HTTP ${res.status}).`);
@@ -258,8 +277,13 @@ export default function ActivityReportsPage() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setExportError(e instanceof Error ? e.message : 'Export failed.');
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        setExportError('Export took too long — please try Export CSV again.');
+      } else {
+        setExportError(e instanceof Error ? e.message : 'Export failed.');
+      }
     } finally {
+      clearTimeout(timeout);
       setExporting(false);
     }
   }, [rangeWindow, activityId, statusFilter, reconFilter, advisorFilter, teamFilter, canViewTeam]);
@@ -300,8 +324,10 @@ export default function ActivityReportsPage() {
 
   if (sessionStatus === 'loading') {
     return (
-      <div>
-        <p className="mt-8 text-center text-sm text-slate-500">Checking sign-in…</p>
+      <div className="mt-8 space-y-3">
+        <p className="sr-only">Checking sign-in…</p>
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
       </div>
     );
   }
@@ -529,7 +555,7 @@ export default function ActivityReportsPage() {
 
       {/* Summary KPI cards */}
       {loading && !report ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {['Total tracked time', 'Activities completed', 'Avg duration', 'Longest activity', 'Shortest activity'].map(
             (label) => (
               <div key={label} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -541,7 +567,7 @@ export default function ActivityReportsPage() {
         </div>
       ) : (
         summary && (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <KpiCard
               label="Total tracked time"
               value={formatDuration(summary.totalSeconds)}
