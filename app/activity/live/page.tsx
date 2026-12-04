@@ -93,6 +93,12 @@ export default function LiveTeamDashboardPage() {
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
   const canView = role === 'team-leader' || role === 'qa' || role === 'advisor';
+  // Advisors may open the detail drawer only for their own card — a
+  // colleague's full session history is not theirs to read (the API
+  // enforces the same rule server-side; this keeps the UI honest).
+  const myEmployeeId = session?.user?.employeeId;
+  const canOpenDetail = (a: TeamAdvisorDto) =>
+    isTeamLeader || role === 'qa' || a.employeeId === myEmployeeId;
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -574,8 +580,11 @@ export default function LiveTeamDashboardPage() {
             return (
               <button
                 key={a.employeeId}
-                onClick={() => setSelected(a)}
-                className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md"
+                onClick={canOpenDetail(a) ? () => setSelected(a) : undefined}
+                aria-disabled={!canOpenDetail(a)}
+                className={`rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition ${
+                  canOpenDetail(a) ? 'hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-md' : ''
+                }`}
               >
                 <span className="flex items-start gap-3">
                   <Avatar name={a.name} photoUrl={a.photoUrl} size="md" />
