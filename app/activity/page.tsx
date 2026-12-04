@@ -1,13 +1,14 @@
 // My Activity — advisor timer, today's summary, analytics and history.
 // The timer counts from the SERVER start_time (via /api/activity/current),
 // so refresh / logout / disconnect never resets it. Advisors see only
-// their own records; Team Leader / QA see an honest Phase 3 notice;
-// viewers see a role notice. No fake controls anywhere.
+// their own records; Team Leader / QA see a link to the Live Team
+// Dashboard; viewers see a role notice. No fake controls anywhere.
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import KpiCard, { IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import ActivityIcon from '@/components/ActivityIcon';
 import ActivityTimerCard from '@/components/ActivityTimerCard';
@@ -482,12 +483,17 @@ export default function ActivityPage() {
       <div>
         {header}
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Team Activity views are coming next</h2>
+          <h2 className="text-base font-semibold text-slate-900">Team Activity is live</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Live Team Dashboard arrives in Phase 3 and team reports in Phase 5. Advisors are already
-            tracking their time — you will see their live activity and reports here once those phases land.
-            There is nothing to configure yet.
+            The Live Team Dashboard is now available — see who is active right now, today&apos;s team totals and
+            team analytics. Team reports arrive in Phase 5.
           </p>
+          <Link
+            href="/activity/live"
+            className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          >
+            Open Live Team Dashboard
+          </Link>
         </div>
       </div>
     );
