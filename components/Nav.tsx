@@ -12,6 +12,7 @@ const items = [
   { label: 'Sales Performance', href: '#', soon: true },
   { label: 'Potential Lead Management', href: '/leads', soon: false },
   { label: 'Lead Analytics Performance', href: '/analytics', soon: false },
+  { label: 'Activity Tracker', href: '/activity', soon: false },
   { label: 'Settings', href: '#', soon: true },
 ];
 
@@ -19,9 +20,12 @@ export default function Nav() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   // Viewers (@10minuteschool.com, analytics only) never see the
-  // Potential Lead Management link — they have no access to leads.
+  // Potential Lead Management link — they have no access to leads — nor
+  // the Activity Tracker, which they cannot use either.
   const visibleItems =
-    session?.user?.role === 'viewer' ? items.filter((item) => item.href !== '/leads') : items;
+    session?.user?.role === 'viewer'
+      ? items.filter((item) => item.href !== '/leads' && item.href !== '/activity')
+      : items;
 
   return (
     <header className="border-b border-slate-200 bg-white">
