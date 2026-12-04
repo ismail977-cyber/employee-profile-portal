@@ -12,6 +12,7 @@ import Link from 'next/link';
 import KpiCard, { IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import ActivityIcon from '@/components/ActivityIcon';
 import ActivityTimerCard from '@/components/ActivityTimerCard';
+import ReconciliationForm from '@/components/ReconciliationForm';
 import { BarChart, DonutChart, HorizontalBarChart, LineChart, shortDate } from '@/components/charts';
 import {
   ACTIVITY_CHART_COLORS,
@@ -26,6 +27,8 @@ import {
   type ActivitySessionDto,
   type HistoryPageDto,
   type MyAnalyticsDto,
+  type ReconciliationPageDto,
+  type ReconciliationRequestDto,
   type TodaySummaryDto,
 } from '@/lib/activity-format';
 
@@ -83,6 +86,28 @@ function statusPill(status: string) {
   );
 }
 
+function reconStatusPill(status: string) {
+  if (status === 'pending') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+        Pending
+      </span>
+    );
+  }
+  if (status === 'approved') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+        Approved
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+      Rejected
+    </span>
+  );
+}
+
 export default function ActivityPage() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -122,6 +147,15 @@ export default function ActivityPage() {
   const [manualEnd, setManualEnd] = useState('');
   const [manualError, setManualError] = useState('');
   const [manualSaving, setManualSaving] = useState(false);
+
+  // Time Correction requests (Phase 4)
+  const [reconOpen, setReconOpen] = useState(false);
+  const [myRecon, setMyRecon] = useState<ReconciliationRequestDto[]>([]);
+  const [reconPagination, setReconPagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 0 });
+  const [reconLoading, setReconLoading] = useState(false);
+  const [reconError, setReconError] = useState('');
+  const [reconStatusFilter, setReconStatusFilter] = useState('');
+  const [reconPage, setReconPage] = useState(1);
 
   // Analytics
   const [range, setRange] = useState<RangeId>('7d');
@@ -275,6 +309,30 @@ export default function ActivityPage() {
   useEffect(() => {
     if (sessionStatus === 'authenticated' && isAdvisor) loadHistory();
   }, [sessionStatus, isAdvisor, loadHistory]);
+
+  // ---- My Correction Requests ----
+  const loadMyRecon = useCallback(async () => {
+    setReconLoading(true);
+    try {
+      const qs = new URLSearchParams({ page: String(reconPage), pageSize: '10' });
+      if (reconStatusFilter) qs.set('status', reconStatusFilter);
+      const json = await api<{
+        data: ReconciliationRequestDto[];
+        pagination: ReconciliationPageDto['pagination'];
+      }>(`/api/activity/reconciliation?${qs.toString()}`);
+      setMyRecon(json.data);
+      setReconPagination(json.pagination);
+      setReconError('');
+    } catch (e) {
+      setReconError(e instanceof Error ? e.message : 'Could not load correction requests.');
+    } finally {
+      setReconLoading(false);
+    }
+  }, [reconPage, reconStatusFilter]);
+
+  useEffect(() => {
+    if (sessionStatus === 'authenticated' && isAdvisor) loadMyRecon();
+  }, [sessionStatus, isAdvisor, loadMyRecon]);
 
   // ---- Actions ----
   async function handleStart() {
@@ -493,6 +551,12 @@ export default function ActivityPage() {
             className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             Open Live Team Dashboard
+          </Link>{' '}
+          <Link
+            href="/activity/reconciliation"
+            className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Open Time Reconciliation
           </Link>
         </div>
       </div>
@@ -540,6 +604,10 @@ export default function ActivityPage() {
             nowMs={nowMs}
             onManualEntry={openManualEntry}
             onViewHistory={() => historyRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            onRequestCorrection={() => {
+              setReconOpen(true);
+              setActionError('');
+            }}
           />
         )}
         {actionNotice && (
@@ -616,6 +684,19 @@ export default function ActivityPage() {
             </button>
           </div>
         </section>
+      )}
+
+      {/* ---- Request Time Correction ---- */}
+      {reconOpen && (
+        <ReconciliationForm
+          categories={categories}
+          onClose={() => setReconOpen(false)}
+          onSubmitted={() => {
+            loadMyRecon();
+            loadToday();
+            loadHistory();
+          }}
+        />
       )}
 
       {/* ---- Today's Summary ---- */}
@@ -1059,9 +1140,152 @@ export default function ActivityPage() {
         )}
         <p className="mt-6 text-xs text-slate-400">
           Tracked time is shown against an 8-hour expected working day (9-hour shift minus 1-hour break). Time
-          you do not track is shown as untracked — it is never counted as activity. An activity you forgot to
-          stop can be corrected later through Time Reconciliation (Phase 4).
+          you do not track is shown as untracked — it is never counted as activity. If an entry has the wrong
+          times, or you missed an activity, request a time correction above — the Team Leader reviews it, and
+          nothing changes until it is approved.
         </p>
+      </section>
+
+      {/* ---- My Correction Requests ---- */}
+      <section className="mt-8" aria-label="My correction requests">
+        <h2 className="text-lg font-semibold text-slate-900">My Correction Requests</h2>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Time corrections you asked the Team Leader to review — newest first.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <select
+            value={reconStatusFilter}
+            onChange={(e) => {
+              setReconStatusFilter(e.target.value);
+              setReconPage(1);
+            }}
+            aria-label="Filter correction requests by status"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          >
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <span className="text-sm text-slate-500">
+            {reconPagination.total === 0 ? 'No requests' : `${reconPagination.total} request(s)`}
+          </span>
+        </div>
+
+        {reconError ? (
+          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Correction requests unavailable right now ({reconError}).
+          </p>
+        ) : (
+          <>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-4 py-3 font-medium">Activity</th>
+                    <th className="px-4 py-3 font-medium">Original</th>
+                    <th className="px-4 py-3 font-medium">Requested</th>
+                    <th className="px-4 py-3 font-medium">Reason</th>
+                    <th className="px-4 py-3 font-medium">Submitted</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Team Leader&apos;s Response</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reconLoading && myRecon.length === 0 ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <tr key={i} className="border-b border-slate-100">
+                        <td colSpan={7} className="px-4 py-3">
+                          <div className="h-4 animate-pulse rounded bg-slate-100" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : myRecon.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
+                        No correction requests yet. Use &ldquo;Request Time Correction&rdquo; above if an entry
+                        has the wrong times or you missed an activity.
+                      </td>
+                    </tr>
+                  ) : (
+                    myRecon.map((r) => (
+                      <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          <span className="inline-flex items-center gap-2">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                              <ActivityIcon icon={r.icon} size={16} />
+                            </span>
+                            {r.activityName}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {r.originalSession ? (
+                            <>
+                              {formatDhakaDateTime(r.originalSession.startTime)}
+                              <br />
+                              <span className="text-slate-400">to</span>{' '}
+                              {r.originalSession.endTime ? formatDhakaDateTime(r.originalSession.endTime) : '—'}
+                            </>
+                          ) : (
+                            <span className="text-slate-500">Missed activity</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {formatDhakaDateTime(r.requestedStart)}
+                          <br />
+                          <span className="text-slate-400">to</span> {formatDhakaDateTime(r.requestedEnd)}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {r.reason}
+                          {r.remarks && <div className="mt-0.5 text-xs text-slate-400">{r.remarks}</div>}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{formatDhakaDateTime(r.createdAt)}</td>
+                        <td className="px-4 py-3">{reconStatusPill(r.status)}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {r.status === 'pending'
+                            ? 'Awaiting review'
+                            : r.reviewRemarks || (r.status === 'approved' ? 'Approved' : '—')}
+                          {r.reviewedAt && (
+                            <div className="mt-0.5 text-xs text-slate-400">{formatDhakaDateTime(r.reviewedAt)}</div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+              <span>
+                {reconPagination.total === 0
+                  ? 'No requests'
+                  : `Showing ${(reconPagination.page - 1) * reconPagination.pageSize + 1}–${Math.min(
+                      reconPagination.page * reconPagination.pageSize,
+                      reconPagination.total,
+                    )} of ${reconPagination.total} requests`}
+              </span>
+              <span className="flex items-center gap-2">
+                <button
+                  onClick={() => setReconPage((p) => Math.max(1, p - 1))}
+                  disabled={reconPage <= 1 || reconLoading}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {reconPagination.page} of {Math.max(reconPagination.totalPages, 1)}
+                </span>
+                <button
+                  onClick={() => setReconPage((p) => Math.min(reconPagination.totalPages, p + 1))}
+                  disabled={reconPage >= reconPagination.totalPages || reconLoading}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </span>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
