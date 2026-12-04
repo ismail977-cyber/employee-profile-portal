@@ -185,3 +185,21 @@ input::placeholder {
 [data-theme='dark'] .text-purple-800 { color: #d8b4fe; }
 [data-theme='dark'] .bg-cyan-100 { background-color: #164e63; }
 [data-theme='dark'] .text-cyan-800 { color: #67e8f9; }
+
+/*
+ * Print: activity reports print the report content only — the site
+ * header/nav, footer, filters and buttons are hidden (they carry the
+ * `no-print` class where they are not the header/footer). Everything
+ * else keeps its screen styling.
+ */
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background-color: #ffffff;
+  }
+}
