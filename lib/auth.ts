@@ -14,6 +14,9 @@ import { callAppsScript } from '@/lib/appscript';
  *     viewer     — any other @10minuteschool.com account (views Lead
  *                  Analytics Performance only — team totals, never
  *                  individual leads; cannot change anything)
+ *     qa         — Quality Analysis accounts (Mamunur Rashid Refat,
+ *                  Bipasha Das, MD. Al-Amin): read every lead like the
+ *                  Team Leader, but cannot change or submit anything
  * Any other email is rejected at sign-in: the sheet + the 10 Minute
  * School domain are the allowlist, so removing the domain check does
  * not let outsiders in.
@@ -23,7 +26,7 @@ import { callAppsScript } from '@/lib/appscript';
  *   every call, so the frontend can never escalate its own role.
  */
 
-export type PortalRole = 'team-leader' | 'advisor' | 'viewer';
+export type PortalRole = 'team-leader' | 'advisor' | 'viewer' | 'qa';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -41,13 +44,13 @@ export const authOptions: NextAuthOptions = {
       if (!email) return false;
       // No domain check here on purpose: advisors sign in with personal
       // Gmail accounts. The Apps Script `auth` action below is the only
-      // gate — it allows the admin list, emails listed in the Employee
-      // Database sheet, and any other @10minuteschool.com account (as a
-      // view-only analytics viewer), and rejects everyone else.
+      // gate — it allows the admin list, the QA list, emails listed in the
+      // Employee Database sheet, and any other @10minuteschool.com account
+      // (as a view-only analytics viewer), and rejects everyone else.
       try {
         const { json } = await callAppsScript({ action: 'auth', email });
         const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
-        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer')) return false;
+        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa')) return false;
         (user as unknown as Record<string, unknown>).role = auth.role;
         (user as unknown as Record<string, unknown>).advisorName = auth.advisorName || '';
         (user as unknown as Record<string, unknown>).employeeId = auth.employeeId || '';
