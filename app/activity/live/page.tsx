@@ -462,7 +462,7 @@ export default function LiveTeamDashboardPage() {
             icon={<IconPhone />}
             iconClass="bg-amber-100 text-amber-800"
             rows={[{ label: 'Awaiting review', value: String(totals.pendingReconciliation) }]}
-            info="Time-correction requests awaiting Team Leader review. Reconciliation management arrives in Phase 4."
+            info="Time-correction requests awaiting Team Leader review. Open Time Reconciliation to approve or reject them."
           />
           <KpiCard
             label="Most time-consuming activity"
