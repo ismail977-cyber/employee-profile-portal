@@ -12,20 +12,23 @@ function LoginForm() {
   const error = searchParams.get('error');
 
   useEffect(() => {
-    if (status === 'authenticated') router.replace('/leads');
-  }, [status, router]);
+    // Viewers (@10minuteschool.com, analytics only) land on /analytics;
+    // Team Leader and advisors land on /leads.
+    if (status === 'authenticated') router.replace(session?.user?.role === 'viewer' ? '/analytics' : '/leads');
+  }, [status, session, router]);
 
   return (
     <div className="mx-auto mt-16 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
       <h1 className="text-2xl font-bold text-slate-900">Potential Lead Management</h1>
       <p className="mt-2 text-sm text-slate-500">
-        Sign in with your official 10 Minute School Google account to view your leads.
+        Sign in with Google to continue. Anyone with a @10minuteschool.com account can view Lead
+        Analytics Performance.
       </p>
 
       {error && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error === 'AccessDenied'
-            ? 'This Google account is not authorized. Please sign in with your official 10 Minute School advisor account.'
+            ? 'This Google account is not authorized. Please sign in with your @10minuteschool.com account, or an authorized advisor account.'
             : 'Sign-in failed. Please try again.'}
         </div>
       )}
@@ -43,7 +46,8 @@ function LoginForm() {
       )}
 
       <p className="mt-6 text-xs text-slate-400">
-        Only authorized Customer Experience Digital Team accounts can access this portal.
+        Lead management is limited to authorized Customer Experience Digital Team accounts. Anyone with a
+        @10minuteschool.com account can view Lead Analytics Performance.
       </p>
     </div>
   );
