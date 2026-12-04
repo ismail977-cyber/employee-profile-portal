@@ -154,8 +154,10 @@ async function auditLog(
       action,
       details,
     });
-  } catch {
-    // Swallowed on purpose: the audit trail is secondary to the action.
+  } catch (err) {
+    // Best-effort only: a failed audit write must never fail the action,
+    // but it must not disappear silently either — it lands in the logs.
+    console.error('activity audit log failed', err);
   }
 }
 
