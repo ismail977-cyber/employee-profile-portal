@@ -24,6 +24,7 @@ export async function GET(
   }
   const user = await getPortalUser(email);
   if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
+  if (user.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot view individual leads.' }, { status: 403 });
   try {
     const result = await getLeadFromSupabase(user, params.id);
     return Response.json(result);
@@ -39,6 +40,7 @@ export async function POST(
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
+  if (session?.user?.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot update leads.' }, { status: 403 });
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const appsParams: Record<string, string> = { action: 'updateLead', id: params.id, userEmail: email };
   const userName = session?.user?.name;
