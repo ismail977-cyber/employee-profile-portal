@@ -18,6 +18,10 @@ const items = [
 export default function Nav() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
+  // Viewers (@10minuteschool.com, analytics only) never see the
+  // Potential Lead Management link — they have no access to leads.
+  const visibleItems =
+    session?.user?.role === 'viewer' ? items.filter((item) => item.href !== '/leads') : items;
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -26,7 +30,7 @@ export default function Nav() {
           10 Minute School <span className="text-brand-600">· Employee Portal</span>
         </Link>
         <nav className="flex flex-wrap gap-1 text-sm">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <span key={item.label}>
               {item.soon ? (
                 <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full px-3 py-1.5 text-slate-400">
@@ -60,6 +64,11 @@ export default function Nav() {
                 {session.user.role === 'team-leader' && (
                   <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
                     Team Leader
+                  </span>
+                )}
+                {session.user.role === 'viewer' && (
+                  <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                    Viewer
                   </span>
                 )}
               </span>
