@@ -14,6 +14,7 @@ import type { Employee } from '@/lib/types';
 import type { PortalUser } from '@/lib/leads-supabase';
 import { ActivityAuthError, canManageActivity } from '@/lib/activity-auth';
 import {
+  ACTIVITY_ICON_KEYS,
   EXPECTED_WORK_SECONDS,
   MAX_MANUAL_SECONDS,
   addDaysIso,
@@ -25,6 +26,9 @@ import {
   type AdvisorDetailDto,
   type HistoryPageDto,
   type MyAnalyticsDto,
+  type ReconciliationPageDto,
+  type ReconciliationRequestDto,
+  type ReconciliationStatus,
   type TeamAdvisorDto,
   type TeamAnalyticsDto,
   type TeamLiveDto,
@@ -106,7 +110,7 @@ function toSession(row: SessionRow): ActivitySessionDto {
   };
 }
 
-async function getCategoryOrThrow(activityId: string): Promise<CategoryRow> {
+async function getCategoryOrThrow(activityId: string, requireActive = true): Promise<CategoryRow> {
   const { data, error } = await db()
     .from('activity_categories')
     .select('id, name, icon, description, display_order, is_active')
@@ -115,20 +119,27 @@ async function getCategoryOrThrow(activityId: string): Promise<CategoryRow> {
   if (error) throw new Error(error.message);
   if (!data) throw new ActivityError(400, 'Activity not found.');
   const row = data as unknown as CategoryRow;
-  if (!row.is_active) throw new ActivityError(400, 'This activity is no longer available.');
+  // requireActive=false is only for correcting an existing session: the
+  // entry already exists under that category, so a later deactivation
+  // must not block its correction. New entries always require active.
+  if (requireActive && !row.is_active) throw new ActivityError(400, 'This activity is no longer available.');
   return row;
 }
 
-/** Best-effort audit insert — an audit failure must never fail the action. */
+/** Best-effort audit insert — an audit failure must never fail the action.
+ *  `requestId` is set for reconciliation reviews/requests so the audit row
+ *  links to the request as well as (optionally) the session. */
 async function auditLog(
   action: string,
   user: PortalUser,
   sessionId: string | null,
   details: Record<string, unknown>,
+  requestId?: string | null,
 ): Promise<void> {
   try {
     await db().from('activity_audit_logs').insert({
       session_id: sessionId,
+      request_id: requestId ?? null,
       actor_email: user.email,
       actor_role: user.role,
       action,
@@ -882,6 +893,604 @@ export async function forceStopSession(
     reason: cleanReason,
   });
   return session;
+}
+
+// ---------------------------------------------------------------------------
+// Time Reconciliation (Phase 4)
+// ---------------------------------------------------------------------------
+
+interface ReconciliationRequestRow {
+  id: string;
+  session_id: string | null;
+  employee_id: string;
+  employee_email: string;
+  advisor_name: string;
+  activity_id: string;
+  requested_start: string;
+  requested_end: string;
+  reason: string;
+  remarks: string;
+  status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_remarks: string | null;
+  created_at: string;
+  updated_at: string;
+  activity_categories: { name: string; icon: string } | null;
+  activity_sessions: {
+    id: string;
+    activity_id: string;
+    start_time: string;
+    end_time: string | null;
+    duration_seconds: number | null;
+    status: string;
+    activity_categories: { name: string; icon: string } | null;
+  } | null;
+}
+
+const RECONCILIATION_SELECT =
+  '*, activity_categories(name, icon), activity_sessions(id, activity_id, start_time, end_time, duration_seconds, status, activity_categories(name, icon))';
+
+function toRequest(row: ReconciliationRequestRow): ReconciliationRequestDto {
+  const s = row.activity_sessions;
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    employeeId: row.employee_id,
+    advisorName: row.advisor_name,
+    activityId: row.activity_id,
+    activityName: row.activity_categories?.name ?? 'Unknown activity',
+    icon: row.activity_categories?.icon ?? 'briefcase',
+    requestedStart: row.requested_start,
+    requestedEnd: row.requested_end,
+    reason: row.reason,
+    remarks: row.remarks,
+    status: row.status as ReconciliationStatus,
+    reviewedBy: row.reviewed_by,
+    reviewedAt: row.reviewed_at,
+    reviewRemarks: row.review_remarks,
+    createdAt: row.created_at,
+    originalSession: s
+      ? {
+          id: s.id,
+          activityId: s.activity_id,
+          activityName: s.activity_categories?.name ?? 'Unknown activity',
+          icon: s.activity_categories?.icon ?? 'briefcase',
+          startTime: s.start_time,
+          endTime: s.end_time,
+          durationSeconds: s.duration_seconds,
+          status: s.status as ActivitySessionStatus,
+        }
+      : null,
+  };
+}
+
+/** Shared validation for a requested/corrected time range. Returns the
+ *  parsed [start, end] pair plus the server-computed duration, or throws
+ *  ActivityError(400). Same rules as manual entry. */
+function validateRequestedRange(
+  startInput: string,
+  endInput: string,
+): { start: Date; end: Date; duration: number } {
+  const start = new Date(startInput);
+  const end = new Date(endInput);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new ActivityError(400, 'Invalid start or end time.');
+  }
+  if (end.getTime() <= start.getTime()) {
+    throw new ActivityError(400, 'End time must be after start time.');
+  }
+  // 5 minutes of clock skew is tolerated; anything further ahead is a mistake.
+  if (end.getTime() > Date.now() + 5 * 60 * 1000) {
+    throw new ActivityError(400, 'End time cannot be in the future.');
+  }
+  const duration = Math.floor((end.getTime() - start.getTime()) / 1000);
+  if (duration > MAX_MANUAL_SECONDS) {
+    throw new ActivityError(400, 'An activity cannot be longer than 12 hours.');
+  }
+  return { start, end, duration };
+}
+
+/** True when any session of this advisor overlaps [start, end).
+ *  `excludeSessionId` skips the session being corrected. Same pattern as
+ *  the manual-entry overlap check. */
+async function hasOverlap(
+  employeeId: string,
+  startIso: string,
+  endIso: string,
+  excludeSessionId?: string | null,
+): Promise<boolean> {
+  let query = db()
+    .from('activity_sessions')
+    .select('id')
+    .eq('employee_id', employeeId)
+    .lt('start_time', endIso)
+    .or(`end_time.gt.${startIso},end_time.is.null`);
+  if (excludeSessionId) query = query.neq('id', excludeSessionId);
+  const { data, error } = await query.limit(1);
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function submitReconciliation(
+  user: PortalUser,
+  employeeId: string,
+  advisorName: string,
+  input: {
+    sessionId?: string | null;
+    activityId: string;
+    requestedStart: string;
+    requestedEnd: string;
+    reason: string;
+    remarks?: string;
+  },
+): Promise<ReconciliationRequestDto> {
+  const { start, end } = validateRequestedRange(input.requestedStart, input.requestedEnd);
+  const reason = String(input.reason || '').trim();
+  if (!reason) throw new ActivityError(400, 'A reason is required for a time correction.');
+  if (reason.length > 500) throw new ActivityError(400, 'The reason must be 500 characters or fewer.');
+  const remarks = String(input.remarks || '').trim();
+  if (remarks.length > 1000) throw new ActivityError(400, 'Remarks must be 1000 characters or fewer.');
+
+  let session: ActivitySessionDto | null = null;
+  if (input.sessionId) {
+    // The session must exist, belong to this advisor, and be finished.
+    const { data, error } = await db()
+      .from('activity_sessions')
+      .select(SESSION_SELECT)
+      .eq('id', input.sessionId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new ActivityError(404, 'The activity entry was not found.');
+    const row = data as unknown as SessionRow;
+    if (row.employee_id !== employeeId) {
+      throw new ActivityError(403, 'You can only request corrections for your own activities.');
+    }
+    if (row.end_time === null) {
+      throw new ActivityError(400, 'End the activity first, then request a correction.');
+    }
+    session = toSession(row);
+    // A correction corrects times, not the activity.
+    if (input.activityId !== session.activityId) {
+      throw new ActivityError(400, 'A correction corrects times, not the activity.');
+    }
+    // One pending request per session at a time.
+    const { data: pending, error: pendingError } = await db()
+      .from('reconciliation_requests')
+      .select('id')
+      .eq('session_id', input.sessionId)
+      .eq('status', 'pending')
+      .limit(1);
+    if (pendingError) throw new Error(pendingError.message);
+    if (pending && pending.length > 0) {
+      throw new ActivityError(409, 'A correction request for this entry is already pending.');
+    }
+  }
+
+  // For an existing entry the category need not still be active (it may
+  // have been deactivated after the session was recorded); a missed
+  // activity must use an active category.
+  const category = session
+    ? await getCategoryOrThrow(input.activityId, false)
+    : await getCategoryOrThrow(input.activityId);
+
+  const { data, error } = await db()
+    .from('reconciliation_requests')
+    .insert({
+      session_id: session ? session.id : null,
+      employee_id: employeeId,
+      employee_email: user.email,
+      advisor_name: advisorName,
+      activity_id: category.id,
+      requested_start: start.toISOString(),
+      requested_end: end.toISOString(),
+      reason,
+      remarks,
+    })
+    .select(RECONCILIATION_SELECT)
+    .single();
+  if (error) throw new Error(error.message);
+  const request = toRequest(data as unknown as ReconciliationRequestRow);
+  if (session) {
+    // Mark the session so team views show it is under review. Best-effort:
+    // the request itself is the source of truth.
+    try {
+      await db()
+        .from('activity_sessions')
+        .update({ reconciliation_status: 'pending', updated_at: new Date().toISOString() })
+        .eq('id', session.id)
+        .eq('employee_id', employeeId);
+    } catch {
+      // Ignore — the request was created.
+    }
+  }
+  await auditLog(
+    'reconciliation_requested',
+    user,
+    session ? session.id : null,
+    {
+      activity_id: category.id,
+      activity_name: category.name,
+      requested_start: start.toISOString(),
+      requested_end: end.toISOString(),
+      reason,
+    },
+    request.id,
+  );
+  return request;
+}
+
+export async function listMyReconciliationRequests(
+  employeeId: string,
+  opts: { page: number; pageSize: number; status?: string },
+): Promise<ReconciliationPageDto> {
+  const page = Math.max(1, Math.floor(opts.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize) || 10));
+  let query = db()
+    .from('reconciliation_requests')
+    .select(RECONCILIATION_SELECT, { count: 'exact' })
+    .eq('employee_id', employeeId);
+  if (opts.status && ['pending', 'approved', 'rejected'].includes(opts.status)) {
+    query = query.eq('status', opts.status);
+  }
+  const { data, error, count } = await query
+    .order('created_at', { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(error.message);
+  const total = count ?? 0;
+  return {
+    requests: ((data ?? []) as unknown as ReconciliationRequestRow[]).map(toRequest),
+    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+  };
+}
+
+export async function listTeamReconciliationRequests(opts: {
+  page: number;
+  pageSize: number;
+  status?: string;
+  advisorSearch?: string;
+}): Promise<ReconciliationPageDto> {
+  const page = Math.max(1, Math.floor(opts.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize) || 10));
+  let query = db().from('reconciliation_requests').select(RECONCILIATION_SELECT, { count: 'exact' });
+  if (opts.status && ['pending', 'approved', 'rejected'].includes(opts.status)) {
+    query = query.eq('status', opts.status);
+  }
+  if (opts.advisorSearch) {
+    query = query.ilike('advisor_name', `%${opts.advisorSearch.replace(/[%_\\]/g, '')}%`);
+  }
+  const { data, error, count } = await query
+    .order('created_at', { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw new Error(error.message);
+  const total = count ?? 0;
+  // Pending count for the header (all advisors, unfiltered).
+  const { count: pendingCount } = await db()
+    .from('reconciliation_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  return {
+    requests: ((data ?? []) as unknown as ReconciliationRequestRow[]).map(toRequest),
+    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    pendingCount: pendingCount ?? 0,
+  };
+}
+
+export async function reviewReconciliation(
+  user: PortalUser,
+  input: { requestId: string; decision: 'approved' | 'rejected'; reviewRemarks?: string },
+): Promise<ReconciliationRequestDto> {
+  if (!canManageActivity(user)) {
+    throw new ActivityAuthError(403, 'Only the Team Leader can review correction requests.');
+  }
+  if (input.decision !== 'approved' && input.decision !== 'rejected') {
+    throw new ActivityError(400, 'Decision must be approved or rejected.');
+  }
+  const reviewRemarks = String(input.reviewRemarks || '').trim();
+  if (input.decision === 'rejected') {
+    if (!reviewRemarks) throw new ActivityError(400, 'A reason is required to reject a correction request.');
+    if (reviewRemarks.length > 500) {
+      throw new ActivityError(400, 'The review remarks must be 500 characters or fewer.');
+    }
+  } else if (reviewRemarks.length > 500) {
+    throw new ActivityError(400, 'The review remarks must be 500 characters or fewer.');
+  }
+
+  // Load the request with its original session (if any).
+  const { data, error } = await db()
+    .from('reconciliation_requests')
+    .select(RECONCILIATION_SELECT)
+    .eq('id', input.requestId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new ActivityError(404, 'The correction request was not found.');
+  const rawRow = data as unknown as ReconciliationRequestRow;
+  const request = toRequest(rawRow);
+  if (request.status !== 'pending') {
+    throw new ActivityError(400, 'This request has already been reviewed.');
+  }
+
+  const nowIso = new Date().toISOString();
+  let appliedSessionId: string | null = request.sessionId;
+
+  if (input.decision === 'approved') {
+    // Re-validate the range at review time (time may have passed since
+    // submission) and check overlaps against the advisor's OTHER sessions.
+    const { start, end, duration } = validateRequestedRange(request.requestedStart, request.requestedEnd);
+    const overlap = await hasOverlap(
+      request.employeeId,
+      start.toISOString(),
+      end.toISOString(),
+      request.sessionId,
+    );
+    if (overlap) {
+      throw new ActivityError(409, 'The requested time overlaps another activity.');
+    }
+    if (request.sessionId) {
+      // Correct the existing session in place. The original times stay
+      // recorded in this request and in the audit log below.
+      const { error: updError } = await db()
+        .from('activity_sessions')
+        .update({
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          duration_seconds: duration,
+          reconciliation_status: 'approved',
+          updated_at: nowIso,
+        })
+        .eq('id', request.sessionId);
+      if (updError) throw new Error(updError.message);
+    } else {
+      // Missed activity: create the completed session the advisor never timed.
+      const { data: created, error: insError } = await db()
+        .from('activity_sessions')
+        .insert({
+          employee_id: request.employeeId,
+          employee_email: rawRow.employee_email,
+          advisor_name: request.advisorName,
+          activity_id: request.activityId,
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          duration_seconds: duration,
+          status: 'completed',
+          created_by: rawRow.employee_email,
+          stopped_by: rawRow.employee_email,
+          source: 'reconciliation',
+          reconciliation_status: 'approved',
+        })
+        .select('id')
+        .single();
+      if (insError) throw new Error(insError.message);
+      appliedSessionId = (created as { id: string }).id;
+    }
+  } else if (request.sessionId) {
+    // Rejected: the session keeps its original times; only its flag changes.
+    const { error: updError } = await db()
+      .from('activity_sessions')
+      .update({ reconciliation_status: 'rejected', updated_at: nowIso })
+      .eq('id', request.sessionId);
+    if (updError) throw new Error(updError.message);
+  }
+
+  // The status=pending guard makes a double-review safe: only the first
+  // review matches a row.
+  const { data: updated, error: reqError } = await db()
+    .from('reconciliation_requests')
+    .update({
+      status: input.decision,
+      reviewed_by: user.email,
+      reviewed_at: nowIso,
+      review_remarks: reviewRemarks,
+      updated_at: nowIso,
+    })
+    .eq('id', request.id)
+    .eq('status', 'pending')
+    .select(RECONCILIATION_SELECT)
+    .maybeSingle();
+  if (reqError) throw new Error(reqError.message);
+  if (!updated) {
+    throw new ActivityError(400, 'This request has already been reviewed.');
+  }
+  const updatedRequest = toRequest(updated as unknown as ReconciliationRequestRow);
+  await auditLog(
+    input.decision === 'approved' ? 'reconciliation_approved' : 'reconciliation_rejected',
+    user,
+    appliedSessionId,
+    {
+      employee_id: request.employeeId,
+      advisor_name: request.advisorName,
+      activity_id: request.activityId,
+      activity_name: request.activityName,
+      original_start: request.originalSession?.startTime ?? null,
+      original_end: request.originalSession?.endTime ?? null,
+      new_start: request.requestedStart,
+      new_end: request.requestedEnd,
+      reason: request.reason,
+      review_remarks: reviewRemarks,
+    },
+    request.id,
+  );
+  return updatedRequest;
+}
+
+// ---------------------------------------------------------------------------
+// Activity Settings — categories (Phase 4)
+// ---------------------------------------------------------------------------
+
+export async function listAllCategories(): Promise<ActivityCategoryDto[]> {
+  const { data, error } = await db()
+    .from('activity_categories')
+    .select('id, name, icon, description, display_order, is_active')
+    .order('display_order', { ascending: true });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as CategoryRow[]).map(toCategory);
+}
+
+const KNOWN_ICONS = new Set(ACTIVITY_ICON_KEYS);
+
+function validateCategoryIcon(icon: unknown): string {
+  if (icon === undefined || icon === null || icon === '') return 'briefcase';
+  if (typeof icon !== 'string' || !KNOWN_ICONS.has(icon)) {
+    throw new ActivityError(400, 'Unknown activity icon.');
+  }
+  return icon;
+}
+
+function validateCategoryName(name: unknown): string {
+  const clean = String(name ?? '').trim();
+  if (!clean) throw new ActivityError(400, 'A category name is required.');
+  if (clean.length > 100) throw new ActivityError(400, 'The category name must be 100 characters or fewer.');
+  return clean;
+}
+
+/** Case-insensitive name uniqueness (ilike without % is an exact match). */
+async function assertCategoryNameUnique(name: string, excludeId?: string): Promise<void> {
+  let query = db()
+    .from('activity_categories')
+    .select('id')
+    .ilike('name', name.replace(/[%_\\]/g, ''));
+  if (excludeId) query = query.neq('id', excludeId);
+  const { data, error } = await query.limit(1);
+  if (error) throw new Error(error.message);
+  if (data && data.length > 0) {
+    throw new ActivityError(409, 'An activity with this name already exists.');
+  }
+}
+
+export async function createCategory(
+  user: PortalUser,
+  input: { name: string; icon?: string; description?: string },
+): Promise<ActivityCategoryDto> {
+  if (!canManageActivity(user)) {
+    throw new ActivityAuthError(403, 'Only the Team Leader can manage activity categories.');
+  }
+  const name = validateCategoryName(input.name);
+  const icon = validateCategoryIcon(input.icon);
+  const description = String(input.description || '').trim();
+  if (description.length > 500) {
+    throw new ActivityError(400, 'The description must be 500 characters or fewer.');
+  }
+  await assertCategoryNameUnique(name);
+  const { data: maxRow, error: maxError } = await db()
+    .from('activity_categories')
+    .select('display_order')
+    .order('display_order', { ascending: false })
+    .limit(1);
+  if (maxError) throw new Error(maxError.message);
+  const nextOrder = ((maxRow?.[0] as { display_order?: number } | undefined)?.display_order ?? 0) + 1;
+  const { data, error } = await db()
+    .from('activity_categories')
+    .insert({ name, icon, description, display_order: nextOrder, is_active: true })
+    .select('id, name, icon, description, display_order, is_active')
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === '23505') {
+      throw new ActivityError(409, 'An activity with this name already exists.');
+    }
+    throw new Error(error.message);
+  }
+  const category = toCategory(data as unknown as CategoryRow);
+  await auditLog('category_created', user, null, { category_id: category.id, name, icon });
+  return category;
+}
+
+export async function updateCategory(
+  user: PortalUser,
+  input: {
+    id: string;
+    name?: string;
+    icon?: string;
+    description?: string;
+    isActive?: boolean;
+    displayOrder?: number;
+  },
+): Promise<ActivityCategoryDto> {
+  if (!canManageActivity(user)) {
+    throw new ActivityAuthError(403, 'Only the Team Leader can manage activity categories.');
+  }
+  const { data: existing, error: loadError } = await db()
+    .from('activity_categories')
+    .select('id, name, icon, description, display_order, is_active')
+    .eq('id', input.id)
+    .maybeSingle();
+  if (loadError) throw new Error(loadError.message);
+  if (!existing) throw new ActivityError(404, 'The activity was not found.');
+  const current = existing as unknown as CategoryRow;
+
+  const patch: Record<string, unknown> = {};
+  let deactivating = false;
+  if (input.name !== undefined) {
+    const name = validateCategoryName(input.name);
+    if (name.toLowerCase() !== current.name.toLowerCase()) {
+      await assertCategoryNameUnique(name, current.id);
+    }
+    patch.name = name;
+  }
+  if (input.icon !== undefined) patch.icon = validateCategoryIcon(input.icon);
+  if (input.description !== undefined) {
+    const description = String(input.description || '').trim();
+    if (description.length > 500) {
+      throw new ActivityError(400, 'The description must be 500 characters or fewer.');
+    }
+    patch.description = description;
+  }
+  if (input.isActive !== undefined) {
+    if (typeof input.isActive !== 'boolean') throw new ActivityError(400, 'isActive must be true or false.');
+    patch.is_active = input.isActive;
+    deactivating = current.is_active && !input.isActive;
+  }
+
+  // Reorder: swap display_order with the category currently holding the
+  // target order, via a temporary -1 so the unique constraint never sees
+  // two rows with the same order.
+  if (input.displayOrder !== undefined && input.displayOrder !== current.display_order) {
+    const target = Math.floor(input.displayOrder);
+    if (!Number.isFinite(target) || target < 1) {
+      throw new ActivityError(400, 'Display order must be a positive number.');
+    }
+    const { data: holder, error: holderError } = await db()
+      .from('activity_categories')
+      .select('id, display_order')
+      .eq('display_order', target)
+      .neq('id', current.id)
+      .maybeSingle();
+    if (holderError) throw new Error(holderError.message);
+    if (holder) {
+      const holderRow = holder as unknown as CategoryRow;
+      const steps = [
+        db().from('activity_categories').update({ display_order: -1 }).eq('id', current.id),
+        db().from('activity_categories').update({ display_order: current.display_order }).eq('id', holderRow.id),
+        db().from('activity_categories').update({ display_order: target }).eq('id', current.id),
+      ];
+      for (const step of steps) {
+        const { error: stepError } = await step;
+        if (stepError) throw new Error(stepError.message);
+      }
+    } else {
+      patch.display_order = target;
+    }
+  }
+
+  patch.updated_at = new Date().toISOString();
+  const { data, error } = await db()
+    .from('activity_categories')
+    .update(patch)
+    .eq('id', current.id)
+    .select('id, name, icon, description, display_order, is_active')
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === '23505') {
+      throw new ActivityError(409, 'An activity with this name already exists.');
+    }
+    throw new Error(error.message);
+  }
+  const category = toCategory(data as unknown as CategoryRow);
+  await auditLog(deactivating ? 'category_deactivated' : 'category_updated', user, null, {
+    category_id: category.id,
+    name: category.name,
+    changes: patch,
+  });
+  return category;
 }
 
 /** Map a thrown error to the JSON response activity routes return. */
