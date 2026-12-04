@@ -68,15 +68,18 @@ export function Sparkline({ values, height = 44 }: { values: (number | null)[]; 
   );
 }
 
-/** Line chart with gridlines, axis labels and hover tooltips (native title). */
+/** Line chart with gridlines, axis labels and hover tooltips (native title).
+ *  Pass formatValue to show formatted values (e.g. durations) on hover. */
 export function LineChart({
   points,
   suffix = '',
   height = 220,
+  formatValue,
 }: {
   points: ChartPoint[];
   suffix?: string;
   height?: number;
+  formatValue?: (value: number) => string;
 }) {
   const W = 640;
   const H = height;
@@ -132,8 +135,7 @@ export function LineChart({
         p.value === null ? null : (
           <circle key={i} cx={px(i)} cy={py(p.value)} r={3.5} fill="#ffffff" stroke={ACCENT} strokeWidth={2}>
             <title>
-              {p.label}: {p.value.toLocaleString('en-GB')}
-              {suffix}
+              {p.label}: {formatValue ? formatValue(p.value) : `${p.value.toLocaleString('en-GB')}${suffix}`}
             </title>
           </circle>
         ),
@@ -149,8 +151,17 @@ export function LineChart({
   );
 }
 
-/** Bar chart with hover tooltips (native title) and value labels. */
-export function BarChart({ points, suffix = '' }: { points: ChartPoint[]; suffix?: string }) {
+/** Bar chart with hover tooltips (native title) and value labels.
+ *  Pass formatValue to show formatted values (e.g. durations) on hover. */
+export function BarChart({
+  points,
+  suffix = '',
+  formatValue,
+}: {
+  points: ChartPoint[];
+  suffix?: string;
+  formatValue?: (value: number) => string;
+}) {
   const W = 640;
   const H = 220;
   const PAD = { l: 46, r: 14, t: 22, b: 32 };
@@ -180,8 +191,7 @@ export function BarChart({ points, suffix = '' }: { points: ChartPoint[]; suffix
           <g key={i}>
             <rect x={x} y={y} width={barW} height={Math.max(h, 0)} rx={4} fill={ACCENT} opacity={v === 0 ? 0.25 : 0.9}>
               <title>
-                {p.label}: {v.toLocaleString('en-GB')}
-                {suffix}
+                {p.label}: {formatValue ? formatValue(v) : `${v.toLocaleString('en-GB')}${suffix}`}
               </title>
             </rect>
             {v > 0 && points.length <= 14 && (
@@ -209,15 +219,25 @@ export interface DonutSegment {
   color: string;
 }
 
-/** Donut chart with a legend. Centre shows the total. */
-export function DonutChart({ segments }: { segments: DonutSegment[] }) {
+/** Donut chart with a legend. Centre shows the total. Pass centerLabel
+ *  (e.g. 'minutes') and formatValue (e.g. durations) to reuse it outside
+ *  the lead dashboard — both default to the lead behaviour. */
+export function DonutChart({
+  segments,
+  centerLabel = 'leads',
+  formatValue,
+}: {
+  segments: DonutSegment[];
+  centerLabel?: string;
+  formatValue?: (value: number) => string;
+}) {
   const total = segments.reduce((s, x) => s + x.value, 0);
   const R = 80;
   const C = 2 * Math.PI * R;
   let offset = 0;
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <svg viewBox="0 0 200 200" className="h-44 w-44 shrink-0" role="img" aria-label="Lead status distribution">
+      <svg viewBox="0 0 200 200" className="h-44 w-44 shrink-0" role="img" aria-label="Distribution chart">
         <g transform="rotate(-90 100 100)">
           <circle cx={100} cy={100} r={R} fill="none" stroke={GRID} strokeWidth={26} />
           {segments
@@ -237,7 +257,8 @@ export function DonutChart({ segments }: { segments: DonutSegment[] }) {
                   strokeDashoffset={-offset}
                 >
                   <title>
-                    {s.label}: {s.value.toLocaleString('en-GB')} ({total > 0 ? Math.round((s.value / total) * 1000) / 10 : 0}%)
+                    {s.label}: {formatValue ? formatValue(s.value) : s.value.toLocaleString('en-GB')} (
+                    {total > 0 ? Math.round((s.value / total) * 1000) / 10 : 0}%)
                   </title>
                 </circle>
               );
@@ -249,7 +270,7 @@ export function DonutChart({ segments }: { segments: DonutSegment[] }) {
           {total.toLocaleString('en-GB')}
         </text>
         <text x={100} y={118} textAnchor="middle" fontSize={12} fill={MUTED}>
-          leads
+          {centerLabel}
         </text>
       </svg>
       <ul className="w-full space-y-2">
@@ -257,7 +278,9 @@ export function DonutChart({ segments }: { segments: DonutSegment[] }) {
           <li key={s.label} className="flex items-center gap-2 text-sm">
             <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} />
             <span className="flex-1 text-slate-700">{s.label}</span>
-            <span className="font-semibold text-slate-900">{s.value.toLocaleString('en-GB')}</span>
+            <span className="font-semibold text-slate-900">
+              {formatValue ? formatValue(s.value) : s.value.toLocaleString('en-GB')}
+            </span>
             <span className="w-12 text-right text-xs text-slate-500">
               {total > 0 ? `${Math.round((s.value / total) * 1000) / 10}%` : '—'}
             </span>
@@ -265,5 +288,62 @@ export function DonutChart({ segments }: { segments: DonutSegment[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+export interface HorizontalBarPoint {
+  label: string;
+  value: number;
+  color?: string;
+}
+
+/** Horizontal bar chart: one row per item, label on the left, value on
+ *  the right. Pass formatValue to show formatted values (e.g. durations)
+ *  on hover and in the value column. */
+export function HorizontalBarChart({
+  points,
+  formatValue,
+}: {
+  points: HorizontalBarPoint[];
+  formatValue?: (value: number) => string;
+}) {
+  const W = 640;
+  const ROW_H = 34;
+  const LABEL_W = 190;
+  const H = Math.max(points.length * ROW_H + 12, 60);
+  const max = Math.max(0, ...points.map((p) => p.value));
+  const barAreaW = W - LABEL_W - 100;
+  const shown = (label: string) => (label.length > 26 ? `${label.slice(0, 25)}…` : label);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Horizontal bar chart">
+      {points.map((p, i) => {
+        const y = 6 + i * ROW_H;
+        const w = max > 0 ? (p.value / max) * barAreaW : 0;
+        return (
+          <g key={p.label}>
+            <text x={0} y={y + 15} fontSize={12} fill="var(--text)">
+              <title>{p.label}</title>
+              {shown(p.label)}
+            </text>
+            <rect
+              x={LABEL_W}
+              y={y}
+              width={Math.max(w, 0)}
+              height={18}
+              rx={4}
+              fill={p.color ?? ACCENT}
+              opacity={p.value === 0 ? 0.25 : 0.9}
+            >
+              <title>
+                {p.label}: {formatValue ? formatValue(p.value) : p.value.toLocaleString('en-GB')}
+              </title>
+            </rect>
+            <text x={LABEL_W + w + 8} y={y + 15} fontSize={12} fontWeight={600} fill={MUTED}>
+              {formatValue ? formatValue(p.value) : p.value.toLocaleString('en-GB')}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
