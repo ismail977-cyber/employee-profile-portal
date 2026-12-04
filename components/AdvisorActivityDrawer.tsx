@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from '@/components/Avatar';
 import ActivityIcon from '@/components/ActivityIcon';
 import {
@@ -19,13 +19,28 @@ import {
   type TeamAdvisorDto,
 } from '@/lib/activity-format';
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 function statusPill(status: string) {
@@ -75,6 +90,24 @@ export default function AdvisorActivityDrawer({
   const [stopError, setStopError] = useState('');
   const [stopDone, setStopDone] = useState('');
 
+  // Focus management: move focus into the drawer when it opens and hand
+  // it back to the control that opened it when it closes, so keyboard
+  // users are never stranded.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<Element | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    prevFocusRef.current = document.activeElement;
+    panelRef.current?.focus();
+    return () => {
+      (prevFocusRef.current as HTMLElement | null)?.focus?.();
+    };
+  }, []);
+  // When the Stop panel opens, focus its reason field.
+  useEffect(() => {
+    if (stopOpen) reasonRef.current?.focus();
+  }, [stopOpen]);
+
   const loadDetail = useCallback(async () => {
     setLoading(true);
     try {
@@ -97,11 +130,19 @@ export default function AdvisorActivityDrawer({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Escape closes the Stop panel first; only then the whole drawer.
+      if (stopOpen) {
+        setStopOpen(false);
+        setReason('');
+        setStopError('');
+        return;
+      }
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, stopOpen]);
 
   // The active session may have started before the viewed day, so it may
   // not be in the range fetch — merge it in from the live board data.
@@ -149,7 +190,11 @@ export default function AdvisorActivityDrawer({
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-label={`${advisor.name} — activity details`}>
       <button aria-label="Close advisor details" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
-      <div className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col overflow-y-auto bg-white shadow-xl">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col overflow-y-auto bg-white shadow-xl focus:outline-none"
+      >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
             <Avatar name={advisor.name} photoUrl={advisor.photoUrl} size="md" />
@@ -213,7 +258,7 @@ export default function AdvisorActivityDrawer({
                 {isTeamLeader && !stopOpen && (
                   <button
                     onClick={() => setStopOpen(true)}
-                    className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700"
+                    className="shrink-0 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
                   >
                     Stop activity
                   </button>
@@ -226,6 +271,7 @@ export default function AdvisorActivityDrawer({
                   </label>
                   <textarea
                     id="stop-reason"
+                    ref={reasonRef}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     rows={3}
