@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
   if (session?.user?.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot submit leads.' }, { status: 403 });
+  if (session?.user?.role === 'qa') return Response.json({ ok: false, error: 'View-only access: QA users cannot submit leads.' }, { status: 403 });
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const appsParams: Record<string, string> = { action: 'submitLead', userEmail: email };
   const userName = session?.user?.name;
