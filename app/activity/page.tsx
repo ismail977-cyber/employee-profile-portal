@@ -39,13 +39,28 @@ interface CurrentData {
   serverNow: string;
 }
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 /** "2026-12-04T10:30" for a datetime-local input (local components). */
@@ -477,9 +492,13 @@ export default function ActivityPage() {
 
   if (sessionStatus !== 'authenticated') {
     return (
-      <p className="mt-16 text-center text-sm text-slate-500">
-        {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
-      </p>
+      <div className="mt-16 space-y-3">
+        <p className="sr-only">
+          {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
+        </p>
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
     );
   }
 
@@ -713,7 +732,7 @@ export default function ActivityPage() {
           {today ? formatDhakaDate(today.date) : 'Today'} · Expected working time 8h 00m (9h shift minus 1h break)
         </p>
         {todayLoading && !today ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="h-10 w-10 rounded-xl bg-slate-100" />
@@ -724,7 +743,7 @@ export default function ActivityPage() {
           </div>
         ) : today ? (
           <>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               <KpiCard
                 label="Total Tracked Activity Time"
                 value={formatDuration(today.totalSeconds)}
