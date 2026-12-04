@@ -9,8 +9,10 @@
 // never trust a client-supplied duration.
 
 import { getSupabase } from '@/lib/supabase';
+import { callAppsScript } from '@/lib/appscript';
+import type { Employee } from '@/lib/types';
 import type { PortalUser } from '@/lib/leads-supabase';
-import { ActivityAuthError } from '@/lib/activity-auth';
+import { ActivityAuthError, canManageActivity } from '@/lib/activity-auth';
 import {
   EXPECTED_WORK_SECONDS,
   MAX_MANUAL_SECONDS,
@@ -20,8 +22,13 @@ import {
   type ActivityCategoryDto,
   type ActivitySessionDto,
   type ActivitySessionStatus,
+  type AdvisorDetailDto,
   type HistoryPageDto,
   type MyAnalyticsDto,
+  type TeamAdvisorDto,
+  type TeamAnalyticsDto,
+  type TeamLiveDto,
+  type TeamTotalsDto,
   type TodaySummaryDto,
 } from '@/lib/activity-format';
 
@@ -496,6 +503,385 @@ export async function getMyAnalytics(
 /** Today's Dhaka date (yyyy-MM-dd), server-side. */
 export function todayDhakaIso(): string {
   return dhakaTodayIso();
+}
+
+// ---------------------------------------------------------------------------
+// Live Team Dashboard (Phase 3)
+// ---------------------------------------------------------------------------
+
+export interface TeamRosterAdvisor {
+  employeeId: string;
+  name: string;
+  designation: string;
+  team: string;
+  photoUrl: string;
+  email: string;
+}
+
+/** Active advisors from the Employee Database (Apps Script `employees`
+ *  action, cached 60s server-side there). Employment Status is matched
+ *  case-insensitively — the sheet value is "Active". */
+export async function getTeamRoster(): Promise<TeamRosterAdvisor[]> {
+  let json: unknown;
+  try {
+    const res = await callAppsScript({ action: 'employees', pageSize: '200' });
+    json = res.json;
+  } catch (e) {
+    throw new ActivityError(503, `Employee roster could not be loaded: ${String((e as Error)?.message || e)}`);
+  }
+  const data = json as { ok?: boolean; data?: Employee[]; error?: string };
+  if (!data || !data.ok || !Array.isArray(data.data)) {
+    throw new ActivityError(503, `Employee roster could not be loaded: ${data?.error || 'unexpected response'}`);
+  }
+  return data.data
+    .filter((e) => String(e.employmentStatus || '').trim().toLowerCase() === 'active')
+    .map((e) => ({
+      employeeId: e.employeeId || '',
+      name: e.employeeName || '',
+      designation: e.designation || '',
+      team: e.teamName || '',
+      photoUrl: e.photoUrl || '',
+      email: e.email || '',
+    }))
+    .filter((e) => e.employeeId && e.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Live elapsed seconds for an ACTIVE session on the viewed Dhaka day.
+ *  Today: only the part inside today (a session started yesterday counts
+ *  from today's start). Past day: from its start, per the spec — the
+ *  caller must flag it "still running" so the number reads provisional. */
+function liveElapsedForDay(s: ActivitySessionDto, dayFromMs: number, isToday: boolean): number {
+  const nowMs = Date.now();
+  const startMs = new Date(s.startTime).getTime();
+  const base = isToday ? Math.max(startMs, dayFromMs) : startMs;
+  return Math.max(0, Math.floor((nowMs - base) / 1000));
+}
+
+/** Seconds a session contributes to the viewed day: completed duration
+ *  for ended sessions, live elapsed for active ones. */
+function secondsOnDay(s: ActivitySessionDto, dayFromMs: number, isToday: boolean): number {
+  if (s.endTime && s.durationSeconds !== null) return s.durationSeconds;
+  if (s.status === 'active') return liveElapsedForDay(s, dayFromMs, isToday);
+  return 0;
+}
+
+export async function getTeamLive(dhakaDate: string): Promise<TeamLiveDto> {
+  const bounds = dhakaDayBounds(dhakaDate);
+  const dayFromMs = new Date(bounds.from).getTime();
+  const isToday = dhakaDate === dhakaTodayIso();
+  const roster = await getTeamRoster();
+
+  // Sessions that STARTED on the viewed day, plus every session that is
+  // still running now (one of those may have started before the day).
+  const [dayRes, activeRes, pendingRes] = await Promise.all([
+    db()
+      .from('activity_sessions')
+      .select(SESSION_SELECT)
+      .gte('start_time', bounds.from)
+      .lt('start_time', bounds.to)
+      .order('start_time', { ascending: false })
+      .limit(5000),
+    db().from('activity_sessions').select(SESSION_SELECT).is('end_time', null).order('start_time', { ascending: false }),
+    db().from('reconciliation_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+  ]);
+  if (dayRes.error) throw new Error(dayRes.error.message);
+  if (activeRes.error) throw new Error(activeRes.error.message);
+  if (pendingRes.error) throw new Error(pendingRes.error.message);
+
+  const daySessions = ((dayRes.data ?? []) as unknown as SessionRow[]).map(toSession);
+  // Active sessions keyed by employee_id (the DTO drops employee_id, so
+  // build this from the raw rows). At most one per advisor, by the
+  // partial unique index.
+  const activeEmpMap = new Map<string, ActivitySessionDto>();
+  for (const row of (activeRes.data ?? []) as unknown as SessionRow[]) {
+    activeEmpMap.set(row.employee_id, toSession(row));
+  }
+
+  const sessionsByEmployee = new Map<string, ActivitySessionDto[]>();
+  for (const s of daySessions) {
+    // Recover the employee id from the raw row by matching session id.
+    const row = (dayRes.data as unknown as SessionRow[]).find((r) => r.id === s.id);
+    const empId = row?.employee_id ?? '';
+    const list = sessionsByEmployee.get(empId) ?? [];
+    list.push(s);
+    sessionsByEmployee.set(empId, list);
+  }
+
+  const advisors: TeamAdvisorDto[] = roster.map((r) => {
+    const todaySessions = sessionsByEmployee.get(r.employeeId) ?? [];
+    const activeSession = activeEmpMap.get(r.employeeId) ?? null;
+    let todayTotalSeconds = 0;
+    let todayCompletedCount = 0;
+    for (const s of todaySessions) {
+      todayTotalSeconds += secondsOnDay(s, dayFromMs, isToday);
+      if (s.endTime) todayCompletedCount += 1;
+    }
+    // An active session that started BEFORE the viewed day is not in
+    // todaySessions, but its live elapsed today still counts (today only).
+    if (activeSession && !todaySessions.some((s) => s.id === activeSession.id) && isToday) {
+      todayTotalSeconds += liveElapsedForDay(activeSession, dayFromMs, true);
+    }
+    return {
+      employeeId: r.employeeId,
+      name: r.name,
+      designation: r.designation,
+      team: r.team,
+      photoUrl: r.photoUrl,
+      email: r.email,
+      activeSession,
+      todayTotalSeconds,
+      todayCompletedCount,
+      todaySessions,
+    };
+  });
+
+  let totalTrackedSeconds = 0;
+  let totalCompleted = 0;
+  let completedSeconds = 0;
+  let currentlyActive = 0;
+  let seenToday = 0;
+  const activitySeconds = new Map<string, { name: string; seconds: number }>();
+  for (const a of advisors) {
+    totalTrackedSeconds += a.todayTotalSeconds;
+    totalCompleted += a.todayCompletedCount;
+    if (a.activeSession) currentlyActive += 1;
+    if (a.todaySessions.length > 0 || a.activeSession) seenToday += 1;
+    for (const s of a.todaySessions) {
+      const secs = secondsOnDay(s, dayFromMs, isToday);
+      if (s.endTime) completedSeconds += s.durationSeconds ?? 0;
+      const entry = activitySeconds.get(s.activityId) ?? { name: s.activityName, seconds: 0 };
+      entry.seconds += secs;
+      activitySeconds.set(s.activityId, entry);
+    }
+    if (a.activeSession && !a.todaySessions.some((s) => s.id === a.activeSession!.id) && isToday) {
+      const entry = activitySeconds.get(a.activeSession.activityId) ?? {
+        name: a.activeSession.activityName,
+        seconds: 0,
+      };
+      entry.seconds += liveElapsedForDay(a.activeSession, dayFromMs, true);
+      activitySeconds.set(a.activeSession.activityId, entry);
+    }
+  }
+  const mostTimeConsuming =
+    [...activitySeconds.values()].sort((a, b) => b.seconds - a.seconds)[0] ?? null;
+
+  const totals: TeamTotalsDto = {
+    seenToday,
+    currentlyActive,
+    noActivity: Math.max(0, advisors.length - seenToday),
+    totalTrackedSeconds,
+    totalCompleted,
+    avgSeconds: totalCompleted > 0 ? Math.round(completedSeconds / totalCompleted) : 0,
+    pendingReconciliation: pendingRes.count ?? 0,
+    mostTimeConsuming,
+  };
+  return { date: dhakaDate, advisors, totals };
+}
+
+export async function getAdvisorDetail(
+  employeeId: string,
+  from: string,
+  to: string,
+): Promise<AdvisorDetailDto> {
+  const roster = await getTeamRoster();
+  const advisor = roster.find((r) => r.employeeId === employeeId);
+  if (!advisor) throw new ActivityError(404, 'Advisor not found.');
+  const boundsFrom = dhakaDayBounds(from).from;
+  const boundsTo = dhakaDayBounds(to).to;
+  const { data, error } = await db()
+    .from('activity_sessions')
+    .select(SESSION_SELECT)
+    .eq('employee_id', employeeId)
+    .gte('start_time', boundsFrom)
+    .lt('start_time', boundsTo)
+    .order('start_time', { ascending: false })
+    .limit(2000);
+  if (error) throw new Error(error.message);
+  const sessions = ((data ?? []) as unknown as SessionRow[]).map(toSession);
+
+  const nowMs = Date.now();
+  let totalSeconds = 0;
+  let completedCount = 0;
+  let completedSeconds = 0;
+  const counts = new Map<string, { name: string; icon: string; count: number }>();
+  const byActivityMap = new Map<string, { name: string; icon: string; seconds: number; count: number }>();
+  for (const s of sessions) {
+    const key = s.activityId;
+    const entry = counts.get(key) ?? { name: s.activityName, icon: s.icon, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+    let secs = 0;
+    if (s.endTime && s.durationSeconds !== null) {
+      secs = s.durationSeconds;
+      completedCount += 1;
+      completedSeconds += secs;
+    } else if (s.status === 'active') {
+      secs = Math.max(0, Math.floor((nowMs - new Date(s.startTime).getTime()) / 1000));
+    }
+    totalSeconds += secs;
+    const a = byActivityMap.get(key) ?? { name: s.activityName, icon: s.icon, seconds: 0, count: 0 };
+    a.seconds += secs;
+    a.count += 1;
+    byActivityMap.set(key, a);
+  }
+  const mostPerformed =
+    [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0] ?? null;
+  return {
+    employeeId: advisor.employeeId,
+    name: advisor.name,
+    designation: advisor.designation,
+    team: advisor.team,
+    photoUrl: advisor.photoUrl,
+    from,
+    to,
+    sessions,
+    totalSeconds,
+    completedCount,
+    avgSeconds: completedCount > 0 ? Math.round(completedSeconds / completedCount) : 0,
+    mostPerformed,
+    byActivity: [...byActivityMap.values()].sort((a, b) => b.seconds - a.seconds),
+  };
+}
+
+export async function getTeamAnalytics(from: string, to: string): Promise<TeamAnalyticsDto> {
+  const boundsFrom = dhakaDayBounds(from).from;
+  const boundsTo = dhakaDayBounds(to).to;
+  const { data, error } = await db()
+    .from('activity_sessions')
+    .select(SESSION_SELECT)
+    .gte('start_time', boundsFrom)
+    .lt('start_time', boundsTo)
+    .not('end_time', 'is', null)
+    .order('start_time', { ascending: false })
+    .limit(5000);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as SessionRow[];
+  const sessions = rows.map(toSession);
+  const empBySession = new Map<string, string>();
+  const nameBySession = new Map<string, string>();
+  for (const r of rows) {
+    empBySession.set(r.id, r.employee_id);
+    nameBySession.set(r.id, r.advisor_name || '');
+  }
+
+  const roster = await getTeamRoster();
+  const nameById = new Map(roster.map((r) => [r.employeeId, r.name]));
+
+  const byActivityMap = new Map<string, { name: string; icon: string; seconds: number; count: number }>();
+  const byDayMap = new Map<string, { date: string; seconds: number; count: number }>();
+  const byAdvisorMap = new Map<string, { employeeId: string; name: string; seconds: number; count: number }>();
+  const byAdvisorActivityMap = new Map<
+    string,
+    { employeeId: string; name: string; activityName: string; seconds: number; count: number }
+  >();
+  for (let d = from; d <= to; d = addDaysIso(d, 1)) {
+    byDayMap.set(d, { date: d, seconds: 0, count: 0 });
+  }
+  let totalSeconds = 0;
+  for (const s of sessions) {
+    const seconds = s.durationSeconds ?? 0;
+    totalSeconds += seconds;
+    const a = byActivityMap.get(s.activityId) ?? { name: s.activityName, icon: s.icon, seconds: 0, count: 0 };
+    a.seconds += seconds;
+    a.count += 1;
+    byActivityMap.set(s.activityId, a);
+    const day = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(s.startTime));
+    const dayEntry = byDayMap.get(day);
+    if (dayEntry) {
+      dayEntry.seconds += seconds;
+      dayEntry.count += 1;
+    }
+    const empId = empBySession.get(s.id) ?? '';
+    const adv = byAdvisorMap.get(empId) ?? {
+      employeeId: empId,
+      name: nameById.get(empId) ?? nameBySession.get(s.id) ?? '',
+      seconds: 0,
+      count: 0,
+    };
+    adv.seconds += seconds;
+    adv.count += 1;
+    byAdvisorMap.set(empId, adv);
+    const pairKey = `${empId}|${s.activityId}`;
+    const pair = byAdvisorActivityMap.get(pairKey) ?? {
+      employeeId: empId,
+      name: nameById.get(empId) ?? nameBySession.get(s.id) ?? '',
+      activityName: s.activityName,
+      seconds: 0,
+      count: 0,
+    };
+    pair.seconds += seconds;
+    pair.count += 1;
+    byAdvisorActivityMap.set(pairKey, pair);
+  }
+  return {
+    from,
+    to,
+    byActivity: [...byActivityMap.values()].sort((a, b) => b.seconds - a.seconds),
+    byDay: [...byDayMap.values()],
+    byAdvisor: [...byAdvisorMap.values()].sort((a, b) => b.seconds - a.seconds).slice(0, 10),
+    byAdvisorActivity: [...byAdvisorActivityMap.values()].sort((a, b) => b.seconds - a.seconds).slice(0, 50),
+    totalSeconds,
+    totalCount: sessions.length,
+  };
+}
+
+/** Team Leader stops an advisor's running activity. The original
+ *  start_time is never touched; the stop reason is required and stored. */
+export async function forceStopSession(
+  user: PortalUser,
+  employeeId: string,
+  reason: string,
+): Promise<ActivitySessionDto> {
+  if (!canManageActivity(user)) {
+    throw new ActivityAuthError(403, 'Only the Team Leader can stop an activity.');
+  }
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) throw new ActivityError(400, 'A reason is required to stop an activity.');
+  if (cleanReason.length > 500) throw new ActivityError(400, 'The reason must be 500 characters or fewer.');
+  if (!employeeId || typeof employeeId !== 'string') {
+    throw new ActivityError(400, 'Choose an advisor first.');
+  }
+  const active = await getActiveSession(employeeId);
+  if (!active) throw new ActivityError(400, 'This advisor has no active activity.');
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const duration = Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(active.startTime).getTime()) / 1000),
+  );
+  const { data, error } = await db()
+    .from('activity_sessions')
+    .update({
+      end_time: nowIso,
+      duration_seconds: duration,
+      status: 'force_stopped',
+      stopped_by: user.email,
+      stop_reason: cleanReason,
+      updated_at: nowIso,
+    })
+    .eq('id', active.id)
+    .eq('employee_id', employeeId)
+    .is('end_time', null)
+    .select(SESSION_SELECT)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new ActivityError(400, 'This advisor has no active activity.');
+  const session = toSession(data as unknown as SessionRow);
+  await auditLog('session_force_stopped', user, session.id, {
+    employee_id: employeeId,
+    activity_id: session.activityId,
+    activity_name: session.activityName,
+    original_start_time: session.startTime,
+    duration_seconds: duration,
+    reason: cleanReason,
+  });
+  return session;
 }
 
 /** Map a thrown error to the JSON response activity routes return. */
