@@ -40,13 +40,28 @@ type RangeId = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'custom';
 type SortId = 'duration' | 'name';
 type StatusFilter = 'all' | 'active' | 'tracked' | 'none';
 
+// Activity data fetches time out after 15s: a hung request shows a clear
+// on-screen message instead of spinning forever.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !json || json.ok === false) {
-    throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
+    }
+    return json as unknown as T;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Request took too long — please try Refresh.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timeout);
   }
-  return json as unknown as T;
 }
 
 function dhakaClock(nowMs: number): string {
@@ -156,10 +171,15 @@ export default function LiveTeamDashboardPage() {
     }
   }, [sessionStatus, canView, loadLive, loadCategories]);
 
-  // Auto-refresh every 30s ONLY while viewing today.
+  // Auto-refresh every 30s ONLY while viewing today — and never while the
+  // tab is hidden (a hidden tab has nothing to show; the focus /
+  // visibility-regain refetch below catches up on return).
   useEffect(() => {
     if (!isToday || !canView) return;
-    const t = setInterval(() => loadLive(true), POLL_MS);
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      loadLive(true);
+    }, POLL_MS);
     return () => clearInterval(t);
   }, [isToday, canView, loadLive]);
 
@@ -279,9 +299,13 @@ export default function LiveTeamDashboardPage() {
 
   if (sessionStatus !== 'authenticated') {
     return (
-      <p className="mt-16 text-center text-sm text-slate-500">
-        {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
-      </p>
+      <div className="mt-16 space-y-3">
+        <p className="sr-only">
+          {sessionStatus === 'loading' ? 'Checking sign-in…' : 'Redirecting to sign-in…'}
+        </p>
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
     );
   }
 
@@ -382,13 +406,13 @@ export default function LiveTeamDashboardPage() {
 
       {/* ---- 8 KPI cards ---- */}
       {liveLoading && !live ? (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-100" />
           ))}
         </div>
       ) : totals ? (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard
             label="Advisors seen today"
             value={String(totals.seenToday)}
