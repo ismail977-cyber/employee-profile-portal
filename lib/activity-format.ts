@@ -61,6 +61,80 @@ export interface HistoryPageDto {
 }
 
 // ---------------------------------------------------------------------------
+// Live Team Dashboard DTOs (Phase 3)
+// ---------------------------------------------------------------------------
+
+export interface TeamAdvisorDto {
+  employeeId: string;
+  name: string;
+  designation: string;
+  team: string;
+  photoUrl: string;
+  email: string;
+  /** The advisor's currently running session, if any (may have started
+   *  before the viewed day — it is still running now). */
+  activeSession: ActivitySessionDto | null;
+  /** Seconds tracked on the viewed day: completed durations of sessions
+   *  that STARTED that day, plus live elapsed of the active session
+   *  (today: only the part inside today; past day: from its start). */
+  todayTotalSeconds: number;
+  /** Completed sessions that started on the viewed day. */
+  todayCompletedCount: number;
+  /** Sessions that STARTED on the viewed day, newest first. */
+  todaySessions: ActivitySessionDto[];
+}
+
+export interface TeamTotalsDto {
+  /** Advisors with at least one session on the day (incl. one still
+   *  running from earlier). There is no roster/shift data, so this is
+   *  NOT an "on shift" count — see the info tooltip on the card. */
+  seenToday: number;
+  currentlyActive: number;
+  /** Roster size minus seenToday. */
+  noActivity: number;
+  totalTrackedSeconds: number;
+  totalCompleted: number;
+  /** Average completed-session duration, seconds. 0 when none. */
+  avgSeconds: number;
+  pendingReconciliation: number;
+  mostTimeConsuming: { name: string; seconds: number } | null;
+}
+
+export interface TeamLiveDto {
+  date: string; // yyyy-MM-dd (Asia/Dhaka)
+  advisors: TeamAdvisorDto[]; // every Active advisor in the roster
+  totals: TeamTotalsDto;
+}
+
+export interface TeamAnalyticsDto {
+  from: string;
+  to: string;
+  byActivity: { name: string; icon: string; seconds: number; count: number }[]; // desc by seconds
+  byDay: { date: string; seconds: number; count: number }[]; // every day in range, 0-filled
+  byAdvisor: { employeeId: string; name: string; seconds: number; count: number }[]; // desc, top 10
+  /** One row per (advisor, activity) pair with time in range, desc. */
+  byAdvisorActivity: { employeeId: string; name: string; activityName: string; seconds: number; count: number }[];
+  totalSeconds: number;
+  totalCount: number;
+}
+
+export interface AdvisorDetailDto {
+  employeeId: string;
+  name: string;
+  designation: string;
+  team: string;
+  photoUrl: string;
+  from: string;
+  to: string;
+  sessions: ActivitySessionDto[]; // in range, newest first
+  totalSeconds: number; // completed durations + live elapsed of active sessions
+  completedCount: number;
+  avgSeconds: number; // over completed sessions only; 0 when none
+  mostPerformed: { name: string; icon: string; count: number } | null;
+  byActivity: { name: string; icon: string; seconds: number; count: number }[]; // desc by seconds
+}
+
+// ---------------------------------------------------------------------------
 // Duration formatting
 // ---------------------------------------------------------------------------
 
