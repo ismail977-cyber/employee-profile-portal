@@ -135,6 +135,68 @@ export interface AdvisorDetailDto {
 }
 
 // ---------------------------------------------------------------------------
+// Time Reconciliation DTOs (Phase 4)
+// ---------------------------------------------------------------------------
+
+export type ReconciliationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ReconciliationOriginalSession {
+  id: string;
+  activityId: string;
+  activityName: string;
+  icon: string;
+  startTime: string; // ISO instant
+  endTime: string | null; // ISO instant (null only while active — never for a request)
+  durationSeconds: number | null;
+  status: ActivitySessionStatus;
+}
+
+export interface ReconciliationRequestDto {
+  id: string;
+  /** Null = missed activity (no session yet). */
+  sessionId: string | null;
+  employeeId: string;
+  advisorName: string;
+  activityId: string;
+  activityName: string;
+  icon: string;
+  requestedStart: string; // ISO instant
+  requestedEnd: string; // ISO instant
+  reason: string;
+  remarks: string;
+  status: ReconciliationStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null; // ISO instant
+  reviewRemarks: string | null;
+  createdAt: string; // ISO instant
+  /** The session being corrected, with its ORIGINAL times (null for a missed activity). */
+  originalSession: ReconciliationOriginalSession | null;
+}
+
+export interface ReconciliationPageDto {
+  requests: ReconciliationRequestDto[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  /** Unfiltered pending count (team view only). */
+  pendingCount?: number;
+}
+
+/** The 11 icon keys the Activity Settings picker offers (must match
+ *  components/ActivityIcon.tsx). */
+export const ACTIVITY_ICON_KEYS: string[] = [
+  'phone',
+  'users',
+  'phone-call',
+  'shopping-cart',
+  'presentation',
+  'clipboard-check',
+  'academic-cap',
+  'mail',
+  'video',
+  'briefcase',
+  'book',
+];
+
+// ---------------------------------------------------------------------------
 // Duration formatting
 // ---------------------------------------------------------------------------
 
