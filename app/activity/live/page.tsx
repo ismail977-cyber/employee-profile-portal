@@ -1,4 +1,4 @@
-// Live Team Dashboard — who is working on what, right now.
+// Live Team Activity Dashboard — who is working on what, right now.
 // Team Leader, QA and advisors can all view it; only the Team Leader
 // can stop an advisor's running activity (via the detail drawer).
 // Viewers see a role notice. Data refreshes every 30s while viewing
@@ -320,7 +320,7 @@ export default function LiveTeamDashboardPage() {
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Live Team Dashboard</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Live Team Activity Dashboard</h1>
         <p className="mt-1 text-sm text-slate-500">Who is working on what, right now · Live data from Supabase</p>
         <p className="mt-1 text-sm text-slate-500">
           {employeeName}
