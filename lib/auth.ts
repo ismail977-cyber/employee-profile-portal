@@ -8,19 +8,22 @@ import { callAppsScript } from '@/lib/appscript';
  * Any Google account can attempt sign-in (advisors use personal Gmail
  * accounts, e.g. name.10ms@gmail.com — NOT @10minuteschool.com).
  * Authorization is decided ONLY by the Apps Script `auth` action, which
- * checks the email against the Employee Database sheet (server-side)
- * and returns the role:
+ * checks the email server-side and returns the role:
  *     team-leader — ismail@10minuteschool.com (Admin / Team Leader, sees all leads)
  *     advisor    — an advisor row in the Employee Database sheet (sees only own leads)
- * Any other email is rejected at sign-in: the sheet is the allowlist,
- * so removing the domain check does not let outsiders in.
+ *     viewer     — any other @10minuteschool.com account (views Lead
+ *                  Analytics Performance only — team totals, never
+ *                  individual leads; cannot change anything)
+ * Any other email is rejected at sign-in: the sheet + the 10 Minute
+ * School domain are the allowlist, so removing the domain check does
+ * not let outsiders in.
  * - The role and advisor name are stored in the JWT so API routes and the
  *   leads page can enforce them without another lookup on every request.
  *   The Apps Script leads endpoints re-derive the role from the email on
  *   every call, so the frontend can never escalate its own role.
  */
 
-export type PortalRole = 'team-leader' | 'advisor';
+export type PortalRole = 'team-leader' | 'advisor' | 'viewer';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -38,12 +41,13 @@ export const authOptions: NextAuthOptions = {
       if (!email) return false;
       // No domain check here on purpose: advisors sign in with personal
       // Gmail accounts. The Apps Script `auth` action below is the only
-      // gate — it allows only emails listed in the Employee Database
-      // sheet (or the admin list) and rejects everyone else.
+      // gate — it allows the admin list, emails listed in the Employee
+      // Database sheet, and any other @10minuteschool.com account (as a
+      // view-only analytics viewer), and rejects everyone else.
       try {
         const { json } = await callAppsScript({ action: 'auth', email });
         const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
-        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor')) return false;
+        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer')) return false;
         (user as unknown as Record<string, unknown>).role = auth.role;
         (user as unknown as Record<string, unknown>).advisorName = auth.advisorName || '';
         (user as unknown as Record<string, unknown>).employeeId = auth.employeeId || '';
