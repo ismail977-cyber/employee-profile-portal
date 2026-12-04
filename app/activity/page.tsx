@@ -544,7 +544,8 @@ export default function ActivityPage() {
           <h2 className="text-base font-semibold text-slate-900">Team Activity is live</h2>
           <p className="mt-1 text-sm text-slate-500">
             The Live Team Dashboard is now available — see who is active right now, today&apos;s team totals and
-            team analytics. Team reports arrive in Phase 5.
+            team analytics. Activity Reports are ready too — filter by advisor, activity and date, and export
+            CSV.
           </p>
           <Link
             href="/activity/live"
@@ -557,6 +558,12 @@ export default function ActivityPage() {
             className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Open Time Reconciliation
+          </Link>{' '}
+          <Link
+            href="/activity/reports"
+            className="mt-4 inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Open Activity Reports
           </Link>
         </div>
       </div>
