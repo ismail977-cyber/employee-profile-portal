@@ -19,6 +19,7 @@ export async function GET(request: Request) {
   }
   const user = await getPortalUser(email);
   if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
+  if (user.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot view individual leads.' }, { status: 403 });
   const { searchParams } = new URL(request.url);
   const q: Record<string, string> = {};
   for (const key of ['page', 'pageSize', 'search', 'advisor', 'status', 'channel', 'course', 'callingStatus', 'overdue', 'due', 'sort', 'unassigned', 'dateFrom', 'dateTo']) {
