@@ -18,6 +18,7 @@ export async function GET() {
   }
   const user = await getPortalUser(email);
   if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
+  if (user.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot view individual leads.' }, { status: 403 });
   try {
     const result = await leadStatsFromSupabase(user);
     return Response.json(result);
