@@ -42,8 +42,8 @@ export interface TodaySummaryDto {
   avgSeconds: number; // over completed sessions only; 0 when none
   mostPerformed: { name: string; icon: string; count: number } | null;
   activeSession: ActivitySessionDto | null; // may have started before today
-  expectedSeconds: number; // 8h = 28800
-  untrackedSeconds: number; // max(0, expected - total); never auto-filled
+  budgetSeconds: number; // 1h = 3600 — daily extra-task budget per advisor
+  remainingSeconds: number; // budget - total; negative when over budget
 }
 
 export interface MyAnalyticsDto {
@@ -393,5 +393,5 @@ export const ACTIVITY_CHART_COLORS: string[] = [
   '#ec4899',
 ];
 
-export const EXPECTED_WORK_SECONDS = 8 * 3600; // 8h — expected working time
+export const EXTRA_TASK_BUDGET_SECONDS = 1 * 3600; // 1h — daily extra-task budget per advisor
 export const MAX_MANUAL_SECONDS = 12 * 3600; // 12h — longest manual entry
