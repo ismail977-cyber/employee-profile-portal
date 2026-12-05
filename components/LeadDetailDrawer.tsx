@@ -229,10 +229,18 @@ export default function LeadDetailDrawer({
       setRemarks(json.data.remarks || '');
       setFollowUpNote(json.data.followUpNote || '');
       setTouched({ status: false, callingStatus: false, remarks: false, followUpNote: false });
+      const closedLabel =
+        json.data.status === 'Purchased' || json.data.callingStatus === 'Purchased'
+          ? 'purchased'
+          : json.data.status === 'Not Interested'
+            ? 'not interested'
+            : '';
       setSaveSuccess(
-        json.changed
-          ? `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.`
-          : 'No changes to save.',
+        !json.changed
+          ? 'No changes to save.'
+          : closedLabel
+            ? `Saved to the sheet. This lead is ${closedLabel} — no further follow-up needed.`
+            : `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.`,
       );
       await loadHistory();
       onSaved(json.data);
@@ -247,6 +255,14 @@ export default function LeadDetailDrawer({
     'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 disabled:opacity-60';
   const inputClass =
     'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500';
+
+  // A closed lead (Purchased / Not Interested, or Purchased calling status)
+  // needs no further follow-up — the drawer shows that instead of a
+  // next follow-up date, and a save reports it instead of an expiry.
+  const leadClosed =
+    lead?.status === 'Purchased' ||
+    lead?.status === 'Not Interested' ||
+    lead?.callingStatus === 'Purchased';
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-label="Lead details">
@@ -295,10 +311,18 @@ export default function LeadDetailDrawer({
                   <dd className="mt-0.5 text-slate-800">{lead.channel || '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500">Next Follow-up Expiry</dt>
+                  <dt className="text-xs font-medium text-slate-500">
+                    {leadClosed ? 'Follow-up' : 'Next Follow-up Expiry'}
+                  </dt>
                   <dd className="mt-0.5 text-slate-800">
-                    {lead.deadline ? formatDate(lead.deadline) : '—'}
-                    {lead.isOverdue ? ` · ${lead.daysOverdue}d overdue` : lead.isDueToday ? ' · Due today' : ''}
+                    {leadClosed ? (
+                      'Closed — no follow-up needed'
+                    ) : (
+                      <>
+                        {lead.deadline ? formatDate(lead.deadline) : '—'}
+                        {lead.isOverdue ? ` · ${lead.daysOverdue}d overdue` : lead.isDueToday ? ' · Due today' : ''}
+                      </>
+                    )}
                   </dd>
                 </div>
                 <div>
