@@ -21,6 +21,8 @@ import {
   type ActivityCategoryDto,
   type ActivityReportDto,
   type ActivityReportRowDto,
+  type RosterMonthCell,
+  type RosterMonthResponse,
 } from '@/lib/activity-format';
 import type { Employee, EmployeesResponse } from '@/lib/types';
 
@@ -109,6 +111,41 @@ function reconPill(status: string) {
       None
     </span>
   );
+}
+
+/** Months spanned by a yyyy-MM-dd range, inclusive. */
+function monthsInRange(from: string, to: string): { year: number; month: number }[] {
+  const out: { year: number; month: number }[] = [];
+  let y = +from.slice(0, 4);
+  let m = +from.slice(5, 7);
+  const endY = +to.slice(0, 4);
+  const endM = +to.slice(5, 7);
+  while (y < endY || (y === endY && m <= endM)) {
+    out.push({ year: y, month: m });
+    m += 1;
+    if (m === 13) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+/** Shift column content for one report row. null = no roster data for
+ *  that advisor/day — shown as '—', never invented. */
+function shiftCellContent(cell: RosterMonthCell | null) {
+  if (!cell) return <span className="text-slate-400">—</span>;
+  if (cell.status === 'off') return <span className="font-medium text-amber-700">OFF</span>;
+  if (cell.status === 'regine') return <span className="font-medium text-red-700">Regine</span>;
+  if (cell.status === 'on-shift') {
+    return (
+      <span>
+        <span className="font-medium text-slate-900">{cell.label}</span>
+        {cell.name && <span className="block text-xs text-slate-500">{cell.name}</span>}
+      </span>
+    );
+  }
+  return <span className="text-slate-400">—</span>;
 }
 
 export default function ActivityReportsPage() {
@@ -234,6 +271,70 @@ export default function ActivityReportsPage() {
   useEffect(() => {
     if (sessionStatus === 'authenticated' && canView) loadReport();
   }, [sessionStatus, canView, loadReport]);
+
+  // ---- Roster shifts for the selected range (Phase 2) ----
+  // One /api/roster/month call per month in the range (max ~4 for the
+  // 92-day preset). TL/QA get every advisor's row; advisors get only
+  // their own row back from the API, matched by date.
+  const [monthCells, setMonthCells] = useState<Map<string, RosterMonthCell>>(new Map());
+  const [ownMonthCells, setOwnMonthCells] = useState<Map<string, RosterMonthCell>>(new Map());
+  const [rosterMonthsError, setRosterMonthsError] = useState('');
+
+  const loadRosterMonths = useCallback(async () => {
+    const months = monthsInRange(rangeWindow.from, rangeWindow.to);
+    try {
+      const grids = await Promise.all(
+        months.map(async ({ year, month }) => {
+          const qs = new URLSearchParams({ year: String(year), month: String(month) });
+          const json = await api<{ data: RosterMonthResponse }>(`/api/roster/month?${qs.toString()}`);
+          return json.data;
+        }),
+      );
+      const all = new Map<string, RosterMonthCell>();
+      const own = new Map<string, RosterMonthCell>();
+      for (const grid of grids) {
+        grid.dates.forEach(({ date }, i) => {
+          for (const adv of grid.advisors) {
+            const cell = adv.cells[i];
+            if (!cell) continue;
+            all.set(`${adv.iHelpId}|${date}`, cell);
+            if (isAdvisor && !own.has(date)) own.set(date, cell);
+          }
+        });
+      }
+      setMonthCells(all);
+      setOwnMonthCells(own);
+      setRosterMonthsError('');
+    } catch (e) {
+      // A roster failure never breaks the report — the Shift column
+      // shows '—' instead.
+      setRosterMonthsError(e instanceof Error ? e.message : 'Could not load the roster.');
+    }
+  }, [rangeWindow, isAdvisor]);
+
+  useEffect(() => {
+    if (sessionStatus === 'authenticated' && canView) loadRosterMonths();
+  }, [sessionStatus, canView, loadRosterMonths]);
+
+  // Employee ID -> I-help ID, from the Employee Database roster loaded
+  // above (TL/QA only). Advisors match by date on their own row instead.
+  const employeeIHelp = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const e of roster) {
+      if (e.employeeId && e.iHelpId) map.set(e.employeeId, e.iHelpId);
+    }
+    return map;
+  }, [roster]);
+
+  const shiftCellFor = useCallback(
+    (r: ActivityReportRowDto): RosterMonthCell | null => {
+      if (isAdvisor) return ownMonthCells.get(r.date) ?? null;
+      const ih = employeeIHelp.get(r.employeeId);
+      if (!ih) return null;
+      return monthCells.get(`${ih}|${r.date}`) ?? null;
+    },
+    [isAdvisor, ownMonthCells, employeeIHelp, monthCells],
+  );
 
   // Any filter change restarts from page 1.
   const onFilterChange = useCallback(() => setPage(1), []);
@@ -735,16 +836,22 @@ export default function ActivityReportsPage() {
       )}
 
       {/* Data table */}
+      {rosterMonthsError && (
+        <p className="mt-4 text-xs text-slate-400">
+          Shift info unavailable — the roster could not be loaded, so the Shift column shows ‘—’.
+        </p>
+      )}
       <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
           <p className="p-6 text-center text-sm text-slate-500">Loading report…</p>
         ) : rows.length === 0 ? (
           <p className="p-6 text-center text-sm text-slate-500">No activities match these filters.</p>
         ) : (
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Shift</th>
                 <th className="px-4 py-3">Advisor Name</th>
                 <th className="px-4 py-3">Employee ID</th>
                 <th className="px-4 py-3">Activity Name</th>
@@ -760,6 +867,7 @@ export default function ActivityReportsPage() {
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100 last:border-0">
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatDhakaDate(r.date)}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{shiftCellContent(shiftCellFor(r))}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{r.advisorName}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{r.employeeId}</td>
                   <td className="whitespace-nowrap px-4 py-3">
