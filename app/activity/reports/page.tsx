@@ -116,6 +116,7 @@ export default function ActivityReportsPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
+  const isTeamLeader = role === 'team-leader';
   const canViewTeam = role === 'team-leader' || role === 'qa';
   const canView = isAdvisor || canViewTeam;
   const employeeName = session?.user?.name || session?.user?.email || '';
@@ -240,6 +241,76 @@ export default function ActivityReportsPage() {
   // ---- CSV export + print ----
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+
+  // ---- Team Leader delete (one session at a time) ----
+  // Only the Team Leader sees the Delete button; QA and advisors never do,
+  // and the API re-checks the role server-side, so hiding the button is
+  // presentation only — the real gate is DELETE /api/activity/sessions/[id].
+  const [deleteTarget, setDeleteTarget] = useState<ActivityReportRowDto | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteDone, setDeleteDone] = useState('');
+  const deleteReasonRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // When the delete dialog opens, focus its reason field.
+  useEffect(() => {
+    if (deleteTarget) deleteReasonRef.current?.focus();
+  }, [deleteTarget]);
+
+  // Escape closes the delete dialog first.
+  useEffect(() => {
+    if (!deleteTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDeleteTarget(null);
+        setDeleteReason('');
+        setDeleteError('');
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [deleteTarget]);
+
+  const doDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    const clean = deleteReason.trim();
+    if (!clean) {
+      setDeleteError('A reason is required to delete an activity.');
+      return;
+    }
+    if (clean.length > 500) {
+      setDeleteError('The reason must be 500 characters or fewer.');
+      return;
+    }
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const json = await api<{ data: { advisorName: string; activityName: string; autoRejectedRequests: number } }>(
+        `/api/activity/sessions/${deleteTarget.id}`,
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: clean }),
+        },
+      );
+      const d = json.data;
+      setDeleteDone(
+        `Deleted ${d.activityName} for ${d.advisorName}.` +
+          (d.autoRejectedRequests > 0
+            ? ` ${d.autoRejectedRequests} pending correction request${d.autoRejectedRequests > 1 ? 's were' : ' was'} rejected because the session no longer exists.`
+            : ''),
+      );
+      setDeleteTarget(null);
+      setDeleteReason('');
+      // The deleted session leaves every total, chart and export at once.
+      await loadReport();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Could not delete the activity.');
+    } finally {
+      setDeleting(false);
+    }
+  }, [deleteTarget, deleteReason, loadReport]);
 
   const exportCsv = useCallback(async () => {
     setExporting(true);
@@ -553,6 +624,15 @@ export default function ActivityReportsPage() {
         </div>
       )}
 
+      {deleteDone && (
+        <div
+          role="status"
+          className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
+          {deleteDone}
+        </div>
+      )}
+
       {/* Summary KPI cards */}
       {loading && !report ? (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -673,6 +753,7 @@ export default function ActivityReportsPage() {
                 <th className="px-4 py-3">Total Duration</th>
                 <th className="px-4 py-3">Activity Status</th>
                 <th className="px-4 py-3">Reconciliation Status</th>
+                {isTeamLeader && <th className="no-print px-4 py-3">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -698,6 +779,21 @@ export default function ActivityReportsPage() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">{statusPill(r.status)}</td>
                   <td className="whitespace-nowrap px-4 py-3">{reconPill(r.reconciliationStatus)}</td>
+                  {isTeamLeader && (
+                    <td className="no-print whitespace-nowrap px-4 py-3">
+                      <button
+                        onClick={() => {
+                          setDeleteTarget(r);
+                          setDeleteReason('');
+                          setDeleteError('');
+                        }}
+                        className="rounded-lg px-2 py-1 text-sm font-semibold text-red-700 hover:bg-red-50"
+                        aria-label={`Delete ${r.activityName} for ${r.advisorName} on ${formatDhakaDate(r.date)}`}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -726,6 +822,95 @@ export default function ActivityReportsPage() {
             >
               Next
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Team Leader delete confirmation */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-label="Delete activity">
+          <button
+            aria-label="Close delete dialog"
+            onClick={() => {
+              setDeleteTarget(null);
+              setDeleteReason('');
+              setDeleteError('');
+            }}
+            className="absolute inset-0 bg-slate-900/40"
+          />
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="text-base font-bold text-slate-900">Delete this activity?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              This permanently removes the activity from every report, summary and export. It cannot be undone.
+            </p>
+            <dl className="mt-3 space-y-1 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Advisor</dt>
+                <dd className="font-medium text-slate-900">
+                  {deleteTarget.advisorName} ({deleteTarget.employeeId})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Activity</dt>
+                <dd className="font-medium text-slate-900">{deleteTarget.activityName}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Date</dt>
+                <dd className="font-medium text-slate-900">{formatDhakaDate(deleteTarget.date)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Time</dt>
+                <dd className="font-medium text-slate-900">
+                  {formatDhakaDateTime(deleteTarget.startTime)}
+                  {deleteTarget.endTime ? ` – ${formatDhakaDateTime(deleteTarget.endTime)}` : ' – running'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Duration</dt>
+                <dd className="font-medium text-slate-900">
+                  {deleteTarget.status === 'active'
+                    ? `${formatDuration(deleteTarget.durationSeconds)} (running)`
+                    : formatDuration(deleteTarget.durationSeconds)}
+                </dd>
+              </div>
+            </dl>
+            <label className="mt-4 block">
+              <span className="text-xs font-medium text-slate-500">Reason (required, kept in the audit log)</span>
+              <textarea
+                ref={deleteReasonRef}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                rows={2}
+                maxLength={500}
+                placeholder="e.g. Wrong activity selected by mistake"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+              />
+            </label>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+                {deleteError}
+              </p>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteReason('');
+                  setDeleteError('');
+                }}
+                disabled={deleting}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={doDelete}
+                disabled={deleting}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Delete activity'}
+              </button>
+            </div>
           </div>
         </div>
       )}
