@@ -10,6 +10,7 @@
 
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
+import { getRosterDay, overlapsShift, prevDayStr, type RosterDay } from '@/lib/roster';
 import type { Employee } from '@/lib/types';
 import type { PortalUser } from '@/lib/leads-supabase';
 import { ActivityAuthError, canManageActivity, requireAdvisorIdentity } from '@/lib/activity-auth';
@@ -538,6 +539,8 @@ export interface TeamRosterAdvisor {
   team: string;
   photoUrl: string;
   email: string;
+  /** I-help ID (Employee Database column L) — the roster key. '' when none. */
+  iHelpId: string;
 }
 
 /** Active advisors from the Employee Database (Apps Script `employees`
@@ -564,6 +567,7 @@ export async function getTeamRoster(): Promise<TeamRosterAdvisor[]> {
       team: e.teamName || '',
       photoUrl: e.photoUrl || '',
       email: e.email || '',
+      iHelpId: e.iHelpId || '',
     }))
     .filter((e) => e.employeeId && e.name)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -651,6 +655,7 @@ export async function getTeamLive(dhakaDate: string): Promise<TeamLiveDto> {
       team: r.team,
       photoUrl: r.photoUrl,
       email: r.email,
+      iHelpId: r.iHelpId || '',
       activeSession,
       todayTotalSeconds,
       todayCompletedCount,
@@ -1301,6 +1306,55 @@ export async function listTeamReconciliationRequests(opts: {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Roster check for reconciliation approval (Activity Tracker Phase 2)
+// ---------------------------------------------------------------------------
+
+/** Roster check before approving a correction request. Returns a note for
+ *  the audit log, or null when the roster fully covers the request.
+ *  Throws ActivityError(400) when the roster says the time cannot be
+ *  approved. OFF days and missing rosters allow the approval; so does a
+ *  missing I-help ID or an unreachable roster — both are noted in the
+ *  audit details instead of blocking the Team Leader, because the check
+ *  is advisory when the roster itself cannot be read. */
+async function checkRosterForApproval(
+  employeeId: string,
+  requestedStart: Date,
+  requestedEnd: Date,
+): Promise<string | null> {
+  const sessionDate = dhakaDateOf(requestedStart.toISOString());
+  if (!sessionDate) return 'Roster check skipped: the requested start time has no Dhaka date.';
+  let iHelpId = '';
+  try {
+    const roster = await getTeamRoster();
+    iHelpId = roster.find((a) => a.employeeId === employeeId)?.iHelpId || '';
+  } catch (e) {
+    return `Roster check unavailable: the employee roster could not be loaded (${String((e as Error)?.message || e)}).`;
+  }
+  if (!iHelpId) {
+    return 'Roster check skipped: the advisor has no I-help ID in the Employee Database.';
+  }
+  let today: RosterDay;
+  let yesterday: RosterDay | null = null;
+  try {
+    today = await getRosterDay(iHelpId, sessionDate);
+    yesterday = await getRosterDay(iHelpId, prevDayStr(sessionDate));
+  } catch (e) {
+    return `Roster check unavailable: ${String((e as Error)?.message || e)}`;
+  }
+  if (today.status === 'regine') {
+    throw new ActivityError(400, 'Advisor was not on the team roster on this date.');
+  }
+  if (today.status === 'off' || today.status === 'no-roster') return null;
+  const dayStartMs = new Date(dhakaDayBounds(sessionDate).from).getTime();
+  const startMin = Math.floor((requestedStart.getTime() - dayStartMs) / 60000);
+  const endMin = Math.floor((requestedEnd.getTime() - dayStartMs) / 60000);
+  if (!overlapsShift(today, yesterday, startMin, endMin)) {
+    throw new ActivityError(400, 'Requested time is outside the roster shift.');
+  }
+  return null;
+}
+
 export async function reviewReconciliation(
   user: PortalUser,
   input: { requestId: string; decision: 'approved' | 'rejected'; reviewRemarks?: string },
@@ -1337,6 +1391,7 @@ export async function reviewReconciliation(
 
   const nowIso = new Date().toISOString();
   let appliedSessionId: string | null = request.sessionId;
+  let rosterNote: string | null = null;
 
   if (input.decision === 'approved') {
     // Re-validate the range at review time (time may have passed since
@@ -1351,6 +1406,11 @@ export async function reviewReconciliation(
     if (overlap) {
       throw new ActivityError(409, 'The requested time overlaps another activity.');
     }
+    // Roster check (Phase 2): the requested time must fall inside the
+    // advisor's roster shift for the session date (overnight-aware).
+    // Regine days and out-of-shift times are rejected here; OFF days,
+    // missing rosters and missing I-help IDs allow with an audit note.
+    rosterNote = await checkRosterForApproval(request.employeeId, start, end);
     if (request.sessionId) {
       // Correct the existing session in place. The original times stay
       // recorded in this request and in the audit log below.
@@ -1432,6 +1492,7 @@ export async function reviewReconciliation(
       new_end: request.requestedEnd,
       reason: request.reason,
       review_remarks: reviewRemarks,
+      roster_note: rosterNote,
     },
     request.id,
   );
