@@ -730,9 +730,7 @@ export default function ActivityPage() {
       {/* ---- Today's Summary ---- */}
       <section className="mt-8" aria-label="Today's activity summary">
         <h2 className="text-lg font-semibold text-slate-900">Today&apos;s Activity Summary</h2>
-        <p className="mt-0.5 text-sm text-slate-500">
-          {today ? formatDhakaDate(today.date) : 'Today'} · Expected working time 8h 00m (9h shift minus 1h break)
-        </p>
+        <p className="mt-0.5 text-sm text-slate-500">{today ? formatDhakaDate(today.date) : 'Today'}</p>
         {todayLoading && !today ? (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -752,14 +750,17 @@ export default function ActivityPage() {
                 icon={<IconClock />}
                 iconClass="bg-brand-50 text-brand-600"
                 rows={[
-                  { label: 'Expected', value: '8h 00m' },
-                  { label: 'Untracked', value: formatDuration(today.untrackedSeconds) },
+                  { label: 'Budget', value: formatDuration(today.budgetSeconds) },
+                  {
+                    label: today.remainingSeconds >= 0 ? 'Remaining' : 'Over budget',
+                    value: formatDuration(Math.abs(today.remainingSeconds)),
+                  },
                 ]}
                 progress={{
-                  pct: Math.round((today.totalSeconds / today.expectedSeconds) * 1000) / 10,
-                  label: `${Math.round((today.totalSeconds / today.expectedSeconds) * 1000) / 10}% of 8h expected`,
+                  pct: Math.round((today.totalSeconds / today.budgetSeconds) * 1000) / 10,
+                  label: `${Math.round((today.totalSeconds / today.budgetSeconds) * 1000) / 10}% of 1h budget`,
                 }}
-                info="Tracked activity time today. Untracked time is the remainder of the 8-hour expected working time — it is shown, never auto-filled as activity."
+                info="Tracked extra-task time today, against a 1-hour daily budget. An advisor can take less or more — over 1 hour the percentage goes above 100%."
               />
               <KpiCard
                 label="Completed Activities"
@@ -1167,9 +1168,9 @@ export default function ActivityPage() {
           </>
         )}
         <p className="mt-6 text-xs text-slate-400">
-          Tracked time is shown against an 8-hour expected working day (9-hour shift minus 1-hour break). Time
-          you do not track is shown as untracked — it is never counted as activity. If an entry has the wrong
-          times, or you missed an activity, request a time correction above — the Team Leader reviews it, and
+          Tracked time is extra-task time against a 1-hour daily budget — an advisor may take less or more, and
+          over 1 hour the percentage goes above 100%. The full shift is not tracked here. If an entry has the
+          wrong times, or you missed an activity, request a time correction above — the Team Leader reviews it, and
           nothing changes until it is approved.
         </p>
       </section>
