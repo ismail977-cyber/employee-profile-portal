@@ -6,7 +6,9 @@
 //
 // Roster (Phase 2): each advisor card shows the assigned shift for the
 // selected date (On Shift / OFF / Regine / No roster) from the monthly
-// CEx Roster sheet. Advisors see the shift only on their own card.
+// CEx Roster sheet. Every signed-in team member sees the same shift pill
+// on every card — advisors asked why the roster showed on the TL side
+// only (Ismail, 2026-12-05), so the advisor-only-own-card limit is gone.
 // Tracked time is extra-task time against a 1h daily budget per advisor;
 // the full shift is never tracked.
 // Honest limits:
@@ -90,10 +92,9 @@ function cardStatus(a: TeamAdvisorDto): 'active' | 'tracked' | 'none' {
 }
 
 /** Roster pill for an advisor card (Phase 2). `day` is null when the
- *  advisor has no row in the loaded roster grid (or the viewer may not
- *  see it); `showMissing` is true only for TL/QA with a loaded grid,
- *  where a missing row honestly means "No roster". Advisors never see
- *  a pill on a colleague's card. */
+ *  advisor has no row in the loaded roster grid; `showMissing` is true
+ *  whenever a grid is loaded, where a missing row honestly means
+ *  "No roster". Every signed-in team member sees the same pills. */
 function rosterPill(day: RosterDay | null | undefined, showMissing: boolean) {
   if (!day) {
     if (!showMissing) return null;
@@ -168,11 +169,10 @@ export default function LiveTeamDashboardPage() {
   const [liveError, setLiveError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  // Roster for the selected date (Phase 2). TL/QA load the whole day
-  // grid; advisors load only their own day (their own card only).
-  const isTeamViewerLive = role === 'team-leader' || role === 'qa';
+  // Roster for the selected date (Phase 2). Everyone loads the whole day
+  // grid, so every signed-in team member sees the same shift pill on
+  // every card (advisors included — Ismail, 2026-12-05).
   const [roster, setRoster] = useState<RosterDayResponse | null>(null);
-  const [rosterOwn, setRosterOwn] = useState<RosterDay | null>(null);
   const [rosterError, setRosterError] = useState('');
 
   const [categories, setCategories] = useState<ActivityCategoryDto[]>([]);
@@ -227,23 +227,17 @@ export default function LiveTeamDashboardPage() {
   const loadRoster = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ date });
-      if (isTeamViewerLive) {
-        const json = await api<{ data: RosterDayResponse }>(`/api/roster/day?${qs.toString()}`);
-        setRoster(json.data);
-        setRosterOwn(null);
-      } else if (role === 'advisor') {
-        const json = await api<{ data: RosterDay }>(`/api/roster?${qs.toString()}`);
-        setRosterOwn(json.data);
-        setRoster(null);
-      }
+      const json = await api<{ data: RosterDayResponse }>(`/api/roster/day?${qs.toString()}`);
+      setRoster(json.data);
       setRosterError('');
     } catch (e) {
       // A roster failure never breaks the board — cards just show no shift.
       setRosterError(e instanceof Error ? e.message : 'Could not load the roster.');
     }
-  }, [date, isTeamViewerLive, role]);
+  }, [date]);
 
-  // Roster day per advisor, matched by I-help ID (advisors: only their own).
+  // Roster day per advisor, matched by I-help ID — the same grid for
+  // every viewer, so every card shows the same shift pill.
   const rosterByEmployeeId = useMemo(() => {
     const map = new Map<string, RosterDay>();
     if (roster) {
@@ -252,11 +246,9 @@ export default function LiveTeamDashboardPage() {
         const row = a.iHelpId ? byIHelp.get(String(a.iHelpId)) : undefined;
         if (row) map.set(a.employeeId, row);
       }
-    } else if (rosterOwn && myEmployeeId) {
-      map.set(myEmployeeId, rosterOwn);
     }
     return map;
-  }, [roster, rosterOwn, live, myEmployeeId]);
+  }, [roster, live]);
 
   useEffect(() => {
     if (sessionStatus === 'authenticated' && canView) {
@@ -501,7 +493,7 @@ export default function LiveTeamDashboardPage() {
             Viewing {formatDhakaDate(date)} — past day snapshot, not live. Auto-refresh is off.
           </span>
         )}
-        {rosterError && !roster && !rosterOwn && (
+        {rosterError && !roster && (
           <span className="text-xs text-slate-400">Roster unavailable — shift info hidden.</span>
         )}
       </div>
@@ -713,7 +705,7 @@ export default function LiveTeamDashboardPage() {
                       )}
                     </span>
                     <span className="mt-1.5 block">
-                      {rosterPill(rosterByEmployeeId.get(a.employeeId), isTeamViewerLive && roster !== null)}
+                      {rosterPill(rosterByEmployeeId.get(a.employeeId), roster !== null)}
                     </span>
                   </span>
                 </span>
