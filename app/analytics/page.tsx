@@ -515,7 +515,7 @@ export default function AnalyticsPage() {
                   pct: dash.dueTodayDetail.completionPct,
                   label: `${dash.dueTodayDetail.completionPct}% followed up`,
                 }}
-                info="Leads whose 5-day follow-up deadline is today. Followed up means the calling status shows a call was made; the sheet records no call date, so this uses the current calling status."
+                info="Leads whose 5-day follow-up deadline is today and that are not Purchased or Not Interested. Followed up means the calling status shows a call was made; the sheet records no call date, so this uses the current calling status."
               />
               <KpiCard
                 label="Not Called"
