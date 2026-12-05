@@ -906,6 +906,100 @@ export async function forceStopSession(
   return session;
 }
 
+export interface DeletedSessionSummary {
+  id: string;
+  employeeId: string;
+  advisorName: string;
+  activityName: string;
+  startTime: string;
+  endTime: string | null;
+  durationSeconds: number | null;
+  status: string;
+  autoRejectedRequests: number;
+}
+
+/** Delete one activity session — Team Leader only. Used when an advisor
+ *  starts the wrong activity by mistake. Works on active, completed and
+ *  force-stopped sessions alike; the tracked time disappears from every
+ *  report, summary and export immediately. Any PENDING correction request
+ *  for the session is auto-rejected (the session it corrects no longer
+ *  exists) and the deletion is written to the audit log. */
+export async function deleteActivitySession(
+  user: PortalUser,
+  sessionId: string,
+  reason: string,
+): Promise<DeletedSessionSummary> {
+  if (!canManageActivity(user)) {
+    throw new ActivityAuthError(403, 'Only the Team Leader can delete an activity.');
+  }
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) throw new ActivityError(400, 'A reason is required to delete an activity.');
+  if (cleanReason.length > 500) throw new ActivityError(400, 'The reason must be 500 characters or fewer.');
+  if (!sessionId || typeof sessionId !== 'string') {
+    throw new ActivityError(400, 'Choose an activity first.');
+  }
+  // Load first so the audit log keeps who and what was deleted.
+  const { data: found, error: findError } = await db()
+    .from('activity_sessions')
+    .select(SESSION_SELECT)
+    .eq('id', sessionId)
+    .maybeSingle();
+  if (findError) throw new Error(findError.message);
+  if (!found) throw new ActivityError(404, 'This activity was not found — it may already be deleted.');
+  const session = toSession(found as unknown as SessionRow);
+  const { data: deleted, error: delError } = await db()
+    .from('activity_sessions')
+    .delete()
+    .eq('id', sessionId)
+    .select('id')
+    .maybeSingle();
+  if (delError) throw new Error(delError.message);
+  if (!deleted) throw new ActivityError(404, 'This activity was not found — it may already be deleted.');
+  // A pending correction for a deleted session has nothing left to correct.
+  const nowIso = new Date().toISOString();
+  const { data: rejected, error: rejError } = await db()
+    .from('reconciliation_requests')
+    .update({
+      status: 'rejected',
+      reviewed_by: user.email,
+      reviewed_at: nowIso,
+      review_remarks: 'Session deleted by the Team Leader.',
+      updated_at: nowIso,
+    })
+    .eq('session_id', sessionId)
+    .eq('status', 'pending')
+    .select('id');
+  if (rejError) throw new Error(rejError.message);
+  const autoRejected = (rejected ?? []).length;
+  // toSession drops the advisor fields, so the audit log reads them from
+  // the raw row — who and what was deleted must survive the deletion.
+  const rawRow = found as unknown as SessionRow;
+  await auditLog('session_deleted', user, sessionId, {
+    employee_id: rawRow.employee_id,
+    advisor_name: rawRow.advisor_name,
+    activity_id: session.activityId,
+    activity_name: session.activityName,
+    start_time: session.startTime,
+    end_time: session.endTime,
+    duration_seconds: session.durationSeconds,
+    status: session.status,
+    source: session.source,
+    reason: cleanReason,
+    auto_rejected_requests: autoRejected,
+  });
+  return {
+    id: session.id,
+    employeeId: rawRow.employee_id,
+    advisorName: rawRow.advisor_name,
+    activityName: session.activityName,
+    startTime: session.startTime,
+    endTime: session.endTime,
+    durationSeconds: session.durationSeconds,
+    status: session.status,
+    autoRejectedRequests: autoRejected,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Time Reconciliation (Phase 4)
 // ---------------------------------------------------------------------------
