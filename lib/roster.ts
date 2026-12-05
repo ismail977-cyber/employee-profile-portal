@@ -72,8 +72,9 @@ export async function getRosterDay(iHelpId: string, date: string): Promise<Roste
   };
 }
 
-/** Every advisor's roster day (TL/QA use; advisors are filtered by the
- *  caller). Missing file / date -> empty advisors list. */
+/** Every advisor's roster day (Live board use — every signed-in team
+ *  member reads the same day grid). Missing file / date -> empty
+ *  advisors list. */
 export async function getRosterDayForAll(date: string): Promise<RosterDayResponse> {
   let json: unknown;
   try {
