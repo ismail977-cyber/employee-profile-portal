@@ -48,6 +48,13 @@ function statusBadge(status: string) {
 }
 
 function deadlineCell(lead: Lead) {
+  // A closed lead (Purchased / Not Interested, or Purchased calling status)
+  // has no next follow-up — show nothing instead of its stale expiry date.
+  const isClosed =
+    lead.status === 'Purchased' ||
+    lead.status === 'Not Interested' ||
+    lead.callingStatus === 'Purchased';
+  if (isClosed) return <span className="text-slate-400">—</span>;
   if (!lead.deadline) return <span className="text-slate-400">—</span>;
   const label = formatDate(lead.deadline);
   if (lead.isOverdue) {
