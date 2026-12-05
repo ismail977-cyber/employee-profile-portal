@@ -83,6 +83,9 @@ export interface PortalUser {
   role: 'team-leader' | 'advisor' | 'viewer' | 'qa';
   advisorName: string;
   employeeId: string;
+  /** I-help ID from the Employee Database (column L) — the roster key.
+   *  '' for Team Leader / QA / viewers and advisors without one. */
+  iHelpId: string;
 }
 
 /** Re-derive the signed-in user's role from the Apps Script `auth` action
@@ -90,9 +93,9 @@ export interface PortalUser {
  *  email is not authorized. */
 export async function getPortalUser(email: string): Promise<PortalUser | null> {
   const { json } = await callAppsScript({ action: 'auth', email });
-  const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
+  const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string; iHelpId?: string };
   if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa')) return null;
-  return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '' };
+  return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '', iHelpId: auth.iHelpId || '' };
 }
 
 /** Normalized Employee Names from the Employee Database sheet (for the
