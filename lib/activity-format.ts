@@ -71,6 +71,8 @@ export interface TeamAdvisorDto {
   team: string;
   photoUrl: string;
   email: string;
+  /** I-help ID (Employee Database column L) — the roster key. '' when none. */
+  iHelpId: string;
   /** The advisor's currently running session, if any (may have started
    *  before the viewed day — it is still running now). */
   activeSession: ActivitySessionDto | null;
@@ -395,3 +397,148 @@ export const ACTIVITY_CHART_COLORS: string[] = [
 
 export const EXTRA_TASK_BUDGET_SECONDS = 1 * 3600; // 1h — daily extra-task budget per advisor
 export const MAX_MANUAL_SECONDS = 12 * 3600; // 12h — longest manual entry
+
+// ---------------------------------------------------------------------------
+// Roster (Activity Tracker Phase 2) — PURE types + time math.
+// No server imports: client components may import these. The server fetch
+// functions live in lib/roster.ts. All dates are yyyy-MM-dd calendar days
+// (Asia/Dhaka); times are 'HH:MM' wall-clock, '24:00' = end of day.
+// A slot whose end is <= its start is overnight and ends the next day.
+// The split shift '08:00-12:00' is two slots: 08:00-14:00, 21:00-24:00.
+// ---------------------------------------------------------------------------
+
+export type RosterStatus = 'on-shift' | 'off' | 'regine' | 'no-roster';
+
+export interface RosterSlot {
+  start: string; // 'HH:MM'
+  end: string; // 'HH:MM', '24:00' = end of day
+}
+
+export interface RosterShift {
+  label: string; // '14:00-23:00' (the roster cell, normalized)
+  name: string | null; // 'Night Shift' | 'Super Evening Shift' | 'Split Shift' | null
+  slots: RosterSlot[];
+}
+
+export interface RosterDay {
+  iHelpId: string;
+  date: string;
+  weekday: string;
+  raw: string; // the roster cell as written ('14:00-23:00', 'OFF', 'Regine', '')
+  status: RosterStatus;
+  shift: RosterShift | null;
+}
+
+export interface RosterDayAdvisor extends RosterDay {
+  name: string;
+  designation: string;
+}
+
+export interface RosterDayResponse {
+  date: string;
+  weekday: string;
+  title: string | null; // e.g. "CEx Roster Dec'26"
+  advisors: RosterDayAdvisor[];
+}
+
+export interface RosterMonthCell {
+  raw: string;
+  status: RosterStatus;
+  label: string; // shift range, 'OFF', 'Regine' or '—'
+  name: string | null;
+  slots: RosterSlot[];
+}
+
+export interface RosterMonthAdvisor {
+  iHelpId: string;
+  name: string;
+  designation: string;
+  cells: RosterMonthCell[]; // one per date in `dates`, same order
+}
+
+export interface RosterMonthResponse {
+  year: number;
+  month: number;
+  title: string | null;
+  dates: { date: string; weekday: string }[];
+  advisors: RosterMonthAdvisor[];
+}
+
+/** 'HH:MM' -> minutes since midnight, '24:00' -> 1440. null when invalid. */
+export function parseShiftMinutes(time: string): number | null {
+  const m = String(time || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = +m[1];
+  const min = +m[2];
+  if (min < 0 || min > 59 || h < 0 || h > 24 || (h === 24 && min !== 0)) return null;
+  return h * 60 + min;
+}
+
+/** A slot as an absolute interval [start, end] in minutes since midnight
+ *  of the day the slot STARTS. Overnight slots (end <= start) end the
+ *  next day, so end can exceed 1440. */
+export function slotInterval(slot: RosterSlot): { start: number; end: number } | null {
+  const start = parseShiftMinutes(slot.start);
+  const end = parseShiftMinutes(slot.end);
+  if (start === null || end === null) return null;
+  return { start, end: end <= start ? end + 1440 : end };
+}
+
+/** All slot intervals for a day, in minutes since midnight of that day. */
+export function dayIntervals(day: RosterDay): { start: number; end: number }[] {
+  if (!day.shift) return [];
+  return day.shift.slots
+    .map(slotInterval)
+    .filter((iv): iv is { start: number; end: number } => iv !== null);
+}
+
+/** Intervals covering a day: today's slots as-is, plus yesterday's slots
+ *  shifted back a day (an overnight slot that started yesterday still
+ *  covers the early hours of today). */
+export function coveringIntervals(today: RosterDay, yesterday: RosterDay | null): { start: number; end: number }[] {
+  const intervals = dayIntervals(today);
+  if (yesterday) {
+    for (const iv of dayIntervals(yesterday)) {
+      intervals.push({ start: iv.start - 1440, end: iv.end - 1440 });
+    }
+  }
+  return intervals;
+}
+
+/** Is `nowMinutes` (minutes since midnight of `today`'s date) inside any
+ *  shift slot — today's slots, or yesterday's overnight slot? */
+export function isWithinShift(today: RosterDay, yesterday: RosterDay | null, nowMinutes: number): boolean {
+  return coveringIntervals(today, yesterday).some((iv) => nowMinutes >= iv.start && nowMinutes < iv.end);
+}
+
+/** Does the requested range [startMin, endMin] on `today`'s date overlap
+ *  at least one shift slot (overnight-aware)? endMin <= startMin means
+ *  the request crosses midnight. */
+export function overlapsShift(today: RosterDay, yesterday: RosterDay | null, startMin: number, endMin: number): boolean {
+  const end = endMin <= startMin ? endMin + 1440 : endMin;
+  return coveringIntervals(today, yesterday).some((iv) => startMin < iv.end && end > iv.start);
+}
+
+/** Minutes since midnight (Asia/Dhaka) for a Date. */
+export function dhakaMinutesOfDay(now: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: DHAKA_TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const hour = +(parts.find((p) => p.type === 'hour')?.value || '0');
+  const minute = +(parts.find((p) => p.type === 'minute')?.value || '0');
+  return hour * 60 + minute;
+}
+
+/** Yesterday's yyyy-MM-dd for a yyyy-MM-dd date. */
+export function prevDayStr(date: string): string {
+  return addDaysIso(date, -1);
+}
+
+/** Total shift hours for a day (sum of its slots; overnight slots count
+ *  their full length). 0 when there is no shift. */
+export function shiftHours(day: RosterDay): number {
+  return dayIntervals(day).reduce((sum, iv) => sum + (iv.end - iv.start), 0) / 60;
+}
