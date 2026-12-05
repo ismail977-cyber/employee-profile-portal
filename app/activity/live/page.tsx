@@ -9,7 +9,8 @@
 //   counts advisors with at least one session today.
 // - There is NO "On Break" status. Card statuses are Active / Tracked
 //   today / No Activity.
-// - Tracked time is never auto-filled to 8h.
+// - Tracked time is extra-task time against a 1h daily budget per advisor;
+//   the full shift is never tracked.
 
 'use client';
 
@@ -363,7 +364,7 @@ export default function LiveTeamDashboardPage() {
 
   const progressPct =
     rosterSize > 0 && totals
-      ? Math.round((totals.totalTrackedSeconds / (rosterSize * 8 * 3600)) * 100)
+      ? Math.round((totals.totalTrackedSeconds / (rosterSize * 3600)) * 100)
       : null;
 
   return (
@@ -461,8 +462,8 @@ export default function LiveTeamDashboardPage() {
               { label: 'Completed sessions', value: String(totals.totalCompleted) },
               { label: 'Avg duration', value: formatDuration(totals.avgSeconds) },
             ]}
-            progress={{ pct: progressPct, label: `of ${rosterSize} × 8h expected` }}
-            info="Total activity time tracked by the whole team on this day. The progress bar compares it with the team’s expected 8h per advisor — untracked time is never auto-filled."
+            progress={{ pct: progressPct, label: `of ${rosterSize} × 1h budget` }}
+            info="Total extra-task time tracked by the whole team on this day. The progress bar compares it with the team's 1-hour daily budget per advisor — the full shift is not tracked here."
           />
           <KpiCard
             label="Total completed"
