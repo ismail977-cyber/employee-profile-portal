@@ -947,19 +947,23 @@ export async function deleteActivitySession(
   if (findError) throw new Error(findError.message);
   if (!found) throw new ActivityError(404, 'This activity was not found — it may already be deleted.');
   const session = toSession(found as unknown as SessionRow);
-  const { data: deleted, error: delError } = await db()
-    .from('activity_sessions')
-    .delete()
-    .eq('id', sessionId)
-    .select('id')
-    .maybeSingle();
-  if (delError) throw new Error(delError.message);
-  if (!deleted) throw new ActivityError(404, 'This activity was not found — it may already be deleted.');
+  // Foreign keys are RESTRICT (see 001-activity-tracker-phase1.sql): both
+  // activity_audit_logs.session_id and reconciliation_requests.session_id
+  // reference activity_sessions(id), so the session cannot be deleted
+  // while any row still points at it. Unlink first — the rows themselves
+  // stay (the audit history and the correction requests are kept, with
+  // their details intact), only the link to the deleted session is cut.
+  const { error: unlinkAuditError } = await db()
+    .from('activity_audit_logs')
+    .update({ session_id: null })
+    .eq('session_id', sessionId);
+  if (unlinkAuditError) throw new Error(unlinkAuditError.message);
   // A pending correction for a deleted session has nothing left to correct.
   const nowIso = new Date().toISOString();
   const { data: rejected, error: rejError } = await db()
     .from('reconciliation_requests')
     .update({
+      session_id: null,
       status: 'rejected',
       reviewed_by: user.email,
       reviewed_at: nowIso,
@@ -971,10 +975,26 @@ export async function deleteActivitySession(
     .select('id');
   if (rejError) throw new Error(rejError.message);
   const autoRejected = (rejected ?? []).length;
+  const { error: unlinkReconError } = await db()
+    .from('reconciliation_requests')
+    .update({ session_id: null })
+    .eq('session_id', sessionId);
+  if (unlinkReconError) throw new Error(unlinkReconError.message);
+  const { data: deleted, error: delError } = await db()
+    .from('activity_sessions')
+    .delete()
+    .eq('id', sessionId)
+    .select('id')
+    .maybeSingle();
+  if (delError) throw new Error(delError.message);
+  if (!deleted) throw new ActivityError(404, 'This activity was not found — it may already be deleted.');
   // toSession drops the advisor fields, so the audit log reads them from
   // the raw row — who and what was deleted must survive the deletion.
+  // The audit row itself cannot point at the deleted session (same foreign
+  // key), so session_id is null and the deleted id lives in details.
   const rawRow = found as unknown as SessionRow;
-  await auditLog('session_deleted', user, sessionId, {
+  await auditLog('session_deleted', user, null, {
+    deleted_session_id: sessionId,
     employee_id: rawRow.employee_id,
     advisor_name: rawRow.advisor_name,
     activity_id: session.activityId,
