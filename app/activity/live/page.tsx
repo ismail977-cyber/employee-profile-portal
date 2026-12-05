@@ -4,13 +4,14 @@
 // Viewers see a role notice. Data refreshes every 30s while viewing
 // today; past days are snapshots (no auto-refresh).
 //
-// Honest limits (no roster/shift data exists in the portal):
-// - There is NO "On Shift" / "Off Shift" status. "Advisors seen today"
-//   counts advisors with at least one session today.
+// Roster (Phase 2): each advisor card shows the assigned shift for the
+// selected date (On Shift / OFF / Regine / No roster) from the monthly
+// CEx Roster sheet. Advisors see the shift only on their own card.
+// Tracked time is extra-task time against a 1h daily budget per advisor;
+// the full shift is never tracked.
+// Honest limits:
 // - There is NO "On Break" status. Card statuses are Active / Tracked
 //   today / No Activity.
-// - Tracked time is extra-task time against a 1h daily budget per advisor;
-//   the full shift is never tracked.
 
 'use client';
 
@@ -32,6 +33,8 @@ import {
   formatDuration,
   type ActivityCategoryDto,
   type ActivitySessionDto,
+  type RosterDay,
+  type RosterDayResponse,
   type TeamAdvisorDto,
   type TeamAnalyticsDto,
   type TeamLiveDto,
@@ -86,6 +89,49 @@ function cardStatus(a: TeamAdvisorDto): 'active' | 'tracked' | 'none' {
   return 'none';
 }
 
+/** Roster pill for an advisor card (Phase 2). `day` is null when the
+ *  advisor has no row in the loaded roster grid (or the viewer may not
+ *  see it); `showMissing` is true only for TL/QA with a loaded grid,
+ *  where a missing row honestly means "No roster". Advisors never see
+ *  a pill on a colleague's card. */
+function rosterPill(day: RosterDay | null | undefined, showMissing: boolean) {
+  if (!day) {
+    if (!showMissing) return null;
+    return (
+      <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+        No roster
+      </span>
+    );
+  }
+  if (day.status === 'on-shift' && day.shift) {
+    return (
+      <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">
+        On Shift · {day.shift.name ? `${day.shift.name} · ` : ''}
+        {day.shift.label}
+      </span>
+    );
+  }
+  if (day.status === 'off') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+        OFF
+      </span>
+    );
+  }
+  if (day.status === 'regine') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+        Regine
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+      No roster
+    </span>
+  );
+}
+
 const POLL_MS = 30000;
 
 export default function LiveTeamDashboardPage() {
@@ -121,6 +167,13 @@ export default function LiveTeamDashboardPage() {
   const [liveRefreshing, setLiveRefreshing] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  // Roster for the selected date (Phase 2). TL/QA load the whole day
+  // grid; advisors load only their own day (their own card only).
+  const isTeamViewerLive = role === 'team-leader' || role === 'qa';
+  const [roster, setRoster] = useState<RosterDayResponse | null>(null);
+  const [rosterOwn, setRosterOwn] = useState<RosterDay | null>(null);
+  const [rosterError, setRosterError] = useState('');
 
   const [categories, setCategories] = useState<ActivityCategoryDto[]>([]);
 
@@ -171,12 +224,47 @@ export default function LiveTeamDashboardPage() {
     }
   }, []);
 
+  const loadRoster = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({ date });
+      if (isTeamViewerLive) {
+        const json = await api<{ data: RosterDayResponse }>(`/api/roster/day?${qs.toString()}`);
+        setRoster(json.data);
+        setRosterOwn(null);
+      } else if (role === 'advisor') {
+        const json = await api<{ data: RosterDay }>(`/api/roster?${qs.toString()}`);
+        setRosterOwn(json.data);
+        setRoster(null);
+      }
+      setRosterError('');
+    } catch (e) {
+      // A roster failure never breaks the board — cards just show no shift.
+      setRosterError(e instanceof Error ? e.message : 'Could not load the roster.');
+    }
+  }, [date, isTeamViewerLive, role]);
+
+  // Roster day per advisor, matched by I-help ID (advisors: only their own).
+  const rosterByEmployeeId = useMemo(() => {
+    const map = new Map<string, RosterDay>();
+    if (roster) {
+      const byIHelp = new Map(roster.advisors.map((r) => [String(r.iHelpId), r]));
+      for (const a of live?.advisors ?? []) {
+        const row = a.iHelpId ? byIHelp.get(String(a.iHelpId)) : undefined;
+        if (row) map.set(a.employeeId, row);
+      }
+    } else if (rosterOwn && myEmployeeId) {
+      map.set(myEmployeeId, rosterOwn);
+    }
+    return map;
+  }, [roster, rosterOwn, live, myEmployeeId]);
+
   useEffect(() => {
     if (sessionStatus === 'authenticated' && canView) {
       loadLive(false);
       loadCategories();
+      loadRoster();
     }
-  }, [sessionStatus, canView, loadLive, loadCategories]);
+  }, [sessionStatus, canView, loadLive, loadCategories, loadRoster]);
 
   // Auto-refresh every 30s ONLY while viewing today — and never while the
   // tab is hidden (a hidden tab has nothing to show; the focus /
@@ -186,18 +274,25 @@ export default function LiveTeamDashboardPage() {
     const t = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       loadLive(true);
+      loadRoster();
     }, POLL_MS);
     return () => clearInterval(t);
-  }, [isToday, canView, loadLive]);
+  }, [isToday, canView, loadLive, loadRoster]);
 
   // Refetch on focus / visibility regain (today only).
   useEffect(() => {
     if (!canView) return;
     const onFocus = () => {
-      if (dhakaTodayIso() === date) loadLive(true);
+      if (dhakaTodayIso() === date) {
+        loadLive(true);
+        loadRoster();
+      }
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'visible' && dhakaTodayIso() === date) loadLive(true);
+      if (document.visibilityState === 'visible' && dhakaTodayIso() === date) {
+        loadLive(true);
+        loadRoster();
+      }
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
@@ -205,7 +300,7 @@ export default function LiveTeamDashboardPage() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [canView, date, loadLive]);
+  }, [canView, date, loadLive, loadRoster]);
 
   // ---- Team analytics range (Dhaka dates) ----
   const rangeWindow = useMemo(() => {
@@ -387,7 +482,10 @@ export default function LiveTeamDashboardPage() {
           />
         </label>
         <button
-          onClick={() => loadLive(false)}
+          onClick={() => {
+            loadLive(false);
+            loadRoster();
+          }}
           disabled={liveLoading}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
@@ -402,6 +500,9 @@ export default function LiveTeamDashboardPage() {
           <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
             Viewing {formatDhakaDate(date)} — past day snapshot, not live. Auto-refresh is off.
           </span>
+        )}
+        {rosterError && !roster && !rosterOwn && (
+          <span className="text-xs text-slate-400">Roster unavailable — shift info hidden.</span>
         )}
       </div>
 
@@ -429,7 +530,7 @@ export default function LiveTeamDashboardPage() {
               { label: 'Currently active', value: String(totals.currentlyActive) },
               { label: 'No activity', value: String(totals.noActivity) },
             ]}
-            info="Advisors with at least one activity session on this day, including one still running from earlier. No roster or shift data exists in the portal, so this is NOT an on-shift count — on-shift status is unavailable."
+            info="Advisors with at least one activity session on this day, including one still running from earlier. This is NOT an on-shift count — the roster shift for each advisor is on their card."
           />
           <KpiCard
             label="Currently active"
@@ -451,7 +552,7 @@ export default function LiveTeamDashboardPage() {
               { label: 'Advisors seen today', value: String(totals.seenToday) },
               { label: 'Total advisors', value: String(rosterSize) },
             ]}
-            info="Active advisors with no activity session on this day. Without roster or shift data, this does not mean they are off shift."
+            info="Active advisors with no activity session on this day. This does not mean they are off shift — each card shows the assigned roster shift for the day."
           />
           <KpiCard
             label="Total tracked time"
@@ -610,6 +711,9 @@ export default function LiveTeamDashboardPage() {
                           No Activity
                         </span>
                       )}
+                    </span>
+                    <span className="mt-1.5 block">
+                      {rosterPill(rosterByEmployeeId.get(a.employeeId), isTeamViewerLive && roster !== null)}
                     </span>
                   </span>
                 </span>
