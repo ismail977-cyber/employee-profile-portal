@@ -198,7 +198,15 @@ export function toLead(r: SupabaseLeadRow): Lead {
       ? addDaysStr(submittedDate, 4)
       : '';
   const today = todayDhaka();
-  const isDueToday = Boolean(deadline) && deadline === today;
+  // A closed lead (Purchased / Not Interested, or Purchased calling status)
+  // never needs a follow-up again, so it is never Due Today either —
+  // exactly like the Overdue rule below. Without this, a purchased lead
+  // whose renewed expiry lands on today re-appears in the Due Today list.
+  const isDueToday =
+    Boolean(deadline) &&
+    deadline === today &&
+    LEAD_CLOSED_STATUSES.indexOf(status) === -1 &&
+    callingStatus !== 'Purchased';
   let daysOverdue = 0;
   let isOverdue = false;
   if (deadline && deadline < today && LEAD_CLOSED_STATUSES.indexOf(status) === -1 && callingStatus !== 'Purchased') {
