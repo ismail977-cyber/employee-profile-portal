@@ -15,7 +15,7 @@ import type { PortalUser } from '@/lib/leads-supabase';
 import { ActivityAuthError, canManageActivity, requireAdvisorIdentity } from '@/lib/activity-auth';
 import {
   ACTIVITY_ICON_KEYS,
-  EXPECTED_WORK_SECONDS,
+  EXTRA_TASK_BUDGET_SECONDS,
   MAX_MANUAL_SECONDS,
   addDaysIso,
   dhakaDateOf,
@@ -451,8 +451,8 @@ export async function getTodaySummary(
     avgSeconds: completedCount > 0 ? Math.round(completedSeconds / completedCount) : 0,
     mostPerformed,
     activeSession,
-    expectedSeconds: EXPECTED_WORK_SECONDS,
-    untrackedSeconds: Math.max(0, EXPECTED_WORK_SECONDS - totalSeconds),
+    budgetSeconds: EXTRA_TASK_BUDGET_SECONDS,
+    remainingSeconds: EXTRA_TASK_BUDGET_SECONDS - totalSeconds,
   };
 }
 
