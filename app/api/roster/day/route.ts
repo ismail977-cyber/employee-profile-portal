@@ -1,25 +1,19 @@
 import { ActivityError, activityErrorResponse } from '@/lib/activity';
-import {
-  ActivityAuthError,
-  assertActivityAccess,
-  canViewTeamActivity,
-  requireActivityUser,
-} from '@/lib/activity-auth';
+import { assertActivityAccess, requireActivityUser } from '@/lib/activity-auth';
 import { todayDhaka } from '@/lib/leads-supabase';
 import { getRosterDayForAll, isValidDateStr } from '@/lib/roster';
 
 export const dynamic = 'force-dynamic';
 
 /** GET /api/roster/day?date=yyyy-MM-dd — every advisor's roster day for
- *  one date. Team Leader + QA only (advisors use /api/roster for their
- *  own day). Defaults to today (Asia/Dhaka). */
+ *  one date. Any signed-in team member (Team Leader, QA, advisor) —
+ *  advisors see the same shift pills on the Live board as the Team
+ *  Leader (Ismail, 2026-12-05). Advisors still use /api/roster for
+ *  their own day on My Activity. Defaults to today (Asia/Dhaka). */
 export async function GET(request: Request) {
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
-    if (!canViewTeamActivity(user)) {
-      throw new ActivityAuthError(403, 'Only the Team Leader and QA can view the team roster.');
-    }
     const url = new URL(request.url);
     const date = (url.searchParams.get('date') || todayDhaka()).trim();
     if (!isValidDateStr(date)) {
