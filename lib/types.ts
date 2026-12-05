@@ -10,6 +10,8 @@ export interface Employee {
   employmentStatus: string;
   reportingManager: string;
   bloodGroup: string;
+  /** I-help ID (Employee Database column L) — the roster key. '' when none. */
+  iHelpId: string;
 }
 
 export interface EmployeesResponse {
