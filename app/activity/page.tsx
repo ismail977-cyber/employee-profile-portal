@@ -17,18 +17,21 @@ import { BarChart, DonutChart, HorizontalBarChart, LineChart, shortDate } from '
 import {
   ACTIVITY_CHART_COLORS,
   addDaysIso,
+  dhakaMinutesOfDay,
   dhakaTodayIso,
   formatClock,
   formatDhakaDate,
   formatDhakaDateTime,
   formatDhakaTime,
   formatDuration,
+  isWithinShift,
   type ActivityCategoryDto,
   type ActivitySessionDto,
   type HistoryPageDto,
   type MyAnalyticsDto,
   type ReconciliationPageDto,
   type ReconciliationRequestDto,
+  type RosterDay,
   type TodaySummaryDto,
 } from '@/lib/activity-format';
 
@@ -156,6 +159,12 @@ export default function ActivityPage() {
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
 
+  // Roster (Phase 2): today's assigned shift + yesterday's (for overnight
+  // cover). Loaded for advisors only; a failed load never blocks the timer.
+  const [rosterToday, setRosterToday] = useState<RosterDay | null>(null);
+  const [rosterYesterday, setRosterYesterday] = useState<RosterDay | null>(null);
+  const [rosterError, setRosterError] = useState('');
+
   const [manualOpen, setManualOpen] = useState(false);
   const [manualActivityId, setManualActivityId] = useState('');
   const [manualStart, setManualStart] = useState('');
@@ -237,22 +246,47 @@ export default function ActivityPage() {
     }
   }, []);
 
+  const loadRoster = useCallback(async () => {
+    const todayIso = dhakaTodayIso();
+    const yesterdayIso = addDaysIso(todayIso, -1);
+    try {
+      const [t, y] = await Promise.all([
+        api<{ data: RosterDay }>(`/api/roster?date=${todayIso}`),
+        api<{ data: RosterDay }>(`/api/roster?date=${yesterdayIso}`),
+      ]);
+      setRosterToday(t.data);
+      setRosterYesterday(y.data);
+      setRosterError('');
+    } catch (e) {
+      // A failed roster load never blocks the timer — the card shows a
+      // neutral note instead.
+      setRosterError(e instanceof Error ? e.message : 'Could not load the roster.');
+    }
+  }, []);
+
   // Initial loads (advisors only — other roles see a notice, not data).
   useEffect(() => {
     if (sessionStatus === 'authenticated' && isAdvisor) {
       loadCategories();
       loadCurrent();
       loadToday();
+      loadRoster();
     }
-  }, [sessionStatus, isAdvisor, loadCategories, loadCurrent, loadToday]);
+  }, [sessionStatus, isAdvisor, loadCategories, loadCurrent, loadToday, loadRoster]);
 
   // The timer must survive tab switches and reconnects: refetch the
   // server session when the tab regains focus or becomes visible again.
   useEffect(() => {
     if (!isAdvisor) return;
-    const onFocus = () => loadCurrent();
+    const onFocus = () => {
+      loadCurrent();
+      loadRoster();
+    };
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') loadCurrent();
+      if (document.visibilityState === 'visible') {
+        loadCurrent();
+        loadRoster();
+      }
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
@@ -260,7 +294,15 @@ export default function ActivityPage() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isAdvisor, loadCurrent]);
+  }, [isAdvisor, loadCurrent, loadRoster]);
+
+  // Outside the roster shift? Checked against today's slots AND
+  // yesterday's overnight slot. Warning only — starting is never blocked.
+  // (No active session: when one is running there is nothing to start.)
+  const outsideShift = useMemo(() => {
+    if (!rosterToday || rosterToday.status !== 'on-shift' || current) return false;
+    return !isWithinShift(rosterToday, rosterYesterday, dhakaMinutesOfDay(new Date(nowMs)));
+  }, [rosterToday, rosterYesterday, nowMs, current]);
 
   // ---- Analytics range (Dhaka dates) ----
   const rangeWindow = useMemo(() => {
@@ -630,6 +672,9 @@ export default function ActivityPage() {
             stopping={stopping}
             actionError={actionError}
             nowMs={nowMs}
+            rosterToday={rosterToday}
+            outsideShift={outsideShift}
+            rosterError={rosterError}
             onManualEntry={openManualEntry}
             onViewHistory={() => historyRef.current?.scrollIntoView({ behavior: 'smooth' })}
             onRequestCorrection={() => {
