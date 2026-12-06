@@ -249,3 +249,73 @@ export function formatDate(dateStr: string): string {
   if (Number.isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+// ---------- KPI Performance (period, structure and rules read from the sheet) ----------
+// One row of the "Digital Productivity Report" sheet, tab "KPI ".
+// Percent/score fields are null when the sheet cell is blank or holds a
+// formula error (e.g. Prottoy Tripura's Login Score is boolean FALSE in
+// the sheet) — the page renders null as "—". Scores are displayed
+// exactly as in the sheet; the portal never recomputes them.
+export interface KpiAdvisor {
+  id: string;
+  name: string;
+  lagPct: number | null;
+  lagScore: number | null;
+  loginPct: number | null;
+  loginScore: number | null;
+  logoutPct: number | null;
+  logoutScore: number | null;
+  qualityPct: number | null;
+  qualityScore: number | null;
+  /** Exam marks out of 20 (sheet column K). */
+  exam: number | null;
+  examScore: number | null;
+  totalScore: number | null;
+  category: string;
+}
+
+export interface KpiStructureItem {
+  component: string;
+  maxScore: number;
+}
+
+export interface KpiCategoryBand {
+  band: string;
+  min: number;
+  max: number;
+}
+
+export interface KpiDisbursementItem {
+  min: number;
+  text: string;
+}
+
+export interface KpiRule {
+  title: string;
+  text: string;
+}
+
+export interface KpiData {
+  period: string;
+  title: string | null;
+  /** Team Average Quality % from the sheet's row 35 (sheet's own figure). */
+  teamAverage: number | null;
+  totalAdvisors: number;
+  /** Team-wide category counts; null for advisors (they see only
+   *  their own row). */
+  counts: { A: number; B: number; C: number; D: number } | null;
+  structure: KpiStructureItem[];
+  categories: KpiCategoryBand[];
+  disbursement: KpiDisbursementItem[];
+  rules: KpiRule[];
+  advisors: KpiAdvisor[];
+  fetchedAt: string | null;
+  /** Advisors only: true when no KPI row matches their I-help ID. */
+  noKpiRow?: boolean;
+}
+
+export interface KpiResponse {
+  ok: boolean;
+  data?: KpiData;
+  error?: string;
+}
