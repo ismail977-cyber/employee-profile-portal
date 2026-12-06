@@ -106,14 +106,6 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
   return <span className="text-slate-400">—</span>;
 }
 
-/** A shift category for the Daily Shift Counts table: one column per
- *  distinct (shift name, shift label) combination actually present this
- *  month, so e.g. 'Night Shift · 23:00-08:00' and '14:00-23:00' are
- *  separate columns. */
-function shiftCategory(cell: RosterMonthCell): string {
-  return cell.name ? `${cell.name} · ${cell.label}` : cell.label;
-}
-
 export default function TeamRosterPage() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -308,40 +300,6 @@ export default function TeamRosterPage() {
       return true;
     });
   }, [roster, search, designationFilter, deviceFilter, offOnly, shiftFilter, validDateIndexes]);
-
-  // ---- Daily shift-wise counts (from the same grid cells) ----
-  const dailyCounts = useMemo(() => {
-    const categories = new Set<string>();
-    for (const adv of roster?.advisors ?? []) {
-      for (const { index } of validDateIndexes) {
-        const cell = adv.cells[index];
-        if (cell?.status === 'on-shift') categories.add(shiftCategory(cell));
-      }
-    }
-    const sortedCategories = [...categories].sort();
-    const rows = validDateIndexes.map(({ date, weekday, index }) => {
-      const counts = new Map<string, number>(sortedCategories.map((c) => [c, 0]));
-      let off = 0;
-      let regine = 0;
-      let total = 0;
-      for (const adv of roster?.advisors ?? []) {
-        const cell = adv.cells[index];
-        if (!cell) continue;
-        if (cell.status === 'on-shift') {
-          counts.set(shiftCategory(cell), (counts.get(shiftCategory(cell)) ?? 0) + 1);
-          total += 1;
-        } else if (cell.status === 'off') {
-          off += 1;
-          total += 1;
-        } else if (cell.status === 'regine') {
-          regine += 1;
-          total += 1;
-        }
-      }
-      return { date, weekday, counts, off, regine, total };
-    });
-    return { categories: sortedCategories, rows };
-  }, [roster, validDateIndexes]);
 
   const employeeName = session?.user?.advisorName || session?.user?.name || session?.user?.email || '';
 
@@ -706,54 +664,6 @@ export default function TeamRosterPage() {
             </div>
           )}
 
-          {/* ---- Daily shift-wise counts ---- */}
-          <section className="mt-10" aria-label="Daily shift counts">
-            <h2 className="text-lg font-semibold text-slate-900">Daily Shift Counts</h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              Advisors per shift category, per day — counted from the same roster grid above.
-            </p>
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <th scope="col" className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-medium">Date</th>
-                    {dailyCounts.categories.map((c) => (
-                      <th key={c} scope="col" className="whitespace-nowrap px-3 py-3 text-center font-medium normal-case">
-                        {c}
-                      </th>
-                    ))}
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-center font-medium">OFF</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-center font-medium">Regine</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-center font-medium">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dailyCounts.rows.map((row) => {
-                    const { day, shortWeekday } = dateHeader(row.date, row.weekday);
-                    const isToday = isCurrentMonth && row.date === todayIso;
-                    return (
-                      <tr
-                        key={row.date}
-                        className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 ${isToday ? 'bg-amber-50' : ''}`}
-                      >
-                        <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2.5 font-medium text-slate-900">
-                          {day} {shortWeekday}
-                        </td>
-                        {dailyCounts.categories.map((c) => (
-                          <td key={c} className="px-3 py-2.5 text-center text-slate-800">
-                            {row.counts.get(c) ?? 0}
-                          </td>
-                        ))}
-                        <td className="px-3 py-2.5 text-center font-medium text-amber-800">{row.off}</td>
-                        <td className="px-3 py-2.5 text-center font-medium text-red-700">{row.regine}</td>
-                        <td className="px-3 py-2.5 text-center font-semibold text-slate-900">{row.total}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </>
       )}
     </div>
