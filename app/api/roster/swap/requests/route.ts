@@ -13,6 +13,7 @@ import {
   requireSwapDb,
   validateSwapRequest,
 } from '@/lib/swap-db';
+import { notifySwapEvent, resolveSwapEmails } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,10 @@ export async function POST(request: Request) {
       partnerProposedRaw,
     );
 
+    // Emails are resolved server-side (never from the client) so the
+    // partner can be notified on submit. A lookup failure never blocks
+    // the request — the missing recipient is simply not notified.
+    const emails = await resolveSwapEmails(user.iHelpId, partnerIHelpId, user.email);
     const created = await createSwapRequest(supabase, {
       requester_i_help_id: user.iHelpId,
       requester_name: validated.requester.name,
@@ -86,6 +91,8 @@ export async function POST(request: Request) {
       status: submit ? 'pending_partner' : 'draft',
       sync_status: 'pending',
       created_by_email: user.email,
+      requester_email: emails.requesterEmail,
+      partner_email: emails.partnerEmail,
     });
     await insertSwapAudit(supabase, created.id, user.email, user.role, 'created', {
       request_code: created.requestCode,
@@ -96,6 +103,8 @@ export async function POST(request: Request) {
       await insertSwapAudit(supabase, created.id, user.email, user.role, 'submitted', {
         request_code: created.requestCode,
       });
+      // Notify the partner — best-effort, never fails the request.
+      await notifySwapEvent('swap_submitted', created);
     }
     return Response.json({ ok: true, data: { request: created } });
   } catch (e) {
