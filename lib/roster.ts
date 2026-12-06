@@ -92,12 +92,24 @@ export async function getRosterDayForAll(date: string): Promise<RosterDayRespons
   };
 }
 
-/** The whole roster tab for one month (TL/QA use; advisors are filtered
- *  by the caller to their own row). Missing file -> empty dates/advisors. */
-export async function getRosterMonth(year: number, month: number): Promise<RosterMonthResponse> {
+/** The whole roster tab for one month. Every signed-in team member
+ *  reads the same full grid (Team Roster page, Live board, Reports).
+ *  `refresh` forces a fresh sheet read, bypassing the Apps Script cache
+ *  — honored by the caller only for the Team Leader. Missing file ->
+ *  empty dates/advisors. */
+export async function getRosterMonth(
+  year: number,
+  month: number,
+  refresh = false,
+): Promise<RosterMonthResponse> {
   let json: unknown;
   try {
-    ({ json } = await callAppsScript({ action: 'rosterMonth', year: String(year), month: String(month) }));
+    ({ json } = await callAppsScript({
+      action: 'rosterMonth',
+      year: String(year),
+      month: String(month),
+      ...(refresh ? { refresh: '1' } : {}),
+    }));
   } catch (e) {
     throw rosterError_(String((e as Error)?.message || e));
   }
@@ -107,7 +119,17 @@ export async function getRosterMonth(year: number, month: number): Promise<Roste
     year: d.year || year,
     month: d.month || month,
     title: d.title || null,
+    fetchedAt: d.fetchedAt || null,
     dates: Array.isArray(d.dates) ? d.dates : [],
-    advisors: Array.isArray(d.advisors) ? d.advisors : [],
+    advisors: Array.isArray(d.advisors)
+      ? d.advisors.map((a) => ({
+          iHelpId: a.iHelpId || '',
+          name: a.name || '',
+          designation: a.designation || '',
+          device: (a as { device?: string }).device || '',
+          gender: (a as { gender?: string }).gender || '',
+          cells: Array.isArray(a.cells) ? a.cells : [],
+        }))
+      : [],
   };
 }
