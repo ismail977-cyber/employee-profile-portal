@@ -9,6 +9,7 @@ import {
   updateSwapRequest,
   validateSwapRequest,
 } from '@/lib/swap-db';
+import { notifySwapEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +57,8 @@ export async function POST(_request: Request, { params }: { params: { id: string
     await insertSwapAudit(supabase, request.id, user.email, user.role, 'submitted', {
       request_code: request.requestCode,
     });
+    // Notify the partner — best-effort, never fails the submit.
+    await notifySwapEvent('swap_submitted', updated);
     return Response.json({ ok: true, data: { request: updated } });
   } catch (e) {
     return activityErrorResponse(e);
