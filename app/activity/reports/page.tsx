@@ -21,6 +21,7 @@ import {
   type ActivityCategoryDto,
   type ActivityReportDto,
   type ActivityReportRowDto,
+  type RosterDay,
   type RosterMonthCell,
   type RosterMonthResponse,
 } from '@/lib/activity-format';
@@ -272,10 +273,34 @@ export default function ActivityReportsPage() {
     if (sessionStatus === 'authenticated' && canView) loadReport();
   }, [sessionStatus, canView, loadReport]);
 
+  // The advisor's own I-help ID, for the Shift column lookup below.
+  // The session carries employeeId but not iHelpId, so advisors read
+  // it from their own roster day (/api/roster is advisor-scoped
+  // server-side — never from the request). Needed because the month
+  // endpoint now returns the FULL grid to every role: without matching
+  // by I-help ID here, an advisor's Shift column would show the first
+  // advisor in the grid instead of their own shift.
+  const [myIHelpId, setMyIHelpId] = useState('');
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated' || !isAdvisor) return;
+    let cancelled = false;
+    api<{ data: RosterDay }>(`/api/roster`)
+      .then((json) => {
+        if (!cancelled) setMyIHelpId(json.data.iHelpId || '');
+      })
+      .catch(() => {
+        if (!cancelled) setMyIHelpId('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStatus, isAdvisor]);
+
   // ---- Roster shifts for the selected range (Phase 2) ----
   // One /api/roster/month call per month in the range (max ~4 for the
-  // 92-day preset). TL/QA get every advisor's row; advisors get only
-  // their own row back from the API, matched by date.
+  // 92-day preset). The API returns the FULL grid to every role; the
+  // Shift column lookup below still matches advisors to their OWN row
+  // only (by I-help ID), so an advisor never sees a colleague's shift.
   const [monthCells, setMonthCells] = useState<Map<string, RosterMonthCell>>(new Map());
   const [ownMonthCells, setOwnMonthCells] = useState<Map<string, RosterMonthCell>>(new Map());
   const [rosterMonthsError, setRosterMonthsError] = useState('');
@@ -298,7 +323,7 @@ export default function ActivityReportsPage() {
             const cell = adv.cells[i];
             if (!cell) continue;
             all.set(`${adv.iHelpId}|${date}`, cell);
-            if (isAdvisor && !own.has(date)) own.set(date, cell);
+            if (isAdvisor && myIHelpId && adv.iHelpId === myIHelpId && !own.has(date)) own.set(date, cell);
           }
         });
       }
@@ -310,7 +335,7 @@ export default function ActivityReportsPage() {
       // shows '—' instead.
       setRosterMonthsError(e instanceof Error ? e.message : 'Could not load the roster.');
     }
-  }, [rangeWindow, isAdvisor]);
+  }, [rangeWindow, isAdvisor, myIHelpId]);
 
   useEffect(() => {
     if (sessionStatus === 'authenticated' && canView) loadRosterMonths();
