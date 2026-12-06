@@ -69,6 +69,7 @@ export async function getRosterDay(iHelpId: string, date: string): Promise<Roste
     raw: d.raw || '',
     status: d.status || 'no-roster',
     shift: d.shift || null,
+    bg: d.bg || '',
   };
 }
 
