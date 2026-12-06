@@ -16,6 +16,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import RosterSubNav from '@/components/RosterSubNav';
+import { legendEntries, sheetCellStyle } from '@/lib/roster-colors';
 import {
   dhakaTodayIso,
   formatDhakaDateTime,
@@ -80,11 +81,18 @@ function cellClass(status: RosterMonthCell['status']): string {
 }
 
 /** One roster cell's content: shift label (+ shift name on a second
- *  line when present), OFF, Regine, or '—' for no roster. */
+ *  line when present), OFF, Regine, or '—' for no roster. When the
+ *  sheet filled this cell with a color, the pill is painted with that
+ *  exact fill (and a readable text color); otherwise the existing
+ *  status pill is kept. */
 function RosterCell({ cell }: { cell: RosterMonthCell }) {
+  const sheetStyle = sheetCellStyle(cell);
   if (cell.status === 'on-shift') {
     return (
-      <span className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${cellClass(cell.status)}`}>
+      <span
+        style={sheetStyle ?? undefined}
+        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+      >
         <span className="block whitespace-nowrap">{cell.label}</span>
         {cell.name && <span className="block whitespace-nowrap text-[11px] font-medium opacity-80">{cell.name}</span>}
       </span>
@@ -92,14 +100,20 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
   }
   if (cell.status === 'off') {
     return (
-      <span className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${cellClass(cell.status)}`}>
+      <span
+        style={sheetStyle ?? undefined}
+        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+      >
         OFF
       </span>
     );
   }
   if (cell.status === 'regine') {
     return (
-      <span className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${cellClass(cell.status)}`}>
+      <span
+        style={sheetStyle ?? undefined}
+        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+      >
         Regine
       </span>
     );
@@ -210,6 +224,14 @@ export default function TeamRosterPage() {
   }, [roster]);
 
   const hasRoster = roster !== null && roster.title !== null && roster.advisors.length > 0;
+
+  // ---- Shift-color legend (from the LOADED grid, not hardcoded):
+  //  one chip per distinct shift label present in the month, with its
+  //  sheet fill. Built from the full grid so filtering never changes it.
+  const legend = useMemo(
+    () => legendEntries(roster?.advisors ?? [], validDateIndexes.map((d) => d.index)),
+    [roster, validDateIndexes],
+  );
 
   // ---- Summary cards (from the full loaded grid, not the filters) ----
   const summary = useMemo(() => {
@@ -596,6 +618,26 @@ export default function TeamRosterPage() {
               {filteredAdvisors.length} of {summary.totalMembers} advisors
             </span>
           </div>
+
+          {/* ---- Shift-color legend (sheet fills, from the loaded grid) ---- */}
+          {legend.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Shift colors as in the roster sheet">
+              <span className="text-xs font-semibold text-slate-500">Shift colors:</span>
+              {legend.map(({ label, bg }) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700"
+                >
+                  <span
+                    className="inline-block h-3 w-3 rounded-full border border-black/10"
+                    style={{ backgroundColor: bg }}
+                    aria-hidden="true"
+                  />
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* ---- Monthly roster table ---- */}
           {filteredAdvisors.length === 0 ? (
