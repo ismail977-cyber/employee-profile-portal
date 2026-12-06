@@ -7,6 +7,7 @@ import {
   requireSwapDb,
   updateSwapRequest,
 } from '@/lib/swap-db';
+import { notifySwapEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
       user.role,
       decision === 'accepted' ? 'partner_accepted' : 'partner_rejected',
       { request_code: swap.requestCode, remarks: remarks || null },
+    );
+    // Notify the requester — best-effort, never fails the decision.
+    await notifySwapEvent(
+      decision === 'accepted' ? 'swap_partner_accepted' : 'swap_partner_rejected',
+      updated,
     );
     return Response.json({ ok: true, data: { request: updated } });
   } catch (e) {
