@@ -427,6 +427,10 @@ export interface RosterDay {
   raw: string; // the roster cell as written ('14:00-23:00', 'OFF', 'Regine', '')
   status: RosterStatus;
   shift: RosterShift | null;
+  /** The sheet's manual fill for this cell ('#ff6d01', '#ffffff' when
+   *  unfilled). The sheet fill is the source of truth for cell colors;
+   *  the portal never maps shift values to colors itself. */
+  bg?: string;
 }
 
 export interface RosterDayAdvisor extends RosterDay {
@@ -447,6 +451,12 @@ export interface RosterMonthCell {
   label: string; // shift range, 'OFF', 'Regine' or '—'
   name: string | null;
   slots: RosterSlot[];
+  /** The sheet's manual fill for this cell ('#ff6d01', '#ffffff' when
+   *  unfilled). Read per cell via getBackgrounds() in Apps Script — the
+   *  sheet fill is the source of truth; the portal never maps shift
+   *  values to colors itself, so a mis-filled cell in the sheet shows
+   *  exactly as filled in the portal too. */
+  bg?: string;
 }
 
 export interface RosterMonthAdvisor {
