@@ -12,6 +12,7 @@ import {
   runSwapSync,
   updateSwapRequest,
 } from '@/lib/swap-db';
+import { notifySwapEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,8 +66,14 @@ export async function POST(request: Request, { params }: { params: { id: string 
       { request_code: swap.requestCode, remarks: remarks || null },
     );
     if (decision === 'rejected') {
+      // Notify both advisors — best-effort, never fails the decision.
+      await notifySwapEvent('swap_tl_rejected', decided);
       return Response.json({ ok: true, data: { request: decided } });
     }
+    // Notify both advisors of the approval BEFORE the sync runs, so the
+    // approval notification always precedes the completed/failed one
+    // (runSwapSync notifies the sync outcome itself).
+    await notifySwapEvent('swap_tl_approved', decided);
     const synced = await runSwapSync(supabase, decided, user.email, 'sync_started');
     return Response.json({ ok: true, data: { request: synced } });
   } catch (e) {
