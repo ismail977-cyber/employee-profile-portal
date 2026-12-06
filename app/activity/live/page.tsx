@@ -24,6 +24,7 @@ import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconPercent, Ic
 import Avatar from '@/components/Avatar';
 import ActivityIcon from '@/components/ActivityIcon';
 import AdvisorActivityDrawer from '@/components/AdvisorActivityDrawer';
+import ActivitySubNav from '@/components/ActivitySubNav';
 import { BarChart, DonutChart, HorizontalBarChart, LineChart, shortDate } from '@/components/charts';
 import {
   ACTIVITY_CHART_COLORS,
@@ -456,6 +457,7 @@ export default function LiveTeamDashboardPage() {
 
   return (
     <div>
+      <ActivitySubNav />
       {header}
 
       {/* Date + refresh row */}
