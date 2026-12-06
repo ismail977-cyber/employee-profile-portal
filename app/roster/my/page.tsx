@@ -18,6 +18,7 @@ import {
   formatDhakaDate,
   type RosterMonthAdvisor,
 } from '@/lib/activity-format';
+import { sheetCellStyle } from '@/lib/roster-colors';
 import {
   cellPillClass,
   shiftLabel,
@@ -355,6 +356,9 @@ export default function MyRosterPage() {
                 {validDateIndexes.map(({ date, weekday, index }) => {
                   const cell = advisor.cells[index];
                   const isToday = isCurrentMonth && date === todayIso;
+                  // Sheet fill when the sheet colored this cell, else
+                  // the existing status pill (same rule as the monthly grid).
+                  const sheetStyle = sheetCellStyle(cell);
                   return (
                     <tr
                       key={date}
@@ -371,7 +375,10 @@ export default function MyRosterPage() {
                       <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{weekday || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5">
                         {cell && cell.status !== 'no-roster' ? (
-                          <span className={`inline-block rounded-md px-2 py-1 text-xs font-semibold ${cellPillClass(cell.status)}`}>
+                          <span
+                            style={sheetStyle ?? undefined}
+                            className={`inline-block rounded-md px-2 py-1 text-xs font-semibold ${sheetStyle ? '' : cellPillClass(cell.status)}`}
+                          >
                             {shiftLabel(cell)}
                           </span>
                         ) : (
