@@ -9,7 +9,7 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 const items = [
   { label: 'Dashboard', href: '#', soon: true },
   { label: 'Employee Profile', href: '/', soon: false },
-  { label: 'KPI Performance', href: '#', soon: true },
+  { label: 'KPI Performance', href: '/kpi', soon: false },
   { label: 'Sales Performance', href: '#', soon: true },
   { label: 'Potential Lead Management', href: '/leads', soon: false },
   { label: 'Lead Analytics Performance', href: '/analytics', soon: false },
@@ -27,7 +27,8 @@ export default function Nav() {
   const { data: session, status } = useSession();
   // Viewers (@10minuteschool.com, analytics only) never see the
   // Potential Lead Management link — they have no access to leads — nor
-  // any Activity Tracker page, which they cannot use either. Advisors
+  // the KPI Performance link, nor any Activity Tracker page, which they
+  // cannot use either. Advisors
   // see everything except Activity Settings (Team Leader + QA only) and
   // Time Reconciliation (Team Leader only). QA sees everything except
   // Time Reconciliation (Team Leader only).
@@ -37,6 +38,7 @@ export default function Nav() {
       return items.filter(
         (item) =>
           item.href !== '/leads' &&
+          item.href !== '/kpi' &&
           item.href !== '/activity' &&
           item.href !== '/activity/live' &&
           item.href !== '/activity/reconciliation' &&
