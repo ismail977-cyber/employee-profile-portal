@@ -12,6 +12,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
+import { notifySwapEvent } from '@/lib/notifications';
 import { getRosterMonth, isValidDateStr } from '@/lib/roster';
 import { ActivityError } from '@/lib/activity';
 import { ActivityAuthError } from '@/lib/activity-auth';
@@ -98,6 +99,8 @@ interface SwapRow {
   sync_error: string | null;
   sync_completed_at: string | null;
   created_by_email: string;
+  requester_email: string | null;
+  partner_email: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -136,6 +139,8 @@ export function toSwapRequest(row: SwapRow): SwapRequest {
     syncError: row.sync_error,
     syncCompletedAt: row.sync_completed_at,
     createdByEmail: row.created_by_email ?? '',
+    requesterEmail: row.requester_email ?? '',
+    partnerEmail: row.partner_email ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -332,6 +337,8 @@ export interface CreateSwapInsert {
   status: SwapStatus;
   sync_status: 'pending';
   created_by_email: string;
+  requester_email?: string;
+  partner_email?: string;
 }
 
 /** 'SWAP-YYYYMMDD-XXXX' — YYYYMMDD is today (Asia/Dhaka); XXXX is the
@@ -559,8 +566,8 @@ interface ApplySwapResponse {
 /** Run the sheet sync for an approved request: set status 'processing'
  *  (audit `startEvent`), call the Apps Script `applyswap` action, then
  *  map the outcome to 'completed' or 'sync_failed' with the matching
- *  audit row. Returns the updated request. The Apps Script applySwap
- *  action is NOT deployed yet — this codes against its agreed contract. */
+ *  audit row — and notify both advisors of the outcome (plus the TL on
+ *  failure). Notification failures never change the outcome. */
 export async function runSwapSync(
   supabase: SupabaseClient,
   request: SwapRequest,
@@ -620,6 +627,8 @@ export async function runSwapSync(
       attempt,
       error: syncError,
     });
+    // Notify both advisors + the TL — never changes the outcome.
+    await notifySwapEvent('swap_sync_failed', failed);
     return failed;
   }
 
@@ -634,6 +643,8 @@ export async function runSwapSync(
     attempt,
     verified: (data.verified ?? null) as Record<string, unknown> | null,
   });
+  // Notify both advisors of their new shift — never changes the outcome.
+  await notifySwapEvent('swap_completed', completed);
   return completed;
 }
 

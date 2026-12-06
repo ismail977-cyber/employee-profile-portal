@@ -122,6 +122,10 @@ export interface SwapRequest {
   syncError: string | null;
   syncCompletedAt: string | null;
   createdByEmail: string;
+  /** Verified session email of the requester (fallback for notifications). */
+  requesterEmail: string;
+  /** Partner email from the Employee Database (resolved at creation). */
+  partnerEmail: string;
   createdAt: string;
   updatedAt: string;
 }
