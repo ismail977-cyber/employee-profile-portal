@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import KpiCard, { IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import ActivityIcon from '@/components/ActivityIcon';
+import ActivitySubNav from '@/components/ActivitySubNav';
 import ActivityTimerCard from '@/components/ActivityTimerCard';
 import ReconciliationForm from '@/components/ReconciliationForm';
 import { BarChart, DonutChart, HorizontalBarChart, LineChart, shortDate } from '@/components/charts';
@@ -636,6 +637,7 @@ export default function ActivityPage() {
   // ---- Advisor view ----
   return (
     <div>
+      <ActivitySubNav />
       {header}
 
       {pageError && (
