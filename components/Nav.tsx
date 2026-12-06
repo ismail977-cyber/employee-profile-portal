@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
+import NotificationBell from '@/components/NotificationBell';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 
 const items = [
@@ -89,6 +90,7 @@ export default function Nav() {
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <ThemeSwitcher />
+          <NotificationBell />
           {status === 'authenticated' && session?.user ? (
             <>
               <span className="hidden text-slate-600 sm:inline">
