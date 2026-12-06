@@ -453,6 +453,10 @@ export interface RosterMonthAdvisor {
   iHelpId: string;
   name: string;
   designation: string;
+  /** Sheet column C ('Yes' / 'N/A') — device availability. */
+  device: string;
+  /** Sheet column E ('M' / 'F'). */
+  gender: string;
   cells: RosterMonthCell[]; // one per date in `dates`, same order
 }
 
@@ -460,6 +464,11 @@ export interface RosterMonthResponse {
   year: number;
   month: number;
   title: string | null;
+  /** ISO instant the grid was freshly read from the sheet (null when the
+   *  Apps Script deployment predates fetchedAt, or on a cache hit that
+   *  was stored before the field existed). Drives the Team Roster page's
+   *  "Last synced" display. */
+  fetchedAt: string | null;
   dates: { date: string; weekday: string }[];
   advisors: RosterMonthAdvisor[];
 }
