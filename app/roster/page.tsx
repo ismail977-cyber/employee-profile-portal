@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
+import RosterSubNav from '@/components/RosterSubNav';
 import {
   dhakaTodayIso,
   formatDhakaDateTime,
@@ -367,6 +368,7 @@ export default function TeamRosterPage() {
 
   return (
     <div>
+      <RosterSubNav />
       {header}
 
       {/* ---- Month / year navigation + sync ---- */}
