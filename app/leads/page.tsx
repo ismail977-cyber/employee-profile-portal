@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { formatDate, type Lead, type LeadsResponse, type LeadStats } from '@/lib/types';
 import LeadDetailDrawer from '@/components/LeadDetailDrawer';
 import SubmitLeadForm from '@/components/SubmitLeadForm';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type SortKey = 'newest' | 'oldest';
 type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
@@ -291,11 +293,11 @@ export default function LeadsPage() {
                 </span>{' '}
                 — viewing all leads
               </span>
-            ) : role === 'qa' ? (
+            ) : isReviewerRole(role) ? (
               <span>
                 Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span>{' '}
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                  QA
+                  {roleLabel(role)}
                 </span>{' '}
                 — viewing all leads (read-only)
               </span>
@@ -313,7 +315,7 @@ export default function LeadsPage() {
               Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
             </span>
           )}
-          {role !== 'qa' && (
+          {!isReviewerRole(role) && (
             <button
               onClick={() => setShowSubmitForm(true)}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
@@ -587,14 +589,14 @@ export default function LeadsPage() {
           <p className="mt-0.5 whitespace-pre-wrap text-slate-700">
             {hoveredLead.followUpNote || 'No follow-up note yet'}
           </p>
-          <p className="mt-2 text-xs text-slate-400">{role === 'qa' ? 'Click the row to view this lead' : 'Click the row to view and update this lead'}</p>
+          <p className="mt-2 text-xs text-slate-400">{isReviewerRole(role) ? 'Click the row to view this lead' : 'Click the row to view and update this lead'}</p>
         </div>
       )}
       {selectedLead && (
         <LeadDetailDrawer
           leadId={selectedLead.leadId}
           initialLead={selectedLead}
-          readOnly={role === 'qa'}
+          readOnly={isReviewerRole(role)}
           onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
