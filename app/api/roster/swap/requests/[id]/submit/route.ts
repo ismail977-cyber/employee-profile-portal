@@ -41,7 +41,6 @@ export async function POST(_request: Request, { params }: { params: { id: string
       request.effectiveDate,
       request.requesterProposedRaw,
       request.partnerProposedRaw,
-      request.id,
     );
     const updated = await updateSwapRequest(supabase, request.id, {
       requester_current_raw: validated.requester.raw,
