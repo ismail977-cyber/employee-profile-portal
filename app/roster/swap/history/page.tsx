@@ -10,7 +10,6 @@ import { useRouter } from 'next/navigation';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import { formatDhakaDate } from '@/lib/activity-format';
 import { StatusBadge, useOwnIHelpId } from '@/components/swap-helpers';
-import RosterSubNav from '@/components/RosterSubNav';
 import { isReviewerRole } from '@/lib/roles';
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
@@ -107,7 +106,6 @@ export default function SwapHistoryPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
