@@ -6,6 +6,7 @@ import {
   requireActivityUser,
 } from '@/lib/activity-auth';
 import { ActivityError, activityErrorResponse, reviewReconciliation } from '@/lib/activity';
+import { notifyReconciliationEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
       decision: body.decision,
       reviewRemarks: typeof body.reviewRemarks === 'string' ? body.reviewRemarks : undefined,
     });
+    // Notify the requesting advisor — best-effort, never fails the review.
+    // A missing advisor email is skipped + logged inside the notifier.
+    await notifyReconciliationEvent(
+      data.status === 'approved' ? 'reconciliation_approved' : 'reconciliation_rejected',
+      data,
+      data.employeeEmail,
+    );
     return Response.json({ ok: true, data });
   } catch (e) {
     return activityErrorResponse(e);
