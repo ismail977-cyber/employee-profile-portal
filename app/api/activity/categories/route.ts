@@ -3,6 +3,7 @@ import {
   ActivityAuthError,
   assertActivityAccess,
   canManageActivity,
+  canViewTeamActivity,
   requireActivityUser,
 } from '@/lib/activity-auth';
 import {
@@ -16,9 +17,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 /** GET /api/activity/categories — active activity categories, display order.
- *  Any non-viewer role may read them (advisors need the dropdown; TL/QA
+ *  Any non-viewer role may read them (advisors need the dropdown; TL/reviewers
  *  need them for the team views). ?all=1 returns inactive categories too,
- *  but only for the Team Leader and QA — advisors always get active only. */
+ *  but only for the Team Leader and reviewers — advisors always get active only. */
 export async function GET(request: Request) {
   try {
     const user = await requireActivityUser();
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     }
     const { searchParams } = new URL(request.url);
     const wantAll = searchParams.get('all') === '1';
-    if (wantAll && (user.role === 'team-leader' || user.role === 'qa')) {
+    if (wantAll && canViewTeamActivity(user)) {
       const data = await listAllCategories();
       return Response.json({ ok: true, data });
     }
