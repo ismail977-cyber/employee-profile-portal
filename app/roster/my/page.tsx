@@ -11,7 +11,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import RosterSubNav from '@/components/RosterSubNav';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import {
   dhakaTodayIso,
@@ -159,7 +158,6 @@ export default function MyRosterPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
