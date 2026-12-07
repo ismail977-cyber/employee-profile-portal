@@ -9,7 +9,6 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import ActivityIcon from '@/components/ActivityIcon';
-import ActivitySubNav from '@/components/ActivitySubNav';
 import { HorizontalBarChart } from '@/components/charts';
 import {
   ACTIVITY_CHART_COLORS,
@@ -554,7 +553,6 @@ export default function ActivityReportsPage() {
 
   return (
     <div>
-      <ActivitySubNav />
       {header}
 
       {/* Filters */}
