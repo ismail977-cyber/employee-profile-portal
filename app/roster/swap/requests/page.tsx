@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import RosterSubNav from '@/components/RosterSubNav';
 import SwapRequestDetail, { type SwapAuditEntry } from '@/components/SwapRequestDetail';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import { formatDhakaDate } from '@/lib/activity-format';
@@ -179,7 +178,6 @@ export default function MySwapRequestsPage() {
   if (isTlOrQa) {
     return (
       <div>
-        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">My Swap Requests</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Swap requests are managed in Swap Approval Management</h2>
@@ -208,7 +206,6 @@ export default function MySwapRequestsPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
