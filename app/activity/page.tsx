@@ -1,7 +1,7 @@
 // My Activity — advisor timer, today's summary, analytics and history.
 // The timer counts from the SERVER start_time (via /api/activity/current),
 // so refresh / logout / disconnect never resets it. Advisors see only
-// their own records; Team Leader / QA see a link to the Live Team
+// their own records; Team Leader / reviewers see a link to the Live Team
 // Dashboard; viewers see a role notice. No fake controls anywhere.
 'use client';
 
@@ -34,6 +34,8 @@ import {
   type RosterDay,
   type TodaySummaryDto,
 } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type RangeId = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'custom';
 
@@ -131,7 +133,7 @@ export default function ActivityPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
-  const isTeamViewer = role === 'team-leader' || role === 'qa';
+  const isTeamViewer = role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -565,9 +567,9 @@ export default function ActivityPage() {
               Team Leader
             </span>
           )}
-          {role === 'qa' && (
+          {isReviewerRole(role) && (
             <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              QA
+              {roleLabel(role)}
             </span>
           )}
         </p>
@@ -589,7 +591,7 @@ export default function ActivityPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Activity Tracker is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Activity Tracker is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
