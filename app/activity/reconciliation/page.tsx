@@ -1,6 +1,6 @@
-// Time Reconciliation — Team Leader + QA management page (Phase 4).
+// Time Reconciliation — Team Leader + reviewers management page (Phase 4).
 // Advisors submit correction requests from My Activity; the Team Leader
-// approves or rejects them here. QA sees everything read-only.
+// approves or rejects them here. Reviewers see everything read-only.
 // Approving an existing session corrects its times in place (original
 // times stay in the request + audit log); approving a missed activity
 // creates the completed session. Nothing changes silently.
@@ -19,6 +19,7 @@ import {
   type ReconciliationPageDto,
   type ReconciliationRequestDto,
 } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
 
 // Activity data fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
@@ -76,7 +77,7 @@ export default function ReconciliationPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
-  const canView = role === 'team-leader' || role === 'qa';
+  const canView = role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -258,7 +259,7 @@ export default function ReconciliationPage() {
           <p className="mt-1 text-sm text-slate-500">
             {role === 'advisor'
               ? 'Correction requests are reviewed by the Team Leader. Your own requests are on your My Activity page.'
-              : 'Time Reconciliation is for the Team Leader and QA.'}
+              : 'Time Reconciliation is for the Team Leader and reviewers.'}
           </p>
         </div>
       </div>
@@ -581,7 +582,7 @@ export default function ReconciliationPage() {
             )}
             {!isTeamLeader && selected.status === 'pending' && (
               <p className="mt-6 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                QA is read-only — only the Team Leader can approve or reject.
+                Reviewers are read-only — only the Team Leader can approve or reject.
               </p>
             )}
           </div>
