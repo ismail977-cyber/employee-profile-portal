@@ -17,9 +17,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ActivityError } from '@/lib/activity';
 import { getTeamRoster } from '@/lib/activity';
-import { formatDhakaDate } from '@/lib/activity-format';
+import { formatDhakaDate, formatDhakaDateTimeShort, formatDhakaTime } from '@/lib/activity-format';
 import { getSupabase } from '@/lib/supabase';
+import type { ReconciliationRequestDto } from '@/lib/activity-format';
 import type { SwapRequest } from '@/lib/swap';
+
+/** The Team Leader's account (Ismail Hossain) — the SINGLE source of
+ *  truth for TL notification recipients in this Next.js app. The Apps
+ *  Script `auth` action is the authority for roles; this constant is
+ *  only the recipient address for TL notifications. Do not duplicate
+ *  this address anywhere else. */
+export const TEAM_LEADER_EMAIL = 'ismail@10minuteschool.com';
 
 /** Require a configured Supabase client (notification routes call this
  *  first). */
@@ -31,13 +39,18 @@ export function requireNotificationsDb(): SupabaseClient {
 
 export type PortalNotificationType =
   | 'swap_submitted'
+  | 'swap_submitted_tl'
   | 'swap_partner_accepted'
+  | 'swap_pending_tl'
   | 'swap_partner_rejected'
   | 'swap_tl_approved'
   | 'swap_tl_rejected'
   | 'swap_completed'
   | 'swap_sync_failed'
-  | 'swap_cancelled';
+  | 'swap_cancelled'
+  | 'reconciliation_submitted'
+  | 'reconciliation_approved'
+  | 'reconciliation_rejected';
 
 export interface NotificationInput {
   recipientEmail: string;
@@ -171,6 +184,20 @@ export async function notifySwapEvent(
         relatedRequestId: request.id,
         requestCode: code,
       });
+      // The Team Leader is notified too, so a new request never sits
+      // unseen while it waits for the partner.
+      out.push({
+        recipientEmail: TEAM_LEADER_EMAIL,
+        type: 'swap_submitted_tl',
+        title: 'New roster swap request',
+        message:
+          `${request.requesterName} (I-help ${request.requesterIHelpId}) submitted a swap request with ` +
+          `${request.partnerName} for ${date} — ${request.requesterCurrentLabel} for ${request.partnerCurrentLabel}. ` +
+          'It is waiting for partner confirmation.',
+        link: approvalsLink,
+        relatedRequestId: request.id,
+        requestCode: code,
+      });
       break;
     case 'swap_partner_accepted':
       out.push({
@@ -181,6 +208,18 @@ export async function notifySwapEvent(
           `${request.partnerName} accepted your swap request for ${date}. ` +
           'It is now waiting for Team Leader approval.',
         link: requestsLink,
+        relatedRequestId: request.id,
+        requestCode: code,
+      });
+      // The request is now ready for TL approval — notify the TL.
+      out.push({
+        recipientEmail: TEAM_LEADER_EMAIL,
+        type: 'swap_pending_tl',
+        title: 'Swap ready for approval',
+        message:
+          `${request.partnerName} accepted the swap request from ${request.requesterName} for ${date}. ` +
+          'It is now waiting for your approval.',
+        link: approvalsLink,
         relatedRequestId: request.id,
         requestCode: code,
       });
@@ -290,6 +329,78 @@ export async function notifySwapEvent(
     const key = `${String(n.recipientEmail || '').trim().toLowerCase()}|${n.link}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    await createNotification(n);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Time reconciliation events -> notifications
+// ---------------------------------------------------------------------------
+
+export type ReconciliationNotificationEvent =
+  | 'reconciliation_submitted'
+  | 'reconciliation_approved'
+  | 'reconciliation_rejected';
+
+/** Map one reconciliation event to its notification and send it.
+ *  NEVER throws — the insert is best-effort via createNotification.
+ *  NOTE: related_request_id is NOT set here — that column is a foreign
+ *  key to roster_swap_requests, so a reconciliation request id would
+ *  violate it. The bell shows title + message + link only.
+ *  `advisorEmail` is the requesting advisor's stored submit-time email
+ *  (row.employee_email); it is only needed for the decision events. */
+export async function notifyReconciliationEvent(
+  event: ReconciliationNotificationEvent,
+  request: ReconciliationRequestDto,
+  advisorEmail?: string,
+): Promise<void> {
+  const range =
+    `${formatDhakaDateTimeShort(request.requestedStart)} – ${formatDhakaTime(request.requestedEnd)}`;
+  const reconciliationLink = '/activity/reconciliation';
+  const myActivityLink = '/activity';
+
+  const out: PendingNotification[] = [];
+  switch (event) {
+    case 'reconciliation_submitted':
+      out.push({
+        recipientEmail: TEAM_LEADER_EMAIL,
+        type: 'reconciliation_submitted',
+        title: 'New time correction request',
+        message:
+          `${request.advisorName} requested a time correction for ${request.activityName} — ${range}. ` +
+          'Review it in Time Reconciliation.',
+        link: reconciliationLink,
+      });
+      break;
+    case 'reconciliation_approved':
+      out.push({
+        recipientEmail: String(advisorEmail || '').trim().toLowerCase(),
+        type: 'reconciliation_approved',
+        title: 'Time correction approved',
+        message:
+          `Your time correction request for ${request.activityName} (${range}) was approved by the Team Leader.` +
+          (request.reviewRemarks
+            ? ` Team Leader's remarks: ${String(request.reviewRemarks).trim()}`
+            : ''),
+        link: myActivityLink,
+      });
+      break;
+    case 'reconciliation_rejected': {
+      const remarks = String(request.reviewRemarks || '').trim();
+      out.push({
+        recipientEmail: String(advisorEmail || '').trim().toLowerCase(),
+        type: 'reconciliation_rejected',
+        title: 'Time correction not approved',
+        message:
+          `Your time correction request for ${request.activityName} (${range}) was not approved by the Team Leader.` +
+          (remarks ? ` Team Leader's remarks: ${remarks}` : ''),
+        link: myActivityLink,
+      });
+      break;
+    }
+  }
+
+  for (const n of out) {
     await createNotification(n);
   }
 }
