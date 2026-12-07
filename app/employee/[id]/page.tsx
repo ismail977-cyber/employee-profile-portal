@@ -1,10 +1,27 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
+// Employee profile detail — SERVER component.
+//
+// The Performance Overview (KPI + Sales) is fetched HERE, during the
+// initial server render, in parallel with the employee record — so the
+// section renders WITH the page instead of appearing seconds later.
+// The old version was a client component that fetched the employee,
+// then fetched performance after mount, and the API route ran
+// employee -> auth -> KPI -> sales -> roster -> employees SEQUENTIALLY
+// (six Apps Script round trips). The shared logic now lives in
+// lib/employee-performance.ts: employee + viewer identity in parallel,
+// then KPI + sales in parallel (Promise.allSettled).
+//
+// VISIBILITY: enforced server-side in lib/employee-performance.ts —
+// TL/QA see every profile, an advisor sees only their own, everyone
+// else gets the gated message. The page stays public.
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
 import Avatar from '@/components/Avatar';
+import { getPortalUser } from '@/lib/leads-supabase';
+import { fetchEmployeeById, getEmployeePerformance } from '@/lib/employee-performance';
 import { formatDate, type Employee, type EmployeePerformanceResponse } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
 
 /** Category badge colours — same as the KPI page (A green, B sky,
  *  C violet, D rose so the lowest band reads as needing attention). */
@@ -23,54 +40,39 @@ function score(v: number | null, max: number): string {
   return v == null ? '—' : `${v} / ${max}`;
 }
 
-export default function EmployeeDetailPage() {
-  const params = useParams();
-  const id = String(params.id || '');
-  const [employee, setEmployee] = useState<Employee | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [lastSyncedAt, setLastSyncedAt] = useState('');
-  const [perf, setPerf] = useState<EmployeePerformanceResponse | null>(null);
-  const [perfLoading, setPerfLoading] = useState(false);
-  const [perfError, setPerfError] = useState('');
+export default async function EmployeeDetailPage({ params }: { params: { id: string } }) {
+  const id = params.id;
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.trim().toLowerCase() || '';
 
-  const loadPerf = useCallback(async (employeeId: string) => {
-    setPerfLoading(true);
-    setPerfError('');
-    try {
-      const res = await fetch(`/api/employees/${encodeURIComponent(employeeId)}/performance`);
-      const json = (await res.json()) as EmployeePerformanceResponse;
-      if (!res.ok || !json.ok) throw new Error(json.error || 'Performance could not be loaded.');
-      setPerf(json);
-    } catch (e) {
-      setPerfError(e instanceof Error ? e.message : 'Performance could not be loaded.');
-    } finally {
-      setPerfLoading(false);
+  let employee: Employee | null = null;
+  let lastSyncedAt = '';
+  let error = '';
+  let perf: EmployeePerformanceResponse | null = null;
+  let perfError = '';
+  try {
+    // Employee + viewer identity are independent — fetch in parallel.
+    // (Previously the client fetched the employee, then fetched
+    // performance after mount, and the route re-fetched the employee
+    // and ran every source sequentially.)
+    const [employeeRes, portalUser] = await Promise.all([
+      fetchEmployeeById(id),
+      email ? getPortalUser(email).catch(() => null) : Promise.resolve(null),
+    ]);
+    employee = employeeRes.employee;
+    lastSyncedAt = employeeRes.lastSyncedAt;
+    if (!employee) {
+      error = `Employee not found: ${id}`;
+    } else {
+      try {
+        perf = await getEmployeePerformance(employee, portalUser);
+      } catch (e) {
+        perfError = e instanceof Error ? e.message : 'Performance could not be loaded.';
+      }
     }
-  }, []);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch(`/api/employees/${encodeURIComponent(id)}`);
-      const json = await res.json();
-      if (!res.ok || !json.ok) throw new Error(json.error || `Employee not found: ${id}`);
-      setEmployee(json.data as Employee);
-      setLastSyncedAt(json.lastSyncedAt || '');
-      void loadPerf(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load this employee.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id, loadPerf]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (loading) return <p className="mt-8 text-center text-sm text-slate-500">Loading employee…</p>;
+  } catch (e) {
+    error = e instanceof Error ? e.message : 'Could not load this employee.';
+  }
 
   if (error || !employee) {
     return (
@@ -128,11 +130,7 @@ export default function EmployeeDetailPage() {
         </dl>
 
         <h2 className="mt-8 text-lg font-semibold text-slate-900">Performance Overview</h2>
-        {perfLoading ? (
-          <p className="mt-2 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">
-            Loading performance…
-          </p>
-        ) : perfError ? (
+        {perfError ? (
           <p className="mt-2 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">{perfError}</p>
         ) : !perf || !perf.visible ? (
           <p className="mt-2 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">
