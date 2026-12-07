@@ -171,42 +171,50 @@ export async function salesDashboardFromSupabase(
     return { ok: false, error: 'Date range too long: max 31 days' } as unknown as SalesDashboardResponse;
   }
 
-  let txRows: SalesTxRow[];
-  try {
-    txRows = await fetchSalesRows(dateFrom, dateTo);
-  } catch (e) {
-    const msg = String((e as Error)?.message || e);
+  // These four reads are independent — run them in parallel. They used
+  // to run sequentially (tx rows -> last synced -> roster -> employees),
+  // which added an Apps Script round trip per step to every dashboard
+  // load. Failures keep their old fallbacks: roster/employees failure
+  // -> empty lists, last-synced failure -> null; only a tx-rows failure
+  // aborts, with the same "not synced yet" message as before.
+  // The roster month is the month of the range end (the team as it
+  // stands for that month).
+  const endYear = +dateTo.slice(0, 4);
+  const endMonth = +dateTo.slice(5, 7);
+  const [txRes, syncedRes, rosterRes, employeesRes] = await Promise.allSettled([
+    fetchSalesRows(dateFrom, dateTo),
+    fetchLastSyncedAt(),
+    getRosterMonth(endYear, endMonth),
+    fetchEmployees(),
+  ]);
+  if (txRes.status === 'rejected') {
+    const msg = String((txRes.reason as Error)?.message || txRes.reason);
     // Table not created / not synced yet — say so plainly instead of a
     // generic 500. The lead view keeps working; only this view is down.
     if (msg.includes('sales_transactions') || msg.includes('PGRST') || msg.includes('relation')) {
       return { ok: false, error: 'Sales data is not synced yet. Ask the Team Leader to run the initial Supabase sync.' } as unknown as SalesDashboardResponse;
     }
-    throw e;
+    throw txRes.reason;
   }
-  const lastSyncedAt = await fetchLastSyncedAt();
+  const txRows = txRes.value;
+  const lastSyncedAt = syncedRes.status === 'fulfilled' ? syncedRes.value : null;
 
   // ---- Build the advisor universe: the roster month of the range end
   // (the team as it stands for that month), joined to Employee Database
   // emails. Advisors with no sales stay in the list at 0.
-  const endYear = +dateTo.slice(0, 4);
-  const endMonth = +dateTo.slice(5, 7);
   let rosterAdvisors: { iHelpId: string; name: string; designation: string }[] = [];
-  try {
-    const grid = await getRosterMonth(endYear, endMonth);
+  if (rosterRes.status === 'fulfilled') {
+    const grid = rosterRes.value;
     rosterAdvisors = (grid.advisors || []).map((a) => ({
       iHelpId: a.iHelpId || '',
       name: a.name || '',
       designation: a.designation || '',
     }));
-  } catch {
-    rosterAdvisors = [];
   }
 
   let employees: EmployeeRow[] = [];
-  try {
-    employees = await fetchEmployees();
-  } catch {
-    employees = [];
+  if (employeesRes.status === 'fulfilled') {
+    employees = employeesRes.value;
   }
   const byIHelp = new Map<string, EmployeeRow>();
   const byEmail = new Map<string, EmployeeRow>();
