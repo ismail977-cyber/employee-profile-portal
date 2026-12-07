@@ -1,5 +1,5 @@
 // Activity Settings — Team Leader manages activity categories (Phase 4).
-// QA sees the same list read-only. Add, rename, change icon/description,
+// Reviewers see the same list read-only. Add, rename, change icon/description,
 // activate/deactivate, reorder (move up/down swaps display order).
 // Categories are never deleted: deactivated ones stay in historical
 // records, and renaming shows the new name on past sessions by design
@@ -14,6 +14,7 @@ import {
   ACTIVITY_ICON_KEYS,
   type ActivityCategoryDto,
 } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
 
 // Activity data fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
@@ -44,7 +45,7 @@ export default function ActivitySettingsPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
-  const canView = role === 'team-leader' || role === 'qa';
+  const canView = role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -217,7 +218,7 @@ export default function ActivitySettingsPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Activity Settings are managed by the Team Leader (QA can view the list).
+            Activity Settings are managed by the Team Leader (reviewers can view the list).
           </p>
         </div>
       </div>
@@ -242,7 +243,7 @@ export default function ActivitySettingsPage() {
       )}
       {!isTeamLeader && (
         <p className="mt-4 rounded-lg bg-slate-50 px-4 py-2.5 text-sm text-slate-500">
-          QA is read-only — only the Team Leader can add, edit, deactivate or reorder activities.
+          Reviewers are read-only — only the Team Leader can add, edit, deactivate or reorder activities.
         </p>
       )}
 
