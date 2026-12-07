@@ -7,6 +7,8 @@ import { Package, ShieldAlert, ShieldCheck, Target, Trophy, Users, Wallet } from
 import { formatDate, type SalesDashboardResponse, type SalesSyncResponse } from '@/lib/types';
 import KpiCard from '@/components/KpiCard';
 import { BarChart, DonutChart, LineChart, shortDate } from '@/components/charts';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 // Transaction Sales — the new Sales Performance dashboard, fed by the
 // Raw Sales sheet mirror (Supabase public.sales_transactions). Target =
@@ -166,7 +168,7 @@ export default function TransactionSalesView() {
     );
   }
 
-  const canSeeTeam = role === 'team-leader' || role === 'viewer' || role === 'qa';
+  const canSeeTeam = role === 'team-leader' || role === 'viewer' || isReviewerRole(role);
   const isTeamLeader = role === 'team-leader';
   const todayIso = isoLocal(new Date());
   const todayPoint = data?.series.find((d) => d.date === todayIso);
@@ -202,9 +204,9 @@ export default function TransactionSalesView() {
                 Viewer
               </span>
             )}
-            {role === 'qa' && (
+            {isReviewerRole(role) && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                QA
+                {roleLabel(role)}
               </span>
             )}
           </p>

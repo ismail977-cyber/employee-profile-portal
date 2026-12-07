@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { formatDate, type AdvisorStatRow, type AdvisorStatsResponse, type DashboardResponse } from '@/lib/types';
 import KpiCard, { IconCheck, IconClock, IconPercent, IconUsers } from '@/components/KpiCard';
 import { BarChart, DonutChart, LineChart, shortDate } from '@/components/charts';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 // Lead Conversion — the ORIGINAL Sales Performance view (lead funnel),
 // preserved intact. It is now the second view of /sales behind the view
@@ -250,10 +252,10 @@ export default function LeadConversionView() {
 
   const totals = stats?.totals;
   const isTeamLeader = role === 'team-leader';
-  // Viewers (any @10minuteschool.com account) and QA accounts see the
+  // Viewers (any @10minuteschool.com account) and reviewer accounts see the
   // same full-team sales view as the Team Leader, read-only — never the
   // advisor view. This mirrors /analytics exactly.
-  const canSeeTeam = role === 'team-leader' || role === 'viewer' || role === 'qa';
+  const canSeeTeam = role === 'team-leader' || role === 'viewer' || isReviewerRole(role);
 
   return (
     <div>
@@ -279,9 +281,9 @@ export default function LeadConversionView() {
                 Viewer
               </span>
             )}
-            {role === 'qa' && (
+            {isReviewerRole(role) && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                QA
+                {roleLabel(role)}
               </span>
             )}
           </p>

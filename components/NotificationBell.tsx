@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { formatDhakaDate } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
 
 // In-portal notification bell (header). Roster Swap events land here —
-// there is no email/SMS in this portal. Rendered for Team Leader, QA
+// there is no email/SMS in this portal. Rendered for Team Leader, reviewers
 // and advisors only; viewers never receive notifications and see nothing.
 
 const FETCH_TIMEOUT_MS = 15000;
@@ -60,7 +61,7 @@ export default function NotificationBell() {
   const router = useRouter();
   const { data: session, status } = useSession();
   const role = session?.user?.role;
-  const canView = status === 'authenticated' && (role === 'team-leader' || role === 'qa' || role === 'advisor');
+  const canView = status === 'authenticated' && (role === 'team-leader' || isReviewerRole(role) || role === 'advisor');
 
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<BellNotification[]>([]);
