@@ -14,7 +14,6 @@ import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } fro
 import { swapApi, type SwapRequest, type SwapStatus } from '@/lib/swap';
 import { dhakaTodayIso, formatDhakaDate } from '@/lib/activity-format';
 import { ConfirmBox, StatusBadge } from '@/components/swap-helpers';
-import RosterSubNav from '@/components/RosterSubNav';
 import { isReviewerRole } from '@/lib/roles';
 import { roleLabel } from '@/lib/nav';
 
@@ -273,7 +272,6 @@ export default function SwapApprovalsPage() {
   if (role === 'advisor') {
     return (
       <div>
-        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">Swap Approval Management</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Team Leader only</h2>
@@ -295,7 +293,6 @@ export default function SwapApprovalsPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
