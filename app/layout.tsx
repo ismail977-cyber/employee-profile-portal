@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import Nav from '@/components/Nav';
+import PortalShell from '@/components/PortalShell';
 import AuthSessionProvider from '@/components/SessionProvider';
 import './globals.css';
 
@@ -26,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // useSession() is already resolved on first paint. Without this the Nav
   // renders with an empty auth area while /api/auth/session loads, then
   // the header reflows when the user name / Sign out button appears — and
-  // a nav click landing in that reflow window could be lost (the nav
+  // a nav click landing in that reflow window could get lost (the nav
   // links themselves move). getServerSession only decodes the JWT from
   // the cookie (the Apps Script auth call happens at sign-in time only),
   // so this adds no network call to page loads.
@@ -47,11 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       />
       <body>
         <AuthSessionProvider session={session}>
-          <Nav />
-          <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
-          <footer className="mx-auto max-w-7xl px-4 pb-8 text-center text-xs text-slate-400 sm:px-6">
-            Employee Profile · Customer Experience Digital Team · 10 Minute School
-          </footer>
+          <PortalShell>{children}</PortalShell>
         </AuthSessionProvider>
       </body>
     </html>
