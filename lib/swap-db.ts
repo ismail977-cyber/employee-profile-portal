@@ -532,6 +532,8 @@ interface ApplySwapResponse {
   verified?: unknown;
   expected?: unknown;
   actual?: unknown;
+  alreadyApplied?: boolean;
+  drift?: unknown;
 }
 
 /** Run the sheet sync for an approved request: set status 'processing'
@@ -588,6 +590,9 @@ export async function runSwapSync(
         .join(', ');
       syncError = `The roster changed since submission — the sheet no longer matches the requested swap${detail ? ` (${detail})` : ''}. Please review before retrying.`;
     }
+    if (data.code === 'regine' || /regine/i.test(rawError)) {
+      syncError = 'Cannot write over a Regine day — the roster changed. Please review before retrying.';
+    }
     const failed = await updateSwapRequest(supabase, request.id, {
       status: 'sync_failed',
       sync_status: 'failed',
@@ -613,6 +618,8 @@ export async function runSwapSync(
     request_code: request.requestCode,
     attempt,
     verified: (data.verified ?? null) as Record<string, unknown> | null,
+    alreadyApplied: data.alreadyApplied ?? false,
+    drift: (data.drift ?? null) as Record<string, unknown> | null,
   });
   // Notify both advisors of their new shift — never changes the outcome.
   await notifySwapEvent('swap_completed', completed);
