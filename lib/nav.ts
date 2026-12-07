@@ -12,10 +12,17 @@
 // the same rules the pages already enforce:
 //
 //   team-leader — ismail@10minuteschool.com, sees everything.
-//   qa          — explicit allowlist (mamunur@, bipasha@, amin@,
-//                 sourav@, all @10minuteschool.com): reads everything
-//                 like the Team Leader, cannot change anything.
-//                 Time Reconciliation is hidden even for QA (TL-only).
+//   qa          — Quality Analysis (mamunur@, bipasha@, amin@,
+//                 all @10minuteschool.com): reads everything like the
+//                 Team Leader, cannot change anything.
+//   trainer     — Trainers (nabid@, nasrin@): exactly the same
+//                 read-only all-access as QA.
+//   assistant-manager — Assistant Manager (sourav@): exactly the same
+//                 read-only all-access as QA.
+//                 The three reviewer roles share one permission set
+//                 (see isReviewerRole in lib/roles.ts); only the
+//                 displayed label differs. Time Reconciliation is
+//                 hidden even for reviewers (TL-only).
 //   advisor     — Employee Database email match: own leads, own
 //                 activity, own KPI row, own roster. No Activity
 //                 Settings, no Time Reconciliation, no swap approvals.
@@ -55,10 +62,10 @@ export interface NavItem {
   children?: NavChild[];
 }
 
-export const ALL_ROLES: NavRole[] = ['team-leader', 'qa', 'advisor', 'viewer'];
-export const TEAM_AND_QA: NavRole[] = ['team-leader', 'qa'];
+export const ALL_ROLES: NavRole[] = ['team-leader', 'qa', 'trainer', 'assistant-manager', 'advisor', 'viewer'];
+export const TEAM_AND_REVIEWERS: NavRole[] = ['team-leader', 'qa', 'trainer', 'assistant-manager'];
 export const TEAM_ONLY: NavRole[] = ['team-leader'];
-export const TEAM_QA_ADVISOR: NavRole[] = ['team-leader', 'qa', 'advisor'];
+export const TEAM_REVIEWERS_ADVISOR: NavRole[] = ['team-leader', 'qa', 'trainer', 'assistant-manager', 'advisor'];
 
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -82,7 +89,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'KPI Performance',
     icon: 'gauge',
     href: '/kpi',
-    roles: TEAM_QA_ADVISOR,
+    roles: TEAM_REVIEWERS_ADVISOR,
   },
   {
     label: 'Sales Performance',
@@ -99,51 +106,51 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Lead Management',
     icon: 'target',
-    roles: TEAM_QA_ADVISOR,
+    roles: TEAM_REVIEWERS_ADVISOR,
     children: [
-      { label: 'Potential Lead Track', href: '/leads', roles: TEAM_QA_ADVISOR },
+      { label: 'Potential Lead Track', href: '/leads', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Lead Team Analytics', href: '/analytics', roles: ALL_ROLES },
     ],
   },
   {
     label: 'Activity Tracker',
     icon: 'activity',
-    roles: TEAM_QA_ADVISOR,
+    roles: TEAM_REVIEWERS_ADVISOR,
     children: [
-      { label: 'My Activity', href: '/activity', roles: TEAM_QA_ADVISOR, exact: true },
-      { label: 'Live Team Activity Dashboard', href: '/activity/live', roles: TEAM_QA_ADVISOR },
-      { label: 'Activity Reports', href: '/activity/reports', roles: TEAM_QA_ADVISOR },
-      // Time Reconciliation is Team Leader ONLY — hidden even for QA,
+      { label: 'My Activity', href: '/activity', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+      { label: 'Live Team Activity Dashboard', href: '/activity/live', roles: TEAM_REVIEWERS_ADVISOR },
+      { label: 'Activity Reports', href: '/activity/reports', roles: TEAM_REVIEWERS_ADVISOR },
+      // Time Reconciliation is Team Leader ONLY — hidden even for reviewers,
       // matching the existing nav rule (verified 2026-12-05).
       { label: 'Time Reconciliation', href: '/activity/reconciliation', roles: TEAM_ONLY },
-      // Activity Settings is Team Leader + QA (hidden for advisors).
-      { label: 'Activity Settings', href: '/activity/settings', roles: TEAM_AND_QA },
+      // Activity Settings is Team Leader + reviewers (hidden for advisors).
+      { label: 'Activity Settings', href: '/activity/settings', roles: TEAM_AND_REVIEWERS },
     ],
   },
   {
     label: 'Team Roster',
     icon: 'calendar',
-    roles: TEAM_QA_ADVISOR,
+    roles: TEAM_REVIEWERS_ADVISOR,
     children: [
-      { label: 'Monthly Roster', href: '/roster', roles: TEAM_QA_ADVISOR, exact: true },
-      { label: 'My Individual Roster', href: '/roster/my', roles: TEAM_QA_ADVISOR },
+      { label: 'Monthly Roster', href: '/roster', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+      { label: 'My Individual Roster', href: '/roster/my', roles: TEAM_REVIEWERS_ADVISOR },
       // DEVIATION FROM THE SPEC (flagged in the report): the spec's
       // Team Roster list omits these two EXISTING advisor pages. They
       // are kept — dropping them would break existing functionality.
       // The submit route is /roster/swap/new (not /roster/swap/submit).
       { label: 'Submit Swap Request', href: '/roster/swap/new', roles: ['advisor'] },
       { label: 'My Swap Requests', href: '/roster/swap/requests', roles: ['advisor'] },
-      // Swap Approval Management is TL-only with a QA read-only view;
+      // Swap Approval Management is TL-only with a reviewer read-only view;
       // the page itself enforces who may approve.
-      { label: 'Swap Approval Management', href: '/roster/swap/approvals', roles: TEAM_AND_QA },
-      { label: 'Swap History', href: '/roster/swap/history', roles: TEAM_QA_ADVISOR },
+      { label: 'Swap Approval Management', href: '/roster/swap/approvals', roles: TEAM_AND_REVIEWERS },
+      { label: 'Swap History', href: '/roster/swap/history', roles: TEAM_REVIEWERS_ADVISOR },
     ],
   },
   {
     label: 'Settings',
     icon: 'settings',
     href: '/settings',
-    roles: TEAM_QA_ADVISOR,
+    roles: TEAM_REVIEWERS_ADVISOR,
   },
 ];
 
@@ -200,6 +207,10 @@ export function roleLabel(role: NavRole | null | undefined): string {
       return 'Team Leader';
     case 'qa':
       return 'QA';
+    case 'trainer':
+      return 'Trainer';
+    case 'assistant-manager':
+      return 'Assistant Manager';
     case 'advisor':
       return 'Advisor';
     case 'viewer':

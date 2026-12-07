@@ -8,7 +8,9 @@
 //   request via getPortalUser() (Employee Database sheet is the allowlist).
 // - team-leader: full access (view team, stop activities, manage
 //   reconciliation, manage categories).
-// - qa: read-only team access, like the Team Leader (no writes).
+// - qa / trainer / assistant-manager: read-only team access, like the
+//   Team Leader (no writes). The three reviewer roles share one
+//   permission set — see isReviewerRole in lib/roles.ts.
 // - advisor: own records only; must have a verified Employee Database
 //   record (employeeId + advisorName) to start/stop activities.
 // - viewer: NO access to the Activity Tracker (same as /leads — viewers
@@ -19,6 +21,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getPortalUser, type PortalUser } from '@/lib/leads-supabase';
+import { isReviewerRole } from '@/lib/roles';
 
 export class ActivityAuthError extends Error {
   status: number;
@@ -52,9 +55,10 @@ export function isTeamLeader(user: PortalUser): boolean {
   return user.role === 'team-leader';
 }
 
-/** QA reads everything like the Team Leader but changes nothing. */
+/** Reviewers (QA, trainers, Assistant Manager) read everything like
+ *  the Team Leader but change nothing. */
 export function isReadOnlyTeamViewer(user: PortalUser): boolean {
-  return user.role === 'qa';
+  return isReviewerRole(user.role);
 }
 
 /** Only the Team Leader manages categories, reconciliation and force-stops. */
@@ -62,9 +66,9 @@ export function canManageActivity(user: PortalUser): boolean {
   return user.role === 'team-leader';
 }
 
-/** Team-wide read access (Live Dashboard, team reports): TL + QA only. */
+/** Team-wide read access (Live Dashboard, team reports): TL + reviewers only. */
 export function canViewTeamActivity(user: PortalUser): boolean {
-  return user.role === 'team-leader' || user.role === 'qa';
+  return user.role === 'team-leader' || isReviewerRole(user.role);
 }
 
 /** Advisors act only on their own records. Returns their verified TE id

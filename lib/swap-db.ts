@@ -16,6 +16,7 @@ import { notifySwapEvent } from '@/lib/notifications';
 import { getRosterMonth, isValidDateStr } from '@/lib/roster';
 import { ActivityError } from '@/lib/activity';
 import { ActivityAuthError } from '@/lib/activity-auth';
+import { isReviewerRole } from '@/lib/roles';
 import { dhakaDayBounds, dhakaTodayIso, type RosterMonthResponse } from '@/lib/activity-format';
 import type { PortalUser } from '@/lib/leads-supabase';
 import {
@@ -170,10 +171,11 @@ function toAuditEntry(row: AuditRow): SwapAuditEntry {
 // Auth helper for mutations
 // ---------------------------------------------------------------------------
 
-/** QA accounts are read-only: every swap mutation 403s for QA. */
+/** Reviewer accounts (QA, trainers, Assistant Manager) are read-only:
+ *  every swap mutation 403s for reviewers. */
 export function assertSwapWritable(user: PortalUser): void {
-  if (user.role === 'qa') {
-    throw new ActivityAuthError(403, 'QA accounts are read-only.');
+  if (isReviewerRole(user.role)) {
+    throw new ActivityAuthError(403, 'Reviewer accounts are read-only.');
   }
 }
 

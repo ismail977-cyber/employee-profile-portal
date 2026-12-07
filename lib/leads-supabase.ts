@@ -28,6 +28,8 @@
 
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
+import { isReviewerRole } from '@/lib/roles';
+import type { PortalRole } from '@/lib/auth';
 import type {
   Lead,
   LeadHistoryEntry,
@@ -80,11 +82,11 @@ export interface SupabaseHistoryRow {
 
 export interface PortalUser {
   email: string;
-  role: 'team-leader' | 'advisor' | 'viewer' | 'qa';
+  role: PortalRole;
   advisorName: string;
   employeeId: string;
   /** I-help ID from the Employee Database (column L) — the roster key.
-   *  '' for Team Leader / QA / viewers and advisors without one. */
+   *  '' for Team Leader / reviewers / viewers and advisors without one. */
   iHelpId: string;
 }
 
@@ -94,7 +96,7 @@ export interface PortalUser {
 export async function getPortalUser(email: string): Promise<PortalUser | null> {
   const { json } = await callAppsScript({ action: 'auth', email });
   const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string; iHelpId?: string };
-  if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa')) return null;
+  if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa' && auth.role !== 'trainer' && auth.role !== 'assistant-manager')) return null;
   return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '', iHelpId: auth.iHelpId || '' };
 }
 
@@ -297,7 +299,7 @@ async function fetchScopedLeads(user: PortalUser, columns: string): Promise<Supa
     const { data, error } = await sb.from('leads').select(columns).range(from, to);
     return { data: data as SupabaseLeadRow[] | null, error: error as { message: string } | null };
   });
-  if (user.role === 'team-leader' || user.role === 'viewer' || user.role === 'qa') return rows;
+  if (user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role)) return rows;
   const name = normName_(user.advisorName);
   return rows.filter((r) => normName_(r.advisor_name) === name);
 }
@@ -351,7 +353,7 @@ export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) 
   }
   if (q.advisor) list = list.filter((x) => x.advisorName === q.advisor);
   if (q.unassigned === '1') {
-    if (user.role !== 'team-leader' && user.role !== 'qa') return { ok: false, error: 'Unauthorized: Team Leader only' };
+    if (user.role !== 'team-leader' && !isReviewerRole(user.role)) return { ok: false, error: 'Unauthorized: Team Leader only' };
     const nameSet = await getEmployeeNameSet();
     list = list.filter((x) => isUnassignedLead_(x, nameSet));
   }
@@ -426,7 +428,7 @@ export async function leadStatsFromSupabase(user: PortalUser): Promise<LeadStats
   });
   const conversionRate = total > 0 ? Math.round((counts.purchased / total) * 1000) / 10 : 0;
   let unassigned = 0;
-  if (user.role === 'team-leader' || user.role === 'viewer' || user.role === 'qa') {
+  if (user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role)) {
     const nameSet = await getEmployeeNameSet();
     leads.forEach((x) => {
       if (isUnassignedLead_(x, nameSet)) unassigned++;
@@ -679,7 +681,7 @@ export async function advisorStatsFromSupabase(user: PortalUser): Promise<Adviso
   });
   tableRows.sort((a, b) => b.total - a.total);
   let unassigned = 0;
-  if (user.role === 'team-leader' || user.role === 'viewer' || user.role === 'qa') {
+  if (user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role)) {
     leads.forEach((x) => {
       if (isUnassignedLead_(x, nameSet)) unassigned++;
     });

@@ -17,6 +17,12 @@ import { callAppsScript } from '@/lib/appscript';
  *     qa         — Quality Analysis accounts (Mamunur Rashid Refat,
  *                  Bipasha Das, MD. Al-Amin): read every lead like the
  *                  Team Leader, but cannot change or submit anything
+ *     trainer    — Trainers (Syed Ibrahim Ahmed Nabid, Nasrin Akhter
+ *                  Asha): exactly the same read-only all-access as QA
+ *     assistant-manager — Assistant Manager (Sourav Kumar Saha):
+ *                  exactly the same read-only all-access as QA
+ *                  (see isReviewerRole in lib/roles.ts — the three
+ *                  reviewer roles share one permission set)
  * Any other email is rejected at sign-in: the sheet + the 10 Minute
  * School domain are the allowlist, so removing the domain check does
  * not let outsiders in.
@@ -26,7 +32,7 @@ import { callAppsScript } from '@/lib/appscript';
  *   every call, so the frontend can never escalate its own role.
  */
 
-export type PortalRole = 'team-leader' | 'advisor' | 'viewer' | 'qa';
+export type PortalRole = 'team-leader' | 'advisor' | 'viewer' | 'qa' | 'trainer' | 'assistant-manager';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -50,7 +56,7 @@ export const authOptions: NextAuthOptions = {
       try {
         const { json } = await callAppsScript({ action: 'auth', email });
         const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string };
-        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa')) return false;
+        if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa' && auth.role !== 'trainer' && auth.role !== 'assistant-manager')) return false;
         (user as unknown as Record<string, unknown>).role = auth.role;
         (user as unknown as Record<string, unknown>).advisorName = auth.advisorName || '';
         (user as unknown as Record<string, unknown>).employeeId = auth.employeeId || '';

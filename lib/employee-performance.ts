@@ -20,6 +20,7 @@ import { getPortalUser, type PortalUser } from '@/lib/leads-supabase';
 import { getKpi } from '@/lib/kpi';
 import { salesDashboardFromSupabase } from '@/lib/sales-dashboard';
 import { callAppsScript } from '@/lib/appscript';
+import { isReviewerRole } from '@/lib/roles';
 import type {
   Employee,
   EmployeePerformanceResponse,
@@ -47,12 +48,13 @@ export async function fetchEmployeeById(
 }
 
 /** Visibility gate (server-side — hiding in the UI is not security).
- *  TL/QA see every profile; an advisor sees only their own profile
- *  (session email / employee ID / I-help ID match); everyone else
- *  (anonymous, viewers, other advisors) sees nothing. */
+ *  TL/reviewers (QA, trainers, Assistant Manager) see every profile;
+ *  an advisor sees only their own profile (session email / employee ID
+ *  / I-help ID match); everyone else (anonymous, viewers, other
+ *  advisors) sees nothing. */
 export function performanceVisibleFor(employee: Employee, portalUser: PortalUser | null): boolean {
   if (!portalUser) return false;
-  if (portalUser.role === 'team-leader' || portalUser.role === 'qa') return true;
+  if (portalUser.role === 'team-leader' || isReviewerRole(portalUser.role)) return true;
   if (portalUser.role === 'advisor') {
     return (
       (!!portalUser.employeeId && portalUser.employeeId === employee.employeeId) ||

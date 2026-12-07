@@ -22,8 +22,9 @@
  *   'Md.Al-amin Hossain' vs 'Md.Al-Amin Hossain').
  *
  * ROLE SCOPING (mirrors /analytics, with one deliberate, documented
- * exception): TL / viewer / QA get full-team figures; advisors are
- * scoped server-side to their own agent_email (their signed-in Gmail).
+ * exception): TL / viewer / reviewers (QA, trainers, Assistant Manager)
+ * get full-team figures; advisors are scoped server-side to their own
+ * agent_email (their signed-in Gmail).
  * EXCEPTION — the Target, the Top 3, and the Safe/Red advisor counts are
  * TEAM benchmarks computed from full-team data for EVERY role: a target
  * computed from an advisor's own single row would be 70% of their own
@@ -35,6 +36,7 @@
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
 import { getRosterMonth } from '@/lib/roster';
+import { isReviewerRole } from '@/lib/roles';
 import {
   getPortalUser,
   normName_,
@@ -322,7 +324,7 @@ export async function salesDashboardFromSupabase(
   const totalAdvisors = rows.length;
 
   // ---- Role-scoped figures: revenue / units / series / breakdowns. ----
-  const isTeamView = user.role === 'team-leader' || user.role === 'viewer' || user.role === 'qa';
+  const isTeamView = user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role);
   const scopedRows = isTeamView
     ? txRows
     : txRows.filter((r) => emailKey(r.agent_email) === emailKey(user.email));
@@ -370,7 +372,7 @@ export async function salesDashboardFromSupabase(
     return out;
   }
 
-  // Advisor table: full team for TL/viewer/QA, own row only for advisors.
+  // Advisor table: full team for TL/viewer/reviewers, own row only for advisors.
   const tableRows = isTeamView
     ? ranked
     : ranked.filter((r) => emailKey(r.email) === emailKey(user.email));
