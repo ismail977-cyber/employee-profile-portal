@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  *  VISIBILITY (enforced server-side in lib/employee-performance.ts —
  *  hiding in the UI is not security): the profile page itself is
  *  public, but KPI and sales figures are only returned to the Team
- *  Leader, QA, and the employee themselves. Anonymous visitors,
+ *  Leader, reviewers, and the employee themselves. Anonymous visitors,
  *  viewers, and other advisors get `{ ok: true, visible: false }`.
  *  No new data is exposed: KPI comes from the existing getKpi()
  *  (sheet values as-is, filtered server-side to this employee's
