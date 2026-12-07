@@ -14,6 +14,8 @@ import KpiCard, {
   IconUsers,
 } from '@/components/KpiCard';
 import { BarChart, DonutChart, LineChart, shortDate } from '@/components/charts';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type SortKey =
   | 'total'
@@ -278,10 +280,10 @@ export default function AnalyticsPage() {
 
   const totals = stats?.totals;
   const isTeamLeader = role === 'team-leader';
-  // Viewers (any @10minuteschool.com account) and QA accounts see the
+  // Viewers (any @10minuteschool.com account) and reviewer accounts see the
   // same full-team analytics as the Team Leader, read-only — never the
   // advisor view.
-  const canSeeTeam = role === 'team-leader' || role === 'viewer' || role === 'qa';
+  const canSeeTeam = role === 'team-leader' || role === 'viewer' || isReviewerRole(role);
 
   return (
     <div>
@@ -307,9 +309,9 @@ export default function AnalyticsPage() {
                 Viewer
               </span>
             )}
-            {role === 'qa' && (
+            {isReviewerRole(role) && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                QA
+                {roleLabel(role)}
               </span>
             )}
           </p>
