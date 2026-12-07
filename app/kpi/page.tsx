@@ -1,7 +1,7 @@
 // KPI Performance — advisor KPI, live from the
 // "Digital Productivity Report" Google Sheet (tab "KPI ").
 //
-// Team Leader / QA see all advisors + team summary. Advisors see
+// Team Leader / reviewers see all advisors + team summary. Advisors see
 // ONLY their own row (matched server-side by I-help ID); viewers see a
 // role notice (analytics only, same as /leads). The sheet is the source
 // of truth and the portal NEVER recomputes scores — values are shown
@@ -18,6 +18,8 @@ import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCheck, IconPercent, IconUsers } from '@/components/KpiCard';
 import { formatDhakaDateTime } from '@/lib/activity-format';
 import type { KpiAdvisor, KpiData, KpiDisbursementItem, KpiResponse } from '@/lib/types';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 // KPI fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
@@ -95,7 +97,7 @@ export default function KpiPage() {
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
   const isAdvisor = role === 'advisor';
-  const isTeamViewer = role === 'team-leader' || role === 'qa';
+  const isTeamViewer = role === 'team-leader' || isReviewerRole(role);
 
   const [data, setData] = useState<KpiData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,9 +171,9 @@ export default function KpiPage() {
               Team Leader
             </span>
           )}
-          {role === 'qa' && (
+          {isReviewerRole(role) && (
             <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              QA
+              {roleLabel(role)}
             </span>
           )}
           {role === 'advisor' && (
@@ -217,7 +219,7 @@ export default function KpiPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            KPI Performance is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            KPI Performance is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
