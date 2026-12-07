@@ -1,4 +1,4 @@
-// Swap Approval Management — Team Leader actions, QA read-only.
+// Swap Approval Management — Team Leader actions, reviewers read-only.
 // Advisors landing here see a "Team Leader only" notice. KPI cards come
 // from GET /api/roster/swap/stats; the table is filtered by date range,
 // advisor name, swap partner and status. Approving writes both shifts
@@ -14,6 +14,9 @@ import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } fro
 import { swapApi, type SwapRequest, type SwapStatus } from '@/lib/swap';
 import { dhakaTodayIso, formatDhakaDate } from '@/lib/activity-format';
 import { ConfirmBox, StatusBadge } from '@/components/swap-helpers';
+import RosterSubNav from '@/components/RosterSubNav';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 interface SwapStats {
   total: number;
@@ -44,8 +47,8 @@ export default function SwapApprovalsPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
-  const isQa = role === 'qa';
-  const canView = isTeamLeader || isQa;
+  const isReviewer = isReviewerRole(role);
+  const canView = isTeamLeader || isReviewer;
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -259,7 +262,7 @@ export default function SwapApprovalsPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -270,6 +273,7 @@ export default function SwapApprovalsPage() {
   if (role === 'advisor') {
     return (
       <div>
+        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">Swap Approval Management</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Team Leader only</h2>
@@ -291,6 +295,7 @@ export default function SwapApprovalsPage() {
 
   return (
     <div>
+      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -303,11 +308,11 @@ export default function SwapApprovalsPage() {
         <p className="text-xs text-slate-400">Today: {formatDhakaDate(dhakaTodayIso())}</p>
       </div>
 
-      {isQa && (
+      {isReviewer && (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
           <p className="text-sm font-semibold text-slate-800">You have read-only access</p>
           <p className="mt-0.5 text-sm text-slate-500">
-            QA accounts can review every swap request but cannot approve, reject or retry a sync.
+            Reviewer accounts can review every swap request but cannot approve, reject or retry a sync.
           </p>
         </div>
       )}
@@ -526,9 +531,9 @@ export default function SwapApprovalsPage() {
                         {retryBusy ? 'Retrying sync…' : 'Retry Sync'}
                       </button>
                     )}
-                    {isQa && (
+                    {isReviewer && (
                       <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                        You are viewing this request as QA — read-only. Only the Team Leader can approve, reject
+                        You are viewing this request as {roleLabel(role)} — read-only. Only the Team Leader can approve, reject
                         or retry a sync.
                       </p>
                     )}
