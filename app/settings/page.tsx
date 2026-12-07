@@ -10,11 +10,12 @@ import { signOut, useSession } from 'next-auth/react';
 import { Activity, CalendarDays, LogOut, SlidersHorizontal, UserRound } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { roleLabel } from '@/lib/nav';
+import { isReviewerRole } from '@/lib/roles';
 
 export default function SettingsPage() {
   const { data: session, status } = useSession();
   const role = session?.user?.role;
-  const canManageActivity = role === 'team-leader' || role === 'qa';
+  const canManageActivity = role === 'team-leader' || isReviewerRole(role);
   const name = session?.user?.advisorName || session?.user?.name || session?.user?.email || '';
 
   if (status === 'loading') {
@@ -106,7 +107,7 @@ export default function SettingsPage() {
             </Link>
           ) : (
             <p className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-500">
-              Activity Settings is available to the Team Leader and QA only.
+              Activity Settings is available to the Team Leader and reviewers only.
             </p>
           )}
           <Link
