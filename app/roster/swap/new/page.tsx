@@ -20,6 +20,8 @@ import {
   type RosterMonthResponse,
 } from '@/lib/activity-format';
 import { rosterApi, shiftLabel, useOwnIHelpId } from '@/components/swap-helpers';
+import RosterSubNav from '@/components/RosterSubNav';
+import { isReviewerRole } from '@/lib/roles';
 
 type Step = 'form' | 'review' | 'done';
 
@@ -28,7 +30,7 @@ export default function NewSwapRequestPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
-  const canView = role === 'advisor' || role === 'team-leader' || role === 'qa';
+  const canView = role === 'advisor' || role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -218,7 +220,7 @@ export default function NewSwapRequestPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -229,11 +231,12 @@ export default function NewSwapRequestPage() {
   if (!isAdvisor) {
     return (
       <div>
+        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">Roster Swap Request</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Only advisors submit swap requests</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Swap requests are submitted by advisors. Team Leader and QA accounts review them in{' '}
+            Swap requests are submitted by advisors. Team Leader and reviewer accounts review them in{' '}
             <Link href="/roster/swap/approvals" className="font-medium text-brand-700 hover:underline">
               Swap Approval Management
             </Link>
@@ -292,6 +295,7 @@ export default function NewSwapRequestPage() {
 
   return (
     <div>
+      <RosterSubNav />
 
       <h1 className="text-2xl font-bold text-slate-900">Roster Swap Request</h1>
       <p className="mt-1 text-sm text-slate-500">
