@@ -1,5 +1,5 @@
 // Live Team Activity Dashboard — who is working on what, right now.
-// Team Leader, QA and advisors can all view it; only the Team Leader
+// Team Leader, reviewers and advisors can all view it; only the Team Leader
 // can stop an advisor's running activity (via the detail drawer).
 // Viewers see a role notice. Data refreshes every 30s while viewing
 // today; past days are snapshots (no auto-refresh).
@@ -41,6 +41,8 @@ import {
   type TeamAnalyticsDto,
   type TeamLiveDto,
 } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type RangeId = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'custom';
 type SortId = 'duration' | 'name';
@@ -140,13 +142,13 @@ export default function LiveTeamDashboardPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
-  const canView = role === 'team-leader' || role === 'qa' || role === 'advisor';
+  const canView = role === 'team-leader' || isReviewerRole(role) || role === 'advisor';
   // Advisors may open the detail drawer only for their own card — a
   // colleague's full session history is not theirs to read (the API
   // enforces the same rule server-side; this keeps the UI honest).
   const myEmployeeId = session?.user?.employeeId;
   const canOpenDetail = (a: TeamAdvisorDto) =>
-    isTeamLeader || role === 'qa' || a.employeeId === myEmployeeId;
+    isTeamLeader || isReviewerRole(role) || a.employeeId === myEmployeeId;
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -417,9 +419,9 @@ export default function LiveTeamDashboardPage() {
               Team Leader
             </span>
           )}
-          {role === 'qa' && (
+          {isReviewerRole(role) && (
             <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              QA
+              {roleLabel(role)}
             </span>
           )}
         </p>
@@ -441,7 +443,7 @@ export default function LiveTeamDashboardPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Activity Tracker is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Activity Tracker is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
