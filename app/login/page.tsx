@@ -28,7 +28,7 @@ function LoginForm() {
       {error && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error === 'AccessDenied'
-            ? 'This Google account is not authorized. Please sign in with your @10minuteschool.com account, or an authorized advisor or QA account.'
+            ? 'This Google account is not authorized. Please sign in with your @10minuteschool.com account, or an authorized advisor, QA, trainer, or assistant manager account.'
             : 'Sign-in failed. Please try again.'}
         </div>
       )}
