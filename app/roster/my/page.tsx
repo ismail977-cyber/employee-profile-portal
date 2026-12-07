@@ -2,7 +2,7 @@
 //
 // Advisors see their own row (matched by their own I-help ID, learned
 // from GET /api/roster — the session JWT does not carry it). Team Leader
-// and QA pick any advisor from a dropdown. Viewers get the standard
+// and reviewers pick any advisor from a dropdown. Viewers get the standard
 // roster role notice. Spelling note: the sheet value is "Regine",
 // 
 'use client';
@@ -24,6 +24,8 @@ import {
   useOwnIHelpId,
   useRosterMonth,
 } from '@/components/swap-helpers';
+import RosterSubNav from '@/components/RosterSubNav';
+import { isReviewerRole } from '@/lib/roles';
 
 const MONTH_NAMES = [
   'January',
@@ -46,8 +48,8 @@ export default function MyRosterPage() {
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
   const isTeamLeader = role === 'team-leader';
-  const isQa = role === 'qa';
-  const canView = isAdvisor || isTeamLeader || isQa;
+  const isReviewer = isReviewerRole(role);
+  const canView = isAdvisor || isTeamLeader || isReviewer;
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -64,15 +66,15 @@ export default function MyRosterPage() {
   const { roster, loading, error } = useRosterMonth(year, month, sessionStatus === 'authenticated' && canView);
   const { iHelpId: ownIHelpId, loading: ownLoading, error: ownError } = useOwnIHelpId();
 
-  // TL/QA advisor picker — defaults to the first advisor in the grid.
+  // TL/reviewers advisor picker — defaults to the first advisor in the grid.
   const [pickedIHelpId, setPickedIHelpId] = useState('');
   useEffect(() => {
-    if ((isTeamLeader || isQa) && roster && roster.advisors.length > 0) {
+    if ((isTeamLeader || isReviewer) && roster && roster.advisors.length > 0) {
       setPickedIHelpId((prev) =>
         prev && roster.advisors.some((a) => a.iHelpId === prev) ? prev : roster.advisors[0].iHelpId,
       );
     }
-  }, [roster, isTeamLeader, isQa]);
+  }, [roster, isTeamLeader, isReviewer]);
 
   const viewedIHelpId = isAdvisor ? ownIHelpId : pickedIHelpId;
   const advisor: RosterMonthAdvisor | undefined = useMemo(
@@ -145,7 +147,7 @@ export default function MyRosterPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -158,6 +160,7 @@ export default function MyRosterPage() {
 
   return (
     <div>
+      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -257,7 +260,7 @@ export default function MyRosterPage() {
         >
           Current Month
         </button>
-        {(isTeamLeader || isQa) && (
+        {(isTeamLeader || isReviewer) && (
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
             Advisor
             <select
