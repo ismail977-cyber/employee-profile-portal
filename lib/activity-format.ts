@@ -158,6 +158,10 @@ export interface ReconciliationRequestDto {
   /** Null = missed activity (no session yet). */
   sessionId: string | null;
   employeeId: string;
+  /** The requesting advisor's stored submit-time session email
+   *  (reconciliation_requests.employee_email). Used to notify the
+   *  advisor when the Team Leader approves or rejects the request. */
+  employeeEmail: string;
   advisorName: string;
   activityId: string;
   activityName: string;
