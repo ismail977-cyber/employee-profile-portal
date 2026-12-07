@@ -234,6 +234,78 @@ export interface DashboardResponse {
 
 export const DESIGNATIONS = ['Trainee Advisor', 'Executive Advisor', 'Expert Advisor'] as const;
 
+// ---------- Sales Performance Dashboard (transaction-based) ----------
+// Source: Google Sheet "Raw Sales" mirrored to Supabase
+// public.sales_transactions (one row = one sale, keyed by transaction_id).
+// Target = ROUND(AVG(top 3 units) * 0.7) — the sheet's formula, computed
+// at read time, never stored. Safe = units >= target; Red = units <
+// target; units only, never amount. Total Advisors = the full roster
+// (31); advisors with no sales in range show 0 units, Red Zone.
+export interface SalesAdvisorRow {
+  iHelpId: string;
+  name: string;
+  email: string;
+  designation: string;
+  units: number;
+  revenue: number;
+  /** Team target (same for every row — a team benchmark). */
+  target: number;
+  zone: 'safe' | 'red';
+  /** Rank by revenue desc across the team (1 = highest revenue). */
+  rank: number;
+  /** True when this agent has sales but is not in the roster month. */
+  notInRoster?: boolean;
+}
+
+export interface SalesDailyPoint {
+  date: string;
+  revenue: number;
+  units: number;
+}
+
+export interface SalesBreakdownRow {
+  label: string;
+  units: number;
+  revenue: number;
+  sharePct: number;
+}
+
+export interface SalesDashboardResponse {
+  ok: boolean;
+  role?: string;
+  dateFrom: string;
+  dateTo: string;
+  rangeDays: number;
+  totalRevenue: number;
+  totalUnits: number;
+  /** Team target, computed from full-team data for every role. */
+  target: number;
+  /** Average units of the Top 3 (before the 70% + ROUND). */
+  top3Average: number;
+  totalAdvisors: number;
+  safeAdvisors: number;
+  redAdvisors: number;
+  avgSaleValue: number;
+  top3: { name: string; units: number; revenue: number }[];
+  advisors: SalesAdvisorRow[];
+  series: SalesDailyPoint[];
+  byCategory: SalesBreakdownRow[];
+  byVertical: SalesBreakdownRow[];
+  /** MAX(synced_at) from sales_transactions — null before first sync. */
+  lastSyncedAt?: string | null;
+  error?: string;
+}
+
+export interface SalesSyncResponse {
+  ok: boolean;
+  synced?: number;
+  skipped?: number;
+  failed?: number;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
+}
+
 export function initials(name: string): string {
   return name
     .split(' ')
