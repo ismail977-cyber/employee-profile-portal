@@ -12,6 +12,7 @@ import {
   listTeamReconciliationRequests,
   submitReconciliation,
 } from '@/lib/activity';
+import { notifyReconciliationEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,6 +93,8 @@ export async function POST(request: Request) {
       reason: body.reason,
       remarks: typeof body.remarks === 'string' ? body.remarks : undefined,
     });
+    // Notify the Team Leader — best-effort, never fails the submit.
+    await notifyReconciliationEvent('reconciliation_submitted', data);
     return Response.json({ ok: true, data });
   } catch (e) {
     return activityErrorResponse(e);
