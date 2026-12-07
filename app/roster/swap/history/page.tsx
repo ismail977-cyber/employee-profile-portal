@@ -1,5 +1,5 @@
 // Swap History — the full record of swap requests. Advisors see only
-// their own requests (submitted + received); Team Leader and QA see the
+// their own requests (submitted + received); Team Leader and reviewers see the
 // whole team's history. Read-only: no actions and no delete UI anywhere
 // — swap records are never deleted.
 'use client';
@@ -10,6 +10,8 @@ import { useRouter } from 'next/navigation';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import { formatDhakaDate } from '@/lib/activity-format';
 import { StatusBadge, useOwnIHelpId } from '@/components/swap-helpers';
+import RosterSubNav from '@/components/RosterSubNav';
+import { isReviewerRole } from '@/lib/roles';
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'All statuses' },
@@ -30,7 +32,7 @@ export default function SwapHistoryPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
-  const canView = role === 'advisor' || role === 'team-leader' || role === 'qa';
+  const canView = role === 'advisor' || role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -95,7 +97,7 @@ export default function SwapHistoryPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -105,6 +107,7 @@ export default function SwapHistoryPage() {
 
   return (
     <div>
+      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
