@@ -1,7 +1,7 @@
 // My Swap Requests — advisors only. Two tabs: "Submitted by me" and
 // "Received" (where I am the partner). Detail opens in a drawer with
 // the full official request format, the audit timeline, and action
-// buttons by state and role. Team Leader / QA land here only to be
+// buttons by state and role. Team Leader / reviewers land here only to be
 // guided to Swap Approval Management (they have no advisor identity).
 'use client';
 
@@ -13,6 +13,9 @@ import SwapRequestDetail, { type SwapAuditEntry } from '@/components/SwapRequest
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import { formatDhakaDate } from '@/lib/activity-format';
 import { ConfirmBox, StatusBadge, useOwnIHelpId } from '@/components/swap-helpers';
+import RosterSubNav from '@/components/RosterSubNav';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type Tab = 'submitted' | 'received';
 
@@ -21,7 +24,7 @@ export default function MySwapRequestsPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
-  const isTlOrQa = role === 'team-leader' || role === 'qa';
+  const isTlOrReviewer = role === 'team-leader' || isReviewerRole(role);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -167,7 +170,7 @@ export default function MySwapRequestsPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -175,14 +178,15 @@ export default function MySwapRequestsPage() {
     );
   }
 
-  if (isTlOrQa) {
+  if (isTlOrReviewer) {
     return (
       <div>
+        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">My Swap Requests</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Swap requests are managed in Swap Approval Management</h2>
           <p className="mt-1 text-sm text-slate-500">
-            This page is for advisors’ own requests. As {role === 'team-leader' ? 'Team Leader' : 'QA'} you
+            This page is for advisors’ own requests. As {roleLabel(role)} you
             review every request in Swap Approval Management.
           </p>
           <Link
@@ -206,6 +210,7 @@ export default function MySwapRequestsPage() {
 
   return (
     <div>
+      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
