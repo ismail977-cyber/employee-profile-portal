@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import RosterSubNav from '@/components/RosterSubNav';
 import SwapRequestDetail, { type SwapAuditEntry } from '@/components/SwapRequestDetail';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import { swapApi, type SwapRequest, type SwapStatus } from '@/lib/swap';
@@ -271,7 +270,6 @@ export default function SwapApprovalsPage() {
   if (role === 'advisor') {
     return (
       <div>
-        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">Swap Approval Management</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Team Leader only</h2>
@@ -293,7 +291,6 @@ export default function SwapApprovalsPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
