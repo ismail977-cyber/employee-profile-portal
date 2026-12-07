@@ -266,7 +266,7 @@ export default function Sidebar({
             {!collapsed && (
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-sm font-bold text-white">10 Minute School</span>
-                <span className="block truncate text-[11px] text-[#94a3b8]">Employee Portal</span>
+                <span className="block truncate text-[11px] text-[#94a3b8]">Digital Team Employee Portal</span>
               </span>
             )}
           </Link>
