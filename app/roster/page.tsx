@@ -1,5 +1,5 @@
 // Team Roster — the complete Digital Team monthly roster, live from
-// the Google Sheet (CEx Roster). Team Leader, QA and advisors can all
+// the Google Sheet (CEx Roster). Team Leader, reviewers and advisors can all
 // view it; viewers see a role notice (analytics only).
 //
 // The sheet is the source of truth: GET /api/roster/month reads it live
@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
+import RosterSubNav from '@/components/RosterSubNav';
 import { legendEntries, sheetCellStyle } from '@/lib/roster-colors';
 import {
   dhakaTodayIso,
@@ -23,6 +24,8 @@ import {
   type RosterMonthCell,
   type RosterMonthResponse,
 } from '@/lib/activity-format';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 // Roster fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
@@ -125,7 +128,7 @@ export default function TeamRosterPage() {
   const router = useRouter();
   const role = session?.user?.role;
   const isTeamLeader = role === 'team-leader';
-  const canView = role === 'team-leader' || role === 'qa' || role === 'advisor';
+  const canView = role === 'team-leader' || isReviewerRole(role) || role === 'advisor';
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -340,9 +343,9 @@ export default function TeamRosterPage() {
               Team Leader
             </span>
           )}
-          {role === 'qa' && (
+          {isReviewerRole(role) && (
             <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              QA
+              {roleLabel(role)}
             </span>
           )}
         </p>
@@ -376,7 +379,7 @@ export default function TeamRosterPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Team Roster is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Team Roster is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
@@ -389,6 +392,7 @@ export default function TeamRosterPage() {
 
   return (
     <div>
+      <RosterSubNav />
       {header}
 
       {/* ---- Month / year navigation + sync ---- */}
