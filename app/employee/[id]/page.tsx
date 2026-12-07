@@ -11,7 +11,7 @@
 // then KPI + sales in parallel (Promise.allSettled).
 //
 // VISIBILITY: enforced server-side in lib/employee-performance.ts —
-// TL/QA see every profile, an advisor sees only their own, everyone
+// TL/reviewers see every profile, an advisor sees only their own, everyone
 // else gets the gated message. The page stays public.
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -134,7 +134,7 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
           <p className="mt-2 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">{perfError}</p>
         ) : !perf || !perf.visible ? (
           <p className="mt-2 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">
-            Performance details are visible only to the employee, the Team Leader, and QA.
+            Performance details are visible only to the employee, the Team Leader, QA, trainers, and the Assistant Manager.
           </p>
         ) : (
           <div className="mt-3 space-y-6">
