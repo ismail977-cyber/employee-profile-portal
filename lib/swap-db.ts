@@ -27,15 +27,6 @@ import {
   type SwapStatus,
 } from '@/lib/swap';
 
-/** The statuses that block a second swap for the same advisor + date. */
-const CONFLICT_STATUSES: SwapStatus[] = [
-  'pending_partner',
-  'pending_tl',
-  'approved',
-  'processing',
-  'completed',
-];
-
 const MONTH_NAMES = [
   'January',
   'February',
@@ -477,7 +468,6 @@ export async function validateSwapRequest(
   effectiveDate: string,
   requesterProposedRaw: string,
   partnerProposedRaw: string,
-  excludeRequestId?: string,
 ): Promise<ValidatedSwap> {
   if (!isValidDateStr(effectiveDate)) {
     throw new ActivityError(400, 'Invalid effective date: use yyyy-MM-dd.');
@@ -526,27 +516,6 @@ export async function validateSwapRequest(
     normShift_(partnerProposed) === normShift_(partner.raw)
   ) {
     throw new ActivityError(400, 'Nothing would change — the proposed shifts are the same as the current shifts.');
-  }
-
-  // Conflict: any live request for the same date involving either advisor
-  // in either role. The caller's own request is excluded on re-submit.
-  let conflictQuery = supabase
-    .from('roster_swap_requests')
-    .select('id')
-    .eq('effective_date', effectiveDate)
-    .in('status', CONFLICT_STATUSES)
-    .or(
-      `requester_i_help_id.eq.${requesterIHelpId},partner_i_help_id.eq.${requesterIHelpId},` +
-        `requester_i_help_id.eq.${partnerIHelpId},partner_i_help_id.eq.${partnerIHelpId}`,
-    );
-  if (excludeRequestId) conflictQuery = conflictQuery.neq('id', excludeRequestId);
-  const { data: conflicts, error: conflictError } = await conflictQuery.limit(1);
-  if (conflictError) throw new Error(conflictError.message);
-  if (conflicts && conflicts.length > 0) {
-    throw new ActivityError(
-      400,
-      'A conflicting swap request already exists for one of these advisors on this date.',
-    );
   }
 
   return { requester, partner, requesterProposedRaw: requesterProposed, partnerProposedRaw: partnerProposed };
