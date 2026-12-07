@@ -10,7 +10,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import ActivityIcon from '@/components/ActivityIcon';
-import ActivitySubNav from '@/components/ActivitySubNav';
 import {
   dhakaTodayIso,
   formatDhakaDate,
@@ -268,7 +267,6 @@ export default function ReconciliationPage() {
 
   return (
     <div>
-      <ActivitySubNav />
       {header}
 
       {notice && (
