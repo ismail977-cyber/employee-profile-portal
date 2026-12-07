@@ -1,6 +1,6 @@
 // Activity Reports — filterable activity history with summary KPIs,
 // breakdowns, CSV export and print. Advisors see only their own records;
-// Team Leader / QA see all advisors. Viewers see a role notice.
+// Team Leader / reviewers see all advisors. Viewers see a role notice.
 // No shift filter exists (no roster/shift data in the portal).
 'use client';
 
@@ -26,6 +26,8 @@ import {
   type RosterMonthResponse,
 } from '@/lib/activity-format';
 import type { Employee, EmployeesResponse } from '@/lib/types';
+import { isReviewerRole } from '@/lib/roles';
+import { roleLabel } from '@/lib/nav';
 
 type RangeId = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'custom';
 
@@ -155,7 +157,7 @@ export default function ActivityReportsPage() {
   const role = session?.user?.role;
   const isAdvisor = role === 'advisor';
   const isTeamLeader = role === 'team-leader';
-  const canViewTeam = role === 'team-leader' || role === 'qa';
+  const canViewTeam = role === 'team-leader' || isReviewerRole(role);
   const canView = isAdvisor || canViewTeam;
   const employeeName = session?.user?.name || session?.user?.email || '';
 
@@ -342,7 +344,7 @@ export default function ActivityReportsPage() {
   }, [sessionStatus, canView, loadRosterMonths]);
 
   // Employee ID -> I-help ID, from the Employee Database roster loaded
-  // above (TL/QA only). Advisors match by date on their own row instead.
+  // above (TL/reviewers only). Advisors match by date on their own row instead.
   const employeeIHelp = useMemo(() => {
     const map = new Map<string, string>();
     for (const e of roster) {
@@ -369,7 +371,7 @@ export default function ActivityReportsPage() {
   const [exportError, setExportError] = useState('');
 
   // ---- Team Leader delete (one session at a time) ----
-  // Only the Team Leader sees the Delete button; QA and advisors never do,
+  // Only the Team Leader sees the Delete button; reviewers and advisors never do,
   // and the API re-checks the role server-side, so hiding the button is
   // presentation only — the real gate is DELETE /api/activity/sessions/[id].
   const [deleteTarget, setDeleteTarget] = useState<ActivityReportRowDto | null>(null);
@@ -502,9 +504,9 @@ export default function ActivityReportsPage() {
               Team Leader
             </span>
           )}
-          {role === 'qa' && (
+          {isReviewerRole(role) && (
             <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-              QA
+              {roleLabel(role)}
             </span>
           )}
         </p>
@@ -536,7 +538,7 @@ export default function ActivityReportsPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Not available for your role</h2>
           <p className="mt-1 text-sm text-slate-500">
-            The Activity Tracker is for advisors, the Team Leader and QA. Viewer accounts can only see Lead
+            The Activity Tracker is for advisors, the Team Leader, and reviewers. Viewer accounts can only see Lead
             Analytics Performance.
           </p>
         </div>
