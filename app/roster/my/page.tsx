@@ -24,7 +24,6 @@ import {
   useOwnIHelpId,
   useRosterMonth,
 } from '@/components/swap-helpers';
-import RosterSubNav from '@/components/RosterSubNav';
 import { isReviewerRole } from '@/lib/roles';
 
 const MONTH_NAMES = [
@@ -160,7 +159,6 @@ export default function MyRosterPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
