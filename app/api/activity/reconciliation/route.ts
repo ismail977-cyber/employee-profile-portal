@@ -16,7 +16,7 @@ import { notifyReconciliationEvent } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/activity/reconciliation — advisor: own requests; TL/QA: all
+/** GET /api/activity/reconciliation — advisor: own requests; TL/reviewers: all
  *  requests (?status=&search=&page=&pageSize=). Viewer 403. */
 export async function GET(request: Request) {
   try {
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       return Response.json({ ok: true, data: data.requests, pagination: data.pagination });
     }
     if (!canViewTeamActivity(user)) {
-      throw new ActivityError(403, 'Only the Team Leader and QA can view all correction requests.');
+      throw new ActivityError(403, 'Only the Team Leader and reviewers can view all correction requests.');
     }
     const search = searchParams.get('search') || undefined;
     const data = await listTeamReconciliationRequests({ page, pageSize, status, advisorSearch: search });
