@@ -12,7 +12,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import RosterSubNav from '@/components/RosterSubNav';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import {
   dhakaTodayIso,
@@ -230,7 +229,6 @@ export default function NewSwapRequestPage() {
   if (!isAdvisor) {
     return (
       <div>
-        <RosterSubNav />
         <h1 className="text-2xl font-bold text-slate-900">Roster Swap Request</h1>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Only advisors submit swap requests</h2>
@@ -252,7 +250,6 @@ export default function NewSwapRequestPage() {
   if (step === 'done' && created) {
     return (
       <div>
-        <RosterSubNav />
         <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
           <h1 className="text-xl font-bold text-emerald-900">
             {created.status === 'draft' ? 'Draft saved' : 'Swap request submitted'}
@@ -295,7 +292,6 @@ export default function NewSwapRequestPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <h1 className="text-2xl font-bold text-slate-900">Roster Swap Request</h1>
       <p className="mt-1 text-sm text-slate-500">
