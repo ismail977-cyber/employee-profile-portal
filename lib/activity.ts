@@ -1067,6 +1067,7 @@ function toRequest(row: ReconciliationRequestRow): ReconciliationRequestDto {
     id: row.id,
     sessionId: row.session_id,
     employeeId: row.employee_id,
+    employeeEmail: row.employee_email,
     advisorName: row.advisor_name,
     activityId: row.activity_id,
     activityName: row.activity_categories?.name ?? 'Unknown activity',
