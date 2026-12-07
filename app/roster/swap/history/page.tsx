@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import RosterSubNav from '@/components/RosterSubNav';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import { formatDhakaDate } from '@/lib/activity-format';
 import { StatusBadge, useOwnIHelpId } from '@/components/swap-helpers';
@@ -106,7 +105,6 @@ export default function SwapHistoryPage() {
 
   return (
     <div>
-      <RosterSubNav />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
