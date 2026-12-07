@@ -260,9 +260,7 @@ export default function Sidebar({
             className="flex min-w-0 items-center gap-3"
             aria-label="10 Minute School Employee Portal — home"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500 text-sm font-extrabold text-white">
-              10
-            </span>
+            <img src="/10ms-logo.png" alt="10 Minute School" className="h-9 w-9 shrink-0" />
             {!collapsed && (
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-sm font-bold text-white">10 Minute School</span>
