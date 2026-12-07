@@ -10,7 +10,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import ActivityIcon from '@/components/ActivityIcon';
-import ActivitySubNav from '@/components/ActivitySubNav';
 import {
   ACTIVITY_ICON_KEYS,
   type ActivityCategoryDto,
@@ -229,7 +228,6 @@ export default function ActivitySettingsPage() {
 
   return (
     <div>
-      <ActivitySubNav />
       {header}
 
       {notice && (
