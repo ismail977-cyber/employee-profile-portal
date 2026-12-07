@@ -391,3 +391,27 @@ export interface KpiResponse {
   data?: KpiData;
   error?: string;
 }
+
+// ---------- Employee profile Performance Overview ----------
+// Response of GET /api/employees/[id]/performance. `visible` is false
+// for anonymous visitors, viewers, and advisors viewing someone else's
+// profile (enforced server-side in the route — the KPI/sales figures
+// are only ever returned to the Team Leader, QA, and the employee).
+export interface EmployeePerformanceResponse {
+  ok: boolean;
+  visible: boolean;
+  role?: string | null;
+  /** This employee's KPI row (matched by I-help ID), null when no row. */
+  kpi?: KpiAdvisor | null;
+  kpiPeriod?: string | null;
+  kpiError?: string | null;
+  /** This employee's sales row (matched by agent_email), null when none. */
+  sales?: SalesAdvisorRow | null;
+  salesDateFrom?: string;
+  salesDateTo?: string;
+  salesTarget?: number;
+  salesTotalAdvisors?: number;
+  salesLastSyncedAt?: string | null;
+  salesError?: string | null;
+  error?: string;
+}
