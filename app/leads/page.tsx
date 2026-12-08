@@ -146,6 +146,7 @@ export default function LeadsPage() {
   // Guards against out-of-order responses: when filters change quickly,
   // an older (slower) fetch must never overwrite the newest results.
   const leadsRequestId = useRef(0);
+  const statsRequestId = useRef(0);
 
   // Debounce the search box so typing does not fire a request per keystroke.
   useEffect(() => {
@@ -153,17 +154,37 @@ export default function LeadsPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  // The table filters, shared by the leads list and the stats cards so
+  // the cards always show the numbers for the currently filtered set.
+  const buildFilterQs = useCallback(() => {
+    const qs = new URLSearchParams();
+    if (debouncedSearch) qs.set('search', debouncedSearch);
+    if (advisor === UNASSIGNED_VALUE) qs.set('unassigned', '1');
+    else if (advisor) qs.set('advisor', advisor);
+    if (status) qs.set('status', status);
+    if (channel) qs.set('channel', channel);
+    if (callingStatus) qs.set('callingStatus', callingStatus);
+    if (overdueOnly) qs.set('overdue', '1');
+    if (dueOnly) qs.set('due', '1');
+    if (dateFrom) qs.set('dateFrom', dateFrom);
+    if (dateTo) qs.set('dateTo', dateTo);
+    return qs;
+  }, [debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, dateFrom, dateTo]);
+
   const loadStats = useCallback(async () => {
+    const requestId = ++statsRequestId.current;
     try {
-      const res = await fetch('/api/leadstats');
+      const res = await fetch(`/api/leadstats?${buildFilterQs().toString()}`);
       const json = (await res.json()) as LeadStats;
+      if (requestId !== statsRequestId.current) return; // a newer request is already in flight
       if (!res.ok || !json.ok) throw new Error(json.error || `Stats sync failed (HTTP ${res.status}).`);
       setStats(json);
       if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
     } catch (e) {
+      if (requestId !== statsRequestId.current) return;
       setError(e instanceof Error ? e.message : 'Could not load lead statistics.');
     }
-  }, []);
+  }, [buildFilterQs]);
 
   const loadLeads = useCallback(
     async (bypassCache: boolean) => {
@@ -172,21 +193,10 @@ export default function LeadsPage() {
       else setLoading(true);
       setError('');
       try {
-        const qs = new URLSearchParams({
-          page: String(page),
-          pageSize: String(pageSize),
-          sort,
-        });
-        if (debouncedSearch) qs.set('search', debouncedSearch);
-        if (advisor === UNASSIGNED_VALUE) qs.set('unassigned', '1');
-        else if (advisor) qs.set('advisor', advisor);
-        if (status) qs.set('status', status);
-        if (channel) qs.set('channel', channel);
-        if (callingStatus) qs.set('callingStatus', callingStatus);
-        if (overdueOnly) qs.set('overdue', '1');
-        if (dueOnly) qs.set('due', '1');
-        if (dateFrom) qs.set('dateFrom', dateFrom);
-        if (dateTo) qs.set('dateTo', dateTo);
+        const qs = buildFilterQs();
+        qs.set('page', String(page));
+        qs.set('pageSize', String(pageSize));
+        qs.set('sort', sort);
         const res = await fetch(`/api/leads?${qs.toString()}`);
         const json = (await res.json()) as LeadsResponse;
         if (requestId !== leadsRequestId.current) return; // a newer request is already in flight
@@ -205,7 +215,7 @@ export default function LeadsPage() {
         }
       }
     },
-    [page, pageSize, sort, debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, dateFrom, dateTo],
+    [page, pageSize, sort, buildFilterQs],
   );
 
   const loadAll = useCallback(
