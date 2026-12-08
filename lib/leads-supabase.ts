@@ -335,10 +335,17 @@ export interface LeadListQuery {
   dateTo?: string;
 }
 
-export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
-  const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
-  let list = rows.map(toLead);
+// ---------- Shared lead filters ----------
 
+// The table filters, shared by the leads list AND the stats cards: both
+// must see exactly the same filtered set, or the cards and the table
+// disagree. Returns { ok:false, error } for the unassigned-permission and
+// invalid-date cases (same errors listLeadsFromSupabase returned before).
+async function applyLeadFilters_(
+  user: PortalUser,
+  list: Lead[],
+  q: LeadListQuery,
+): Promise<{ ok: true; list: Lead[] } | { ok: false; error: string }> {
   const search = String(q.search || '').trim().toLowerCase();
   const searchDigits = search.replace(/\D/g, '');
   if (search) {
@@ -373,6 +380,14 @@ export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) 
   }
   if (dateFrom) list = list.filter((x) => x.submittedDate && x.submittedDate >= dateFrom);
   if (dateTo) list = list.filter((x) => x.submittedDate && x.submittedDate <= dateTo);
+  return { ok: true, list };
+}
+
+export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
+  const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
+  const filtered = await applyLeadFilters_(user, rows.map(toLead), q);
+  if (!filtered.ok) return filtered;
+  const list = filtered.list;
 
   const sort = String(q.sort || 'newest');
   list.sort((a, b) => {
@@ -398,18 +413,24 @@ export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) 
 
 // ---------- Lead stats (mirrors leadStats_) ----------
 
-export async function leadStatsFromSupabase(user: PortalUser): Promise<LeadStats> {
+export async function leadStatsFromSupabase(
+  user: PortalUser,
+  q: LeadListQuery = {},
+): Promise<LeadStats | { ok: false; error: string }> {
   const rows = await fetchScopedLeads(user, STATS_COLUMNS);
-  const leads = rows.map(toLead);
+  const all = rows.map(toLead);
+  // Card numbers follow the active table filters (same logic as the list,
+  // via applyLeadFilters_). The filter-control option lists below stay
+  // unfiltered so the Advisor dropdown and the Submit form never lose
+  // their options when a filter is active.
+  const filtered = await applyLeadFilters_(user, all, q);
+  if (!filtered.ok) return filtered;
+  const leads = filtered.list;
   const total = leads.length;
   const counts = {
     purchased: 0, pending: 0, interested: 0, highlyInterested: 0,
     notInterested: 0, paymentPending: 0, busy: 0, notCalled: 0, overdue: 0, dueToday: 0,
   };
-  const byChannel: Record<string, number> = {};
-  const byStatus: Record<string, number> = {};
-  const advisors: Record<string, boolean> = {};
-  const courses: Record<string, boolean> = {};
   leads.forEach((x) => {
     if (x.status === 'Purchased') counts.purchased++;
     else if (x.status === 'Pending') counts.pending++;
@@ -421,16 +442,22 @@ export async function leadStatsFromSupabase(user: PortalUser): Promise<LeadStats
     if (x.callingStatus === 'Not Called') counts.notCalled++;
     if (x.isOverdue) counts.overdue++;
     if (x.isDueToday) counts.dueToday++;
+  });
+  const conversionRate = total > 0 ? Math.round((counts.purchased / total) * 1000) / 10 : 0;
+  const byChannel: Record<string, number> = {};
+  const byStatus: Record<string, number> = {};
+  const advisors: Record<string, boolean> = {};
+  const courses: Record<string, boolean> = {};
+  all.forEach((x) => {
     if (x.channel) byChannel[x.channel] = (byChannel[x.channel] || 0) + 1;
     byStatus[x.status] = (byStatus[x.status] || 0) + 1;
     if (x.advisorName) advisors[x.advisorName] = true;
     if (x.courseName) courses[x.courseName] = true;
   });
-  const conversionRate = total > 0 ? Math.round((counts.purchased / total) * 1000) / 10 : 0;
   let unassigned = 0;
   if (user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role)) {
     const nameSet = await getEmployeeNameSet();
-    leads.forEach((x) => {
+    all.forEach((x) => {
       if (isUnassignedLead_(x, nameSet)) unassigned++;
     });
   }
