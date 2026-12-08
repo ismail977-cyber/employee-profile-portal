@@ -32,6 +32,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // so this adds no network call to page loads.
   const session = await getServerSession(authOptions);
 
+  // The Welcome Page is a standalone full-screen landing page with no
+  // portal chrome: signed-out visitors render WITHOUT PortalShell (no
+  // sidebar/header) and WITHOUT the centred <main> wrapper, so the
+  // welcome page can be full-bleed. (Side effect: the small footer line
+  // the PortalShell /login branch used to render is gone for signed-out
+  // /login visitors; the login card itself is unchanged.)
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       {/* Apply the saved theme before first paint so the page never flashes
@@ -47,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       />
       <body>
         <AuthSessionProvider session={session}>
-          <PortalShell>{children}</PortalShell>
+          {session ? <PortalShell>{children}</PortalShell> : <>{children}</>}
         </AuthSessionProvider>
       </body>
     </html>
