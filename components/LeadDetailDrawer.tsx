@@ -76,9 +76,12 @@ export default function LeadDetailDrawer({
    *  QA writes server-side — this only hides the controls. */
   readOnly?: boolean;
   /** Called when a save permanently removed the lead (both statuses Not
-   *  Interested). The parent drops the row from the list and closes the
-   *  drawer. */
-  onDeleted: (leadId: string) => void;
+   *  Interested). The parent drops the row from the list, refetches the
+   *  list + stats at once (the rows below the deleted one shift up one
+   *  LEAD-<row> ID), and closes the drawer. mirrorShifted/mirrorError
+   *  report whether the portal mirror was renumbered — when false the
+   *  parent warns instead of silently showing stale IDs. */
+  onDeleted: (leadId: string, mirrorShifted?: boolean, mirrorError?: string) => void;
 }) {
   const [lead, setLead] = useState<Lead | null>(initialLead || null);
   const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
@@ -218,8 +221,11 @@ export default function LeadDetailDrawer({
       if (!res.ok || !json.ok) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
       if (json.deleted) {
         // The lead is gone from the portal and the sheet — the parent
-        // removes the row, shows a notice and closes this drawer.
-        onDeleted(leadId);
+        // removes the row, refetches the list + stats at once (the rows
+        // below shift up one LEAD-<row> ID), and closes this drawer.
+        // The mirror status rides along so the parent can warn when the
+        // renumber did not land.
+        onDeleted(leadId, json.mirrorShifted, json.mirrorError);
         return;
       }
       if (!json.data) throw new Error('Save succeeded but no lead was returned.');
