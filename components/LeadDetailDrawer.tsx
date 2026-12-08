@@ -75,13 +75,13 @@ export default function LeadDetailDrawer({
    *  there is no Save button. The API routes and Apps Script also block
    *  QA writes server-side — this only hides the controls. */
   readOnly?: boolean;
-  /** Called when a save permanently removed the lead (both statuses Not
-   *  Interested). The parent drops the row from the list, refetches the
-   *  list + stats at once (the rows below the deleted one shift up one
-   *  LEAD-<row> ID), and closes the drawer. mirrorShifted/mirrorError
-   *  report whether the portal mirror was renumbered — when false the
-   *  parent warns instead of silently showing stale IDs. */
-  onDeleted: (leadId: string, mirrorShifted?: boolean, mirrorError?: string) => void;
+  /** Called when a save trashed the lead (both statuses Not Interested
+   *  — soft delete, the sheet row stays). The parent drops the row from
+   *  the list, refetches the list + stats at once, and closes the
+   *  drawer. mirrorError reports whether the portal mirror PATCH failed
+   *  — when set the parent warns instead of silently showing the lead
+   *  in the main list. */
+  onDeleted: (leadId: string, mirrorError?: string) => void;
 }) {
   const [lead, setLead] = useState<Lead | null>(initialLead || null);
   const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
@@ -184,9 +184,11 @@ export default function LeadDetailDrawer({
       setSaveSuccess('No changes to save.');
       return;
     }
-    // Not Interested removal needs an explicit confirm first: when the
-    // save leaves BOTH statuses Not Interested, the lead is permanently
-    // removed from the portal and the Google Sheet.
+    // Not Interested trash needs an explicit confirm first: when the
+    // save leaves BOTH statuses Not Interested, the lead is removed from
+    // the portal view and moved to the Not Interested Leads trash bin
+    // (only the Team Leader can see it there and permanently delete it).
+    // The Google Sheet row stays until the Team Leader deletes it.
     const effStatus = touched.status ? status : lead.status;
     const effCalling = touched.callingStatus ? callingStatus : lead.callingStatus;
     if (
@@ -219,13 +221,13 @@ export default function LeadDetailDrawer({
       });
       const json = (await res.json()) as LeadUpdateResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `Save failed (HTTP ${res.status}).`);
-      if (json.deleted) {
-        // The lead is gone from the portal and the sheet — the parent
-        // removes the row, refetches the list + stats at once (the rows
-        // below shift up one LEAD-<row> ID), and closes this drawer.
-        // The mirror status rides along so the parent can warn when the
-        // renumber did not land.
-        onDeleted(leadId, json.mirrorShifted, json.mirrorError);
+      if (json.trashed) {
+        // The lead is trashed (soft delete — the sheet row stays) and
+        // gone from the main list: the parent removes the row, refetches
+        // the list + stats at once, and closes this drawer. The mirror
+        // status rides along so the parent can warn when the portal copy
+        // did not update.
+        onDeleted(leadId, json.mirrorError);
         return;
       }
       if (!json.data) throw new Error('Save succeeded but no lead was returned.');
@@ -430,10 +432,11 @@ export default function LeadDetailDrawer({
                 )}
                 {confirmDelete && (
                   <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                    <p className="font-semibold">Remove this lead permanently?</p>
+                    <p className="font-semibold">Move this lead to the Not Interested trash bin?</p>
                     <p className="mt-1">
-                      Both Lead Status and Calling Status are Not Interested. Saving will permanently remove this
-                      lead from the portal and the Google Sheet. This cannot be undone.
+                      Both Lead Status and Calling Status are Not Interested. Saving will remove this lead from the
+                      portal and move it to the Not Interested Leads trash bin. The Google Sheet row stays until the
+                      Team Leader permanently deletes it from there. Only the Team Leader can see the trash bin.
                     </p>
                     <div className="mt-3 flex gap-2">
                       <button
@@ -441,7 +444,7 @@ export default function LeadDetailDrawer({
                         disabled={saving}
                         className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                       >
-                        {saving ? 'Removing…' : 'Remove lead'}
+                        {saving ? 'Moving…' : 'Move to trash bin'}
                       </button>
                       <button
                         onClick={() => setConfirmDelete(false)}
@@ -470,7 +473,7 @@ export default function LeadDetailDrawer({
                     <p className="text-xs text-slate-500">
                       Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
                       Every successful save renews the lead&apos;s validity for 5 more days. Setting both statuses to
-                      Not Interested permanently removes the lead.
+                      Not Interested moves the lead to the Not Interested Leads trash bin.
                     </p>
                   </>
                 )}
