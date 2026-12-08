@@ -10,11 +10,17 @@
 // lib/employee-performance.ts: employee + viewer identity in parallel,
 // then KPI + sales in parallel (Promise.allSettled).
 //
-// VISIBILITY: enforced server-side in lib/employee-performance.ts —
-// TL/reviewers see every profile, an advisor sees only their own, everyone
-// else gets the gated message. The page stays public.
+// VISIBILITY: the profile page is LOGIN-ONLY (2026-12-08 — the
+// directory and profiles used to be public; that changed at the Team
+// Leader's request). A signed-out visitor is sent to the Welcome Page
+// at `/` with a ?callbackUrl= deep link back here, so signing in
+// returns them to this profile. Performance visibility is enforced
+// server-side in lib/employee-performance.ts — TL/reviewers see every
+// profile, an advisor sees only their own, everyone else gets the
+// gated message.
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Avatar from '@/components/Avatar';
 import { getPortalUser } from '@/lib/leads-supabase';
@@ -43,6 +49,9 @@ function score(v: number | null, max: number): string {
 export default async function EmployeeDetailPage({ params }: { params: { id: string } }) {
   const id = params.id;
   const session = await getServerSession(authOptions);
+  // Login gate: no session, no profile — back to the Welcome Page,
+  // before any employee data is fetched.
+  if (!session) redirect(`/?callbackUrl=${encodeURIComponent(`/employee/${id}`)}`);
   const email = session?.user?.email?.trim().toLowerCase() || '';
 
   let employee: Employee | null = null;
