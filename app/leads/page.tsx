@@ -12,6 +12,23 @@ import { roleLabel } from '@/lib/nav';
 type SortKey = 'newest' | 'oldest';
 type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
 
+/** Summary returned by POST /api/leads/reconcile (Apps Script
+ *  reconcileLeads_): what the reconcile checked and repaired. */
+interface ReconcileSummary {
+  ok: boolean;
+  checkedSheetRows?: number;
+  checkedSupabaseRows?: number;
+  repairedSheetRow?: number;
+  fieldsSynced?: number;
+  inserted?: number;
+  removed?: number;
+  fuzzy?: number;
+  ambiguous?: { phoneDigits?: string; reason?: string }[];
+  errors?: string[];
+  error?: string;
+  lastSyncedAt?: string;
+}
+
 const STATUS_OPTIONS = [
   'Pending',
   'Interested',
@@ -103,6 +120,7 @@ export default function LeadsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showSubmitForm, setShowSubmitForm] = useState(false);
@@ -226,6 +244,37 @@ export default function LeadsPage() {
     [loadStats, loadLeads],
   );
 
+  // Team Leader-only manual reconcile: re-pairs every Supabase lead
+  // with its sheet row (repairs drift from mid-sheet form inserts and
+  // direct sheet deletions) and reports what changed. The sheet is
+  // never written. The same reconcile also runs every 15 minutes on a
+  // schedule; this button is the on-demand run.
+  const runReconcile = useCallback(async () => {
+    setSyncing(true);
+    setError('');
+    try {
+      const res = await fetch('/api/leads/reconcile', { method: 'POST' });
+      const json = (await res.json()) as ReconcileSummary;
+      if (!res.ok || !json.ok) throw new Error(json.error || `Reconcile failed (HTTP ${res.status}).`);
+      const parts: string[] = [];
+      if (json.repairedSheetRow) parts.push(`${json.repairedSheetRow} row${json.repairedSheetRow === 1 ? '' : 's'} repaired`);
+      if (json.fieldsSynced) parts.push(`${json.fieldsSynced} field${json.fieldsSynced === 1 ? '' : 's'} synced`);
+      if (json.inserted) parts.push(`${json.inserted} added`);
+      if (json.removed) parts.push(`${json.removed} removed`);
+      if (json.fuzzy) parts.push(`${json.fuzzy} fuzzy match${json.fuzzy === 1 ? '' : 'es'}`);
+      const summary = parts.length > 0 ? parts.join(', ') : 'no changes needed';
+      const warnings: string[] = [];
+      if (json.ambiguous?.length) warnings.push(`${json.ambiguous.length} ambiguous — left unchanged`);
+      if (json.errors?.length) warnings.push(`${json.errors.length} error${json.errors.length === 1 ? '' : 's'}: ${json.errors[0]}`);
+      setNotice(`Synced: ${summary}${warnings.length > 0 ? ` (${warnings.join('; ')})` : ''}.`);
+      loadAll(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not run the lead reconcile.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [loadAll]);
+
   useEffect(() => {
     if (sessionStatus === 'authenticated') loadAll(false);
   }, [loadAll, sessionStatus]);
@@ -331,6 +380,16 @@ export default function LeadsPage() {
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
             >
               Submit New Lead
+            </button>
+          )}
+          {role === 'team-leader' && (
+            <button
+              onClick={runReconcile}
+              disabled={syncing}
+              title="Re-pair every portal lead with its sheet row (repairs drift from mid-sheet inserts and direct sheet deletions)"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {syncing ? 'Syncing…' : 'Sync Now'}
             </button>
           )}
           <button
@@ -610,6 +669,18 @@ export default function LeadsPage() {
           onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
+            loadStats();
+          }}
+          onHealed={(oldId, updated) => {
+            // The save healed a drifted lead: the row the drawer opened
+            // no longer held it, so the server saved it at its correct
+            // row. Swap the old row for the corrected one at once, then
+            // refetch the list + stats like the trash path does, so no
+            // stale row stays until the 5-minute auto-refresh.
+            setLeads((prev) => prev.map((l) => (l.leadId === oldId ? updated : l)));
+            setSelectedLead(updated);
+            setNotice(`Lead ${oldId} had moved in the sheet — found at its correct row, now ${updated.leadId}.`);
+            loadLeads(true);
             loadStats();
           }}
           onDeleted={(id, mirrorError) => {
