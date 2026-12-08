@@ -612,10 +612,22 @@ export default function LeadsPage() {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
             loadStats();
           }}
-          onDeleted={(id) => {
+          onDeleted={(id, mirrorShifted, mirrorError) => {
             setLeads((prev) => prev.filter((l) => l.leadId !== id));
             setSelectedLead(null);
-            setNotice(`Lead ${id} removed — marked Not Interested in both Lead Status and Calling Status.`);
+            if (mirrorShifted === false) {
+              setNotice(
+                mirrorError ||
+                  `Lead ${id} removed, but the portal list could not be renumbered — the Lead IDs below it may be wrong. Please tell the Team Leader.`,
+              );
+            } else {
+              setNotice(`Lead ${id} removed — marked Not Interested in both Lead Status and Calling Status.`);
+            }
+            // Instant renumber in the UI: refetch the list AND the stats
+            // now, so the rows below the deleted one show their new
+            // LEAD-<row> IDs at once instead of waiting for the 5-minute
+            // auto-refresh (or a manual Refresh).
+            loadLeads(true);
             loadStats();
           }}
         />
