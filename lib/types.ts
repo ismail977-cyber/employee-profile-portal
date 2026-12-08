@@ -109,6 +109,14 @@ export interface LeadUpdateResponse {
    *  the sheet holds the NI statuses but the portal copy may not have
    *  updated. Only set on trashed:true responses. */
   mirrorError?: string;
+  /** True when the save healed a drifted lead: the row the portal
+   *  opened no longer held this lead, so the server found it at its
+   *  correct row and saved it there. `data` then carries the NEW id
+   *  (LEAD-<found row>). */
+  healed?: boolean;
+  /** The id the portal opened, before healing moved the save to the
+   *  correct row. Only set when healed is true. */
+  oldLeadId?: string;
 }
 
 /** Response of POST /api/submit-lead (Apps Script `submitLead` action). */
