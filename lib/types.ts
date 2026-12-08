@@ -52,6 +52,10 @@ export interface Lead {
    *  the column K expiry when set, otherwise submission date + 4 days.
    *  Every successful follow-up save resets it to the save date + 4 days. */
   nextFollowUpExpiry: string;
+  /** Last mirror update (ISO, Asia/Dhaka +06:00) — the moment this lead
+   *  was last saved. The trash bin shows it as "Removed on". Empty when
+   *  the row was never mirrored with an update. */
+  updatedAt: string;
   daysOverdue: number;
   isOverdue: boolean;
   isDueToday: boolean;
@@ -89,18 +93,21 @@ export interface LeadHistoryEntry {
 export interface LeadUpdateResponse {
   ok: boolean;
   changed?: boolean;
-  /** True when the save permanently removed the lead (both statuses Not
-   *  Interested). No `data` is returned in that case. */
+  /** True when the save moved the lead to the Not Interested trash bin
+   *  (both statuses Not Interested — soft delete, the sheet row stays).
+   *  No `data` is returned in that case. */
+  trashed?: boolean;
+  /** Legacy: updateLead used to return deleted:true for a Not Interested
+   *  removal (hard row delete). It no longer does — see `trashed`. The
+   *  Team Leader's permanent-delete actions return deleted:true instead. */
   deleted?: boolean;
   leadId?: string;
   data?: Lead;
   lastSyncedAt?: string;
   error?: string;
-  /** True when a Not Interested removal also renumbered the shifted leads
-   *  in the portal mirror (false when the renumber failed — the list may
-   *  show stale LEAD-<row> IDs). Only set on deleted:true responses. */
-  mirrorShifted?: boolean;
-  /** Human-readable warning when mirrorShifted is false. */
+  /** Human-readable warning when a trash save's mirror PATCH failed —
+   *  the sheet holds the NI statuses but the portal copy may not have
+   *  updated. Only set on trashed:true responses. */
   mirrorError?: string;
 }
 
