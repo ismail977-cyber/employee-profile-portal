@@ -65,6 +65,7 @@ export default function LeadDetailDrawer({
   onClose,
   onSaved,
   onDeleted,
+  onHealed,
   readOnly,
 }: {
   leadId: string;
@@ -82,6 +83,12 @@ export default function LeadDetailDrawer({
    *  — when set the parent warns instead of silently showing the lead
    *  in the main list. */
   onDeleted: (leadId: string, mirrorError?: string) => void;
+  /** Called when a save healed a drifted lead (the row this drawer
+   *  opened no longer held it, so the server saved it at its correct
+   *  row and the lead's id changed). The parent swaps the old row for
+   *  the corrected one and refetches the list + stats at once, so no
+   *  stale row stays in the list. */
+  onHealed: (oldLeadId: string, updated: Lead) => void;
 }) {
   const [lead, setLead] = useState<Lead | null>(initialLead || null);
   const [history, setHistory] = useState<LeadHistoryEntry[]>([]);
@@ -231,6 +238,15 @@ export default function LeadDetailDrawer({
         return;
       }
       if (!json.data) throw new Error('Save succeeded but no lead was returned.');
+      // Self-healed save: the row this drawer opened no longer held
+      // the lead, so the server found it at its correct row and saved
+      // it there. The lead's id changed — surface that in the success
+      // message and let the parent swap the row + refetch, instead of
+      // leaving the stale id in the list.
+      const healed = json.healed === true && Boolean(json.oldLeadId) && json.data.leadId !== leadId;
+      const healedNote = healed
+        ? ` This lead had moved in the sheet — it is now ${json.data.leadId} (was ${json.oldLeadId}).`
+        : '';
       setLead(json.data);
       setStatus(json.data.status);
       setCallingStatus(json.data.callingStatus);
@@ -245,13 +261,14 @@ export default function LeadDetailDrawer({
             : '';
       setSaveSuccess(
         !json.changed
-          ? 'No changes to save.'
+          ? `No changes to save.${healedNote}`
           : closedLabel
-            ? `Saved to the sheet. This lead is ${closedLabel} — no further follow-up needed.`
-            : `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.`,
+            ? `Saved to the sheet. This lead is ${closedLabel} — no further follow-up needed.${healedNote}`
+            : `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.${healedNote}`,
       );
       await loadHistory();
-      onSaved(json.data);
+      if (healed && json.oldLeadId) onHealed(json.oldLeadId, json.data);
+      else onSaved(json.data);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Could not save this lead.');
     } finally {
