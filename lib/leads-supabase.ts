@@ -58,6 +58,10 @@ export interface SupabaseLeadRow {
   remarks: string | null;
   follow_up_note: string | null;
   next_follow_up_expiry: string | null;
+  /** Last mirror update (true instant, ISO). Set by the mirror PATCH on
+   *  every save. Not selected by the list/stats/dashboard queries, so
+   *  it is null there — only the trash fetch selects it. */
+  updated_at: string | null;
 }
 
 export interface SupabaseHistoryRow {
@@ -237,10 +241,28 @@ export function toLead(r: SupabaseLeadRow): Lead {
     followUpNote: r.follow_up_note ?? '',
     deadline,
     nextFollowUpExpiry: deadline,
+    // updated_at is a true instant (mirror PATCH); render it in Dhaka
+    // wall-clock like the history timestamps. '' when not selected.
+    updatedAt: r.updated_at ? dhakaIso(r.updated_at) : '',
     daysOverdue,
     isOverdue,
     isDueToday,
   };
+}
+
+/** A lead is in the Not Interested trash bin when BOTH statuses are Not
+ *  Interested. The sheet row stays — the portal only hides it from the
+ *  main views (see fetchScopedLeads). */
+export function isTrashedLead_(lead: Lead): boolean {
+  return lead.status === 'Not Interested' && lead.callingStatus === 'Not Interested';
+}
+
+/** Same check on a raw Supabase row (statuses normalized like toLead). */
+function isTrashedRow_(r: SupabaseLeadRow): boolean {
+  return (
+    normalizeLeadStatus_(r.lead_status) === 'Not Interested' &&
+    normalizeCallingStatus_(r.calling_status) === 'Not Interested'
+  );
 }
 
 export function toHistoryEntry(r: SupabaseHistoryRow): LeadHistoryEntry {
@@ -291,17 +313,47 @@ const STATS_COLUMNS =
 const DASH_COLUMNS = 'submitted_at,advisor_name,lead_status,calling_status,next_follow_up_expiry';
 
 /** All lead rows the user may see (Team Leader: all; advisor: only rows
- *  whose Advisor name matches their Employee Name, normalized). */
-async function fetchScopedLeads(user: PortalUser, columns: string): Promise<SupabaseLeadRow[]> {
+ *  whose Advisor name matches their Employee Name, normalized).
+ *  The Not Interested trash bin is a soft delete: by default both-NI
+ *  leads are EXCLUDED (they live in /leads/trash instead); pass
+ *  { trashed: true } to fetch ONLY the trashed leads. The exclusion
+ *  applies on top of role scoping, for every role including the TL's
+ *  main list — the trash bin is the only place that shows them. */
+async function fetchScopedLeads(
+  user: PortalUser,
+  columns: string,
+  opts?: { trashed?: boolean },
+): Promise<SupabaseLeadRow[]> {
   const sb = getSupabase();
   if (!sb) throw new Error('Supabase is not configured.');
   const rows = await fetchAll<SupabaseLeadRow>(async (from, to) => {
     const { data, error } = await sb.from('leads').select(columns).range(from, to);
     return { data: data as SupabaseLeadRow[] | null, error: error as { message: string } | null };
   });
-  if (user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role)) return rows;
-  const name = normName_(user.advisorName);
-  return rows.filter((r) => normName_(r.advisor_name) === name);
+  let scoped = rows;
+  if (!(user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role))) {
+    const name = normName_(user.advisorName);
+    scoped = rows.filter((r) => normName_(r.advisor_name) === name);
+  }
+  return opts?.trashed ? scoped.filter(isTrashedRow_) : scoped.filter((r) => !isTrashedRow_(r));
+}
+
+const TRASH_COLUMNS = LEAD_COLUMNS + ',updated_at';
+
+/** Trashed (both-NI) leads, newest removed first. Callers enforce the
+ *  role (Team Leader only); this only scopes rows like every other
+ *  fetch (advisor: own rows). Sorted by the last save (updated_at) —
+ *  the moment the lead was trashed. */
+export async function listTrashedLeadsFromSupabase(user: PortalUser) {
+  const rows = await fetchScopedLeads(user, TRASH_COLUMNS, { trashed: true });
+  const leads = rows.map(toLead);
+  leads.sort((a, b) => {
+    const ta = a.updatedAt || '';
+    const tb = b.updatedAt || '';
+    if (ta !== tb) return tb < ta ? -1 : 1;
+    return b.rowNumber - a.rowNumber;
+  });
+  return { ok: true, data: leads, lastSyncedAt: new Date().toISOString() };
 }
 
 function isUnassignedLead_(lead: Lead, nameSet: Set<string>): boolean {
@@ -742,6 +794,9 @@ export async function getLeadFromSupabase(
   if (!data) return { ok: false, error: 'Lead not found: ' + id };
   const lead = toLead(data as SupabaseLeadRow);
   if (lead.leadId !== id) return { ok: false, error: 'Lead not found: ' + id };
+  // Trashed leads live in the trash bin only — the detail drawer and the
+  // history API must not serve them from the main views.
+  if (isTrashedLead_(lead)) return { ok: false, error: 'Lead not found: ' + id };
   if (user.role === 'advisor' && normName_(lead.advisorName) !== normName_(user.advisorName)) {
     return { ok: false, error: 'Not authorized to view this lead' };
   }
