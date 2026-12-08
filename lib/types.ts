@@ -96,6 +96,12 @@ export interface LeadUpdateResponse {
   data?: Lead;
   lastSyncedAt?: string;
   error?: string;
+  /** True when a Not Interested removal also renumbered the shifted leads
+   *  in the portal mirror (false when the renumber failed — the list may
+   *  show stale LEAD-<row> IDs). Only set on deleted:true responses. */
+  mirrorShifted?: boolean;
+  /** Human-readable warning when mirrorShifted is false. */
+  mirrorError?: string;
 }
 
 /** Response of POST /api/submit-lead (Apps Script `submitLead` action). */
@@ -396,7 +402,7 @@ export interface KpiResponse {
 // Response of GET /api/employees/[id]/performance. `visible` is false
 // for anonymous visitors, viewers, and advisors viewing someone else's
 // profile (enforced server-side in the route — the KPI/sales figures
-// are only ever returned to the Team Leader, QA, and the employee).
+// are only ever returned to the Team Leader, reviewers, and the employee).
 export interface EmployeePerformanceResponse {
   ok: boolean;
   visible: boolean;
