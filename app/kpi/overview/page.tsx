@@ -140,6 +140,21 @@ function calendarStatusText(att: string): string {
   return 'Missing';
 }
 
+/** Sortable columns of the team summary table: advisor name and every
+ *  numeric column. The ID column is neither, so it is not sortable. */
+type TeamSortKey =
+  | 'name'
+  | 'scheduledDays'
+  | 'presentDays'
+  | 'absentDays'
+  | 'offDays'
+  | 'totalWorkingSeconds'
+  | 'totalTargetSeconds'
+  | 'totalLagSeconds'
+  | 'avgLoginRatio'
+  | 'avgLogoutRatio'
+  | 'avgAchievement';
+
 export default function PerformanceOverviewPage() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -160,6 +175,9 @@ export default function PerformanceOverviewPage() {
   const [selectedDay, setSelectedDay] = useState<PerformanceDayRow | null>(null);
   /** Note shown when a calendar day with no row is clicked. */
   const [missingNote, setMissingNote] = useState('');
+  /** Team summary sort — default name A→Z, the order the API returns. */
+  const [teamSortKey, setTeamSortKey] = useState<TeamSortKey>('name');
+  const [teamSortDir, setTeamSortDir] = useState<'asc' | 'desc'>('asc');
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -242,6 +260,33 @@ export default function PerformanceOverviewPage() {
     if (rosterFilter === 'All') return rows;
     return rows.filter((r) => r.rosterNorm === rosterFilter);
   }, [data, rosterFilter]);
+
+  /** Team summary rows, sortable by advisor name and every numeric
+   *  column. Default is name A→Z (the order the API returns). Null
+   *  ratios sort last in both directions. */
+  const sortedTeamRows = useMemo(() => {
+    const rows = [...(data?.teamRows ?? [])];
+    const dir = teamSortDir === 'desc' ? -1 : 1;
+    rows.sort((a, b) => {
+      if (teamSortKey === 'name') return dir * a.name.localeCompare(b.name);
+      const av = a[teamSortKey];
+      const bv = b[teamSortKey];
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return dir * (av - bv);
+    });
+    return rows;
+  }, [data, teamSortKey, teamSortDir]);
+
+  function toggleTeamSort(key: TeamSortKey) {
+    if (key === teamSortKey) {
+      setTeamSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setTeamSortKey(key);
+      setTeamSortDir(key === 'name' ? 'asc' : 'desc');
+    }
+  }
 
   // ---- Charts + calendar data (Raw Data values only, from the rows
   // the page already fetched — no new API fields). Every chart follows
@@ -694,22 +739,41 @@ export default function PerformanceOverviewPage() {
                   <table className="w-full min-w-[900px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                        <th scope="col" className="px-4 py-3 font-semibold">Advisor</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">ID</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Scheduled</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Present</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Absent</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">OFF</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Working Hours</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Target Hours</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Lag Hours</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Login %</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Logout %</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Achievement %</th>
+                        {(
+                          [
+                            { key: 'name', label: 'Advisor' },
+                            { key: null, label: 'ID' },
+                            { key: 'scheduledDays', label: 'Scheduled' },
+                            { key: 'presentDays', label: 'Present' },
+                            { key: 'absentDays', label: 'Absent' },
+                            { key: 'offDays', label: 'OFF' },
+                            { key: 'totalWorkingSeconds', label: 'Working Hours' },
+                            { key: 'totalTargetSeconds', label: 'Target Hours' },
+                            { key: 'totalLagSeconds', label: 'Lag Hours' },
+                            { key: 'avgLoginRatio', label: 'Login %' },
+                            { key: 'avgLogoutRatio', label: 'Logout %' },
+                            { key: 'avgAchievement', label: 'Achievement %' },
+                          ] as const
+                        ).map((col) => (
+                          <th key={col.label} scope="col" className="px-4 py-3 font-semibold">
+                            {col.key === null ? (
+                              col.label
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => toggleTeamSort(col.key)}
+                                className="font-semibold uppercase tracking-wide hover:text-slate-700"
+                              >
+                                {col.label}
+                                {teamSortKey === col.key ? (teamSortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                              </button>
+                            )}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {data.teamRows.map((a) => (
+                      {sortedTeamRows.map((a) => (
                         <tr
                           key={a.iHelpId}
                           onClick={() => {
@@ -737,8 +801,58 @@ export default function PerformanceOverviewPage() {
                 </div>
               )}
               <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
-                Click an advisor to open their daily report. Figures are Raw Data values for {data.period} — the
-                portal does not recalculate them.
+                Click an advisor to open their daily report. Click a column to sort. Figures are Raw Data values
+                for {data.period} — the portal does not recalculate them.
+              </p>
+            </section>
+          )}
+
+          {/* ---- Roster-wise — team (TL / reviewers, no advisor selected) ---- */}
+          {!isAdvisorScope && (data.rosterTeamRows?.length ?? 0) > 0 && (
+            <section aria-label="Roster-wise team summary" className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3">
+                <h2 className="text-base font-semibold text-slate-900">Roster-wise — team · {data.period}</h2>
+                <span className="text-sm text-slate-400">
+                  {data.rosterTeamRows.length} roster{data.rosterTeamRows.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[900px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                      <th scope="col" className="px-4 py-3 font-semibold">Roster</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Advisors</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Scheduled</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Present</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Absent</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">OFF</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Working Hours</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Target Hours</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Lag Hours</th>
+                      <th scope="col" className="px-4 py-3 font-semibold">Login %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rosterTeamRows.map((g) => (
+                      <tr key={g.roster} className="border-b border-slate-50 last:border-0">
+                        <td className="px-4 py-3 font-semibold text-slate-900">{g.roster}</td>
+                        <td className="px-4 py-3 text-slate-700">{g.advisorCount}</td>
+                        <td className="px-4 py-3 text-slate-700">{g.scheduledDays}</td>
+                        <td className="px-4 py-3 text-slate-700">{g.presentDays}</td>
+                        <td className="px-4 py-3 text-slate-700">{g.absentDays}</td>
+                        <td className="px-4 py-3 text-slate-700">{g.offDays}</td>
+                        <td className="px-4 py-3 font-medium text-slate-800">{formatDuration(g.totalWorkingSeconds)}</td>
+                        <td className="px-4 py-3 text-slate-700">{formatDuration(g.totalTargetSeconds)}</td>
+                        <td className="px-4 py-3 text-slate-700">{formatDuration(g.totalLagSeconds)}</td>
+                        <td className="px-4 py-3 text-slate-700">{formatRatio(g.avgLoginRatio)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
+                Grouped by the roster on each date in Raw Data (roster_norm) — never the current roster. Sorted by
+                working hours, most first.
               </p>
             </section>
           )}
