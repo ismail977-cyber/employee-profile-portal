@@ -88,8 +88,15 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'KPI Performance',
     icon: 'gauge',
-    href: '/kpi',
     roles: TEAM_REVIEWERS_ADVISOR,
+    children: [
+      // Exact: /kpi/overview starts with /kpi, so without exact both
+      // children would highlight on the overview page.
+      { label: 'KPI Performance', href: '/kpi', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+      // Performance Overview (2026-12-10): the Raw Data report,
+      // advisor-wise — same roles as KPI Performance (viewer blocked).
+      { label: 'Performance Overview', href: '/kpi/overview', roles: TEAM_REVIEWERS_ADVISOR },
+    ],
   },
   {
     label: 'Sales Performance',

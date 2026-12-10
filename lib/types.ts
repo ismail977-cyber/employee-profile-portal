@@ -413,6 +413,103 @@ export interface KpiResponse {
   error?: string;
 }
 
+// ---------- Performance Overview (KPI Performance → Performance Overview) ----------
+// One day of the "Digital Productivity Report" sheet, tab "Raw Data",
+// mirrored to Supabase public.performance_daily. Values are shown
+// exactly as in the sheet: durations are seconds, times are minutes
+// since midnight (null when the sheet cell is 'Absent' or blank),
+// ratios are 0–1 (null when blank). Nothing is recomputed from the
+// sheet — the portal only sums/averages these stored values.
+export interface PerformanceDayRow {
+  uniqueId: string;
+  /** yyyy-MM-dd (Dhaka calendar date). */
+  workDate: string;
+  iHelpId: string;
+  advisorName: string;
+  rosterRaw: string;
+  rosterNorm: string | null;
+  shiftStartMin: number | null;
+  shiftEndMin: number | null;
+  firstLoginRaw: string;
+  firstLoginMin: number | null;
+  logoutRaw: string;
+  logoutMin: number | null;
+  loginRatio: number | null;
+  logoutRatio: number | null;
+  preBreakSeconds: number;
+  meetingBreakSeconds: number;
+  shortBreakSeconds: number;
+  onlineActiveSeconds: number;
+  workingSeconds: number;
+  targetSeconds: number;
+  lagSeconds: number;
+  achievement: number | null;
+  listFlag: number | null;
+  lagCount: number | null;
+  /** Derived at sync time: 'present' | 'absent' | 'off'. */
+  attendance: string;
+  sourceRow: number | null;
+}
+
+/** Month summary, computed server-side from Raw Data columns only. */
+export interface PerformanceSummary {
+  /** Rows with a working roster (attendance present or absent). */
+  scheduledDays: number;
+  presentDays: number;
+  absentDays: number;
+  offDays: number;
+  totalWorkingSeconds: number;
+  totalTargetSeconds: number;
+  totalLagSeconds: number;
+  /** Average daily working seconds over present days; null when none. */
+  avgDailyWorkingSeconds: number | null;
+  /** Averages over rows where the value is present; null when none. */
+  avgLoginRatio: number | null;
+  avgLogoutRatio: number | null;
+  avgAchievement: number | null;
+  /** Rows counted in this summary. */
+  rowCount: number;
+}
+
+export interface PerformanceAdvisorOption {
+  iHelpId: string;
+  name: string;
+}
+
+/** One advisor's month summary (team view). */
+export interface PerformanceAdvisorSummary extends PerformanceSummary {
+  iHelpId: string;
+  name: string;
+  employeeId: string;
+  team: string;
+}
+
+export interface PerformanceOverviewData {
+  /** YYYY-MM. */
+  month: string;
+  /** e.g. 'December 2026'. */
+  period: string;
+  scope: 'team' | 'advisor';
+  /** The selected advisor (null in team scope). */
+  advisor: { iHelpId: string; name: string; employeeId: string; team: string } | null;
+  summary: PerformanceSummary;
+  /** Advisors with rows in this month (TL/reviewers only). */
+  advisors: PerformanceAdvisorOption[];
+  /** Team scope: one summary row per advisor. */
+  teamRows: PerformanceAdvisorSummary[];
+  /** Advisor scope: the daily rows, oldest first. */
+  rows: PerformanceDayRow[];
+  lastSyncedAt: string | null;
+  /** Advisors only: true when no row matches their I-help ID this month. */
+  noRow?: boolean;
+}
+
+export interface PerformanceOverviewResponse {
+  ok: boolean;
+  data?: PerformanceOverviewData;
+  error?: string;
+}
+
 // ---------- Employee profile Performance Overview ----------
 // Response of GET /api/employees/[id]/performance. `visible` is false
 // for anonymous visitors, viewers, and advisors viewing someone else's
