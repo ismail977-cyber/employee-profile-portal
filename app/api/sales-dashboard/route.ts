@@ -10,8 +10,9 @@ export const dynamic = 'force-dynamic';
  *  Requires a signed-in session. Target / Top 3 / Safe-Red counts are
  *  computed from full-team data for every role (the target is a team
  *  benchmark); revenue, units, series, breakdowns and the advisor table
- *  are scoped server-side to the signed-in advisor (Team Leader / QA /
- *  Viewer see the whole team). dateFrom/dateTo (yyyy-MM-dd) select the
+ *  show the full team for every signed-in role (TL decision 2026-12-10:
+ *  advisors see the same report as the Team Leader). dateFrom/dateTo
+ *  (yyyy-MM-dd) select the
  *  window (max 31 days); the target recomputes per range, exactly like
  *  the sheet's filtered target. All figures are real data. */
 export async function GET(req: Request) {
