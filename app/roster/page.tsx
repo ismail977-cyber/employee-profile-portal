@@ -29,7 +29,6 @@ import { roleLabel } from '@/lib/nav';
 // Roster fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
 const FETCH_TIMEOUT_MS = 15000;
-const POLL_MS = 60000;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
@@ -188,17 +187,10 @@ export default function TeamRosterPage() {
     if (sessionStatus === 'authenticated' && canView) loadRoster();
   }, [sessionStatus, canView, loadRoster]);
 
-  // Auto-poll every 60s while the page is open AND the tab is visible
-  // (a hidden tab has nothing to show; the visibility-regain refetch
-  // below catches up on return). Quiet polls never flash the loader.
-  useEffect(() => {
-    if (!canView) return;
-    const t = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      loadRoster({ quiet: true });
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [canView, loadRoster]);
+  // No auto-poll: the roster changes at most once a day, and polling every
+  // minute burned Vercel Fluid Active CPU for no benefit (removed Dec 2026
+  // usage fix). The manual Refresh button and the focus / visibility-regain
+  // refetch below keep the data fresh.
 
   // Refetch on focus / visibility regain.
   useEffect(() => {
