@@ -18,6 +18,8 @@ const MUTED = 'var(--text-muted)';
 export interface ChartPoint {
   label: string;
   value: number | null;
+  /** Optional extra note shown in the hover tooltip after the value. */
+  note?: string;
 }
 
 function niceMax(values: (number | null)[]): number {
@@ -148,6 +150,108 @@ export function LineChart({
         ) : null,
       )}
     </svg>
+  );
+}
+
+export interface MultiLineSeries {
+  label: string;
+  color: string;
+  points: ChartPoint[];
+}
+
+/** Two-or-more-series line chart (same grid/axis style as LineChart).
+ *  All series share the x labels of the first series (same days). Null
+ *  values break a series' line. Pass formatAxis to render axis ticks
+ *  (e.g. clock times) instead of plain numbers. */
+export function MultiLineChart({
+  series,
+  height = 220,
+  suffix = '',
+  formatValue,
+  formatAxis,
+}: {
+  series: MultiLineSeries[];
+  height?: number;
+  suffix?: string;
+  formatValue?: (value: number) => string;
+  formatAxis?: (value: number) => string;
+}) {
+  const W = 640;
+  const H = height;
+  const PAD = { l: 46, r: 14, t: 16, b: 32 };
+  const allValues = series.flatMap((s) => s.points.map((p) => p.value));
+  const yMax = niceMax(allValues);
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const n = Math.max(0, ...series.map((s) => s.points.length));
+  const labels = series[0]?.points.map((p) => p.label) ?? [];
+  const px = (i: number) => PAD.l + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const py = (v: number) => PAD.t + innerH - (v / yMax) * innerH;
+  const step = Math.max(1, Math.ceil(n / 8));
+  const axisLabel = (f: number) =>
+    formatAxis ? formatAxis(yMax * f) : `${(yMax * f).toLocaleString('en-GB')}${suffix}`;
+
+  const segmentsFor = (points: ChartPoint[]): string[] => {
+    const segments: string[] = [];
+    let run: number[] = [];
+    const flush = () => {
+      if (run.length === 0) return;
+      segments.push(run.map((i, j) => `${j === 0 ? 'M' : 'L'}${px(i).toFixed(1)},${py(points[i]!.value!).toFixed(1)}`).join(' '));
+      run = [];
+    };
+    points.forEach((p, i) => {
+      if (p.value === null) flush();
+      else run.push(i);
+    });
+    flush();
+    return segments;
+  };
+
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-4 px-1 text-xs text-slate-500">
+        {series.map((s) => (
+          <span key={s.label} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+            {s.label}
+          </span>
+        ))}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Multi-series line chart">
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + innerH * (1 - f)} y2={PAD.t + innerH * (1 - f)} stroke={GRID} strokeWidth={1} />
+            <text x={PAD.l - 8} y={PAD.t + innerH * (1 - f) + 4} textAnchor="end" fontSize={11} fill={MUTED}>
+              {axisLabel(f)}
+            </text>
+          </g>
+        ))}
+        {series.map((s) =>
+          segmentsFor(s.points).map((d, i) => (
+            <path key={`${s.label}-${i}`} d={d} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          )),
+        )}
+        {series.map((s) =>
+          s.points.map((p, i) =>
+            p.value === null ? null : (
+              <circle key={`${s.label}-${i}`} cx={px(i)} cy={py(p.value)} r={3.5} fill="#ffffff" stroke={s.color} strokeWidth={2}>
+                <title>
+                  {p.label} · {s.label}: {formatValue ? formatValue(p.value) : `${p.value.toLocaleString('en-GB')}${suffix}`}
+                  {p.note ? ` — ${p.note}` : ''}
+                </title>
+              </circle>
+            ),
+          ),
+        )}
+        {labels.map((label, i) =>
+          i % step === 0 || i === labels.length - 1 ? (
+            <text key={i} x={px(i)} y={H - 10} textAnchor="middle" fontSize={11} fill={MUTED}>
+              {label}
+            </text>
+          ) : null,
+        )}
+      </svg>
+    </div>
   );
 }
 
