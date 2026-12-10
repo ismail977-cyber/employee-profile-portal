@@ -346,7 +346,7 @@ export default function TeamRosterPage() {
         <p className="text-xs text-slate-400">
           Last synced: {roster?.fetchedAt ? formatDhakaDateTime(roster.fetchedAt) : '—'}
         </p>
-        <p className="text-xs text-slate-400">Auto-refreshes every 60 seconds</p>
+        <p className="text-xs text-slate-400">Refreshes when you return to the tab</p>
       </div>
     </div>
   );
