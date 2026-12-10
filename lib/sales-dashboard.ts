@@ -21,22 +21,18 @@
  *   has spelling variants: 'Lebanon Bawn' vs DB 'Lebanon Bawm',
  *   'Md.Al-amin Hossain' vs 'Md.Al-Amin Hossain').
  *
- * ROLE SCOPING (mirrors /analytics, with one deliberate, documented
- * exception): TL / viewer / reviewers (QA, trainers, Assistant Manager)
- * get full-team figures; advisors are scoped server-side to their own
- * agent_email (their signed-in Gmail).
- * EXCEPTION — the Target, the Top 3, and the Safe/Red advisor counts are
- * TEAM benchmarks computed from full-team data for EVERY role: a target
- * computed from an advisor's own single row would be 70% of their own
- * units (always "Safe") and therefore meaningless. Revenue, units,
- * daily series, category/vertical breakdowns and the advisor table ARE
- * scoped per role.
+ * ROLE SCOPING (TL decision 2026-12-10): EVERY signed-in role sees the
+ * full-team report — the same figures the Team Leader sees. Advisors
+ * used to be scoped server-side to their own agent_email; that scoping
+ * was removed so advisors see the whole team's Transaction Sales
+ * (revenue, units, daily series, breakdowns and the advisor table),
+ * exactly like the Team Leader. The Target, the Top 3, and the
+ * Safe/Red advisor counts were already team benchmarks for every role.
  */
 
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
 import { getRosterMonth } from '@/lib/roster';
-import { isReviewerRole } from '@/lib/roles';
 import {
   getPortalUser,
   normName_,
@@ -323,11 +319,10 @@ export async function salesDashboardFromSupabase(
   const redAdvisors = rows.length - safeAdvisors;
   const totalAdvisors = rows.length;
 
-  // ---- Role-scoped figures: revenue / units / series / breakdowns. ----
-  const isTeamView = user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role);
-  const scopedRows = isTeamView
-    ? txRows
-    : txRows.filter((r) => emailKey(r.agent_email) === emailKey(user.email));
+  // ---- Team figures: revenue / units / series / breakdowns. ----
+  // Every signed-in role sees the full team (TL decision 2026-12-10);
+  // advisors are no longer scoped to their own agent_email.
+  const scopedRows = txRows;
 
   let totalRevenue = 0;
   scopedRows.forEach((r) => {
@@ -372,10 +367,8 @@ export async function salesDashboardFromSupabase(
     return out;
   }
 
-  // Advisor table: full team for TL/viewer/reviewers, own row only for advisors.
-  const tableRows = isTeamView
-    ? ranked
-    : ranked.filter((r) => emailKey(r.email) === emailKey(user.email));
+  // Advisor table: the full team for every signed-in role (TL decision 2026-12-10).
+  const tableRows = ranked;
 
   return {
     ok: true,
