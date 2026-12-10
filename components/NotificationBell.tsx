@@ -11,7 +11,7 @@ import { isReviewerRole } from '@/lib/roles';
 // and advisors only; viewers never receive notifications and see nothing.
 
 const FETCH_TIMEOUT_MS = 15000;
-const POLL_MS = 60000;
+const POLL_MS = 5 * 60 * 1000;
 const DROPDOWN_LIMIT = 10;
 
 export interface BellNotification {
@@ -93,8 +93,10 @@ export default function NotificationBell() {
     }
   }, [canView, load]);
 
-  // Auto-poll every 60s while the tab is visible (same pattern as the
-  // roster page and the Live board).
+  // Auto-poll every 5 minutes while the tab is visible. (Was 60s; stretched
+  // to 5 min in Dec 2026 to cut Vercel Fluid Active CPU usage — the bell
+  // also refetches on focus / visibility regain, so new alerts still
+  // arrive promptly when the user comes back to the tab.)
   useEffect(() => {
     if (!canView) return;
     const t = setInterval(() => {
