@@ -20,6 +20,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconPercent, IconUsers } from '@/components/KpiCard';
+import { BarChart, DonutChart, HorizontalBarChart, MultiLineChart, shortDate } from '@/components/charts';
+import type { ChartPoint } from '@/components/charts';
 import { formatDhakaDateTime } from '@/lib/activity-format';
 import { isReviewerRole } from '@/lib/roles';
 import { roleLabel } from '@/lib/nav';
@@ -122,6 +124,22 @@ function attendanceLabel(att: string): string {
   return att || '—';
 }
 
+/** Calendar cell styling by attendance. Missing is deliberately
+ *  distinct (dashed, unfilled) — never confused with Absent. */
+function calendarCellClass(att: string): string {
+  if (att === 'present') return 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100';
+  if (att === 'absent') return 'border-rose-200 bg-rose-50 hover:bg-rose-100';
+  if (att === 'off') return 'border-slate-200 bg-slate-100 hover:bg-slate-200';
+  return 'border-dashed border-slate-300 bg-white hover:bg-slate-50';
+}
+
+function calendarStatusText(att: string): string {
+  if (att === 'present') return 'Present';
+  if (att === 'absent') return 'Absent';
+  if (att === 'off') return 'OFF';
+  return 'Missing';
+}
+
 export default function PerformanceOverviewPage() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -140,6 +158,8 @@ export default function PerformanceOverviewPage() {
   const [error, setError] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
   const [selectedDay, setSelectedDay] = useState<PerformanceDayRow | null>(null);
+  /** Note shown when a calendar day with no row is clicked. */
+  const [missingNote, setMissingNote] = useState('');
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/login');
@@ -170,19 +190,38 @@ export default function PerformanceOverviewPage() {
     if (sessionStatus === 'authenticated') load(false);
   }, [sessionStatus, load]);
 
+  // A calendar "no data" note belongs to the old month/advisor.
+  useEffect(() => {
+    setMissingNote('');
+  }, [month, advisorSel, rosterFilter]);
+
   const syncNow = useCallback(async () => {
     setSyncing(true);
     setSyncMsg('');
     setError('');
     try {
-      const json = (await api<{ ok: boolean; synced?: number; skipped?: number; failed?: number; error?: string }>(
-        '/api/performance-sync',
-        { method: 'POST' },
-      )) as { ok: boolean; synced?: number; skipped?: number; failed?: number; error?: string };
-      setSyncMsg(
-        `Synced: ${json.synced ?? 0} rows${json.skipped ? `, ${json.skipped} skipped` : ''}${json.failed ? `, ${json.failed} failed` : ''}.`,
-      );
+      const json = (await api<{
+        ok: boolean;
+        synced?: number;
+        skipped?: number;
+        failed?: number;
+        finishedAt?: string;
+        error?: string;
+      }>('/api/performance-sync', { method: 'POST' })) as {
+        ok: boolean;
+        synced?: number;
+        skipped?: number;
+        failed?: number;
+        finishedAt?: string;
+        error?: string;
+      };
       await load(true);
+      // Set the message AFTER load: load() clears syncMsg at the start,
+      // which is why the Phase 3 button silently returned to "Sync Now"
+      // with no confirmation even though the sync had succeeded.
+      setSyncMsg(
+        `Synced: ${json.synced ?? 0} rows${json.skipped ? `, ${json.skipped} skipped` : ''}${json.failed ? `, ${json.failed} failed` : ''}${json.finishedAt ? ` · Last synced ${formatDhakaDateTime(json.finishedAt)}` : ''}.`,
+      );
     } catch (e) {
       setError(String((e as Error)?.message || e));
     } finally {
@@ -203,6 +242,106 @@ export default function PerformanceOverviewPage() {
     if (rosterFilter === 'All') return rows;
     return rows.filter((r) => r.rosterNorm === rosterFilter);
   }, [data, rosterFilter]);
+
+  // ---- Charts + calendar data (Raw Data values only, from the rows
+  // the page already fetched — no new API fields). Every chart follows
+  // the month / advisor / roster filters via filteredRows. ----
+
+  /** Days with rows, sorted by date — the base for every chart. */
+  const chartRows = useMemo(
+    () => [...filteredRows].sort((a, b) => a.workDate.localeCompare(b.workDate)),
+    [filteredRows],
+  );
+
+  /** Seconds -> hours (charts plot hours; formatValue renders h:mm:ss). */
+  const hours_ = (seconds: number) => seconds / 3600;
+  const fmtHours_ = (h: number) => formatDuration(Math.round(h * 3600));
+  /** Minutes since midnight -> 12-hour clock (axis ticks for login/logout). */
+  const fmtClockMin_ = (m: number) => formatClock(Math.round(m), '');
+
+  /** A. Working Hours (N) vs Target Hour (O), per day with a row. */
+  const chartA = useMemo(
+    (): { working: ChartPoint[]; target: ChartPoint[] } => ({
+      working: chartRows.map((r) => ({ label: shortDate(r.workDate), value: hours_(r.workingSeconds) })),
+      target: chartRows.map((r) => ({ label: shortDate(r.workDate), value: hours_(r.targetSeconds) })),
+    }),
+    [chartRows],
+  );
+
+  /** B. First login vs roster start — only days with both. */
+  const chartB = useMemo((): { login: ChartPoint[]; start: ChartPoint[] } => {
+    const days = chartRows.filter((r) => r.firstLoginMin !== null && r.shiftStartMin !== null);
+    return {
+      login: days.map((r) => ({ label: shortDate(r.workDate), value: r.firstLoginMin as number })),
+      start: days.map((r) => ({ label: shortDate(r.workDate), value: r.shiftStartMin as number })),
+    };
+  }, [chartRows]);
+
+  /** C. Logout vs roster end — only days with both. Logout is plotted
+   *  as the clock time as stored; for night shifts (logout < login)
+   *  the tooltip notes it is the next morning. */
+  const chartC = useMemo((): { logout: ChartPoint[]; end: ChartPoint[] } => {
+    const days = chartRows.filter((r) => r.logoutMin !== null && r.shiftEndMin !== null);
+    return {
+      logout: days.map((r) => ({
+        label: shortDate(r.workDate),
+        value: r.logoutMin as number,
+        note:
+          r.firstLoginMin !== null && (r.logoutMin as number) < r.firstLoginMin ? 'next morning' : undefined,
+      })),
+      end: days.map((r) => ({ label: shortDate(r.workDate), value: r.shiftEndMin as number })),
+    };
+  }, [chartRows]);
+
+  /** D. Working hours + present/absent counts grouped by roster_norm. */
+  const chartD = useMemo(() => {
+    const groups = new Map<string, { days: number; present: number; absent: number; workingSeconds: number }>();
+    chartRows.forEach((r) => {
+      const key = r.rosterNorm || r.rosterRaw || 'No roster';
+      const g = groups.get(key) || { days: 0, present: 0, absent: 0, workingSeconds: 0 };
+      g.days += 1;
+      if (r.attendance === 'present') g.present += 1;
+      if (r.attendance === 'absent') g.absent += 1;
+      g.workingSeconds += r.workingSeconds || 0;
+      groups.set(key, g);
+    });
+    return Array.from(groups.entries())
+      .map(([roster, g]) => ({ roster, ...g }))
+      .sort((a, b) => b.workingSeconds - a.workingSeconds);
+  }, [chartRows]);
+
+  /** E. Attendance distribution for the selection. */
+  const chartE = useMemo(
+    () => ({
+      present: chartRows.filter((r) => r.attendance === 'present').length,
+      absent: chartRows.filter((r) => r.attendance === 'absent').length,
+      off: chartRows.filter((r) => r.attendance === 'off').length,
+    }),
+    [chartRows],
+  );
+
+  /** F. Month totals: Target Hours (O summed) vs Working Hours (N summed). */
+  const chartF = useMemo(
+    () => ({
+      targetHours: hours_(chartRows.reduce((s, r) => s + (r.targetSeconds || 0), 0)),
+      workingHours: hours_(chartRows.reduce((s, r) => s + (r.workingSeconds || 0), 0)),
+    }),
+    [chartRows],
+  );
+
+  /** Monthly calendar grid for the selected month (advisor context).
+   *  Uses ALL rows for the month, NOT the roster filter: a day's
+   *  attendance is a fact — filtering by roster must never turn a real
+   *  row into "Missing". */
+  const calendar = useMemo(() => {
+    const [y, m] = month.split('-').map(Number);
+    const valid = Number.isFinite(y) && Number.isFinite(m) && m >= 1 && m <= 12;
+    const daysInMonth = valid ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 0;
+    const firstWeekday = valid ? new Date(Date.UTC(y, m - 1, 1)).getUTCDay() : 0;
+    const byDate = new Map<string, PerformanceDayRow>();
+    (data?.rows ?? []).forEach((r) => byDate.set(r.workDate, r));
+    return { daysInMonth, firstWeekday, byDate };
+  }, [month, data]);
 
   const summary: PerformanceSummary | null = data?.summary ?? null;
   const isAdvisorScope = data?.scope === 'advisor';
@@ -680,6 +819,248 @@ export default function PerformanceOverviewPage() {
                 recalculate them. Dates with no row in {data.period} are not listed.
               </p>
             </section>
+          )}
+
+          {/* ---- Analytics: charts + calendar (one advisor's context) ---- */}
+          {!isAdvisorScope ? (
+            <section aria-label="Analytics" className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Charts &amp; calendar</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Select an advisor above — or click a row in the team summary — to see their working-hours and
+                login/logout trends, roster breakdown, attendance and monthly calendar.
+              </p>
+            </section>
+          ) : filteredRows.length === 0 ? (
+            <section aria-label="Analytics" className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Charts &amp; calendar</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                No data for this selection — no chart to draw. Try another month or roster.
+              </p>
+            </section>
+          ) : (
+            <>
+              {/* ---- Charts A–F (Raw Data values only) ---- */}
+              <section aria-label="Charts" className="mt-6">
+                <h2 className="text-base font-semibold text-slate-900">Analytics — {data.period}</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Charts follow the selected month, advisor and roster filter. They show Raw Data values only.
+                </p>
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Working hours vs target — daily</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Raw Data Working Hours (N) vs Target Hour (O) for each day with a row.
+                    </p>
+                    <div className="mt-3">
+                      <MultiLineChart
+                        series={[
+                          { label: 'Working Hours', color: 'var(--accent)', points: chartA.working },
+                          { label: 'Target Hour', color: '#f59e0b', points: chartA.target },
+                        ]}
+                        suffix="h"
+                        formatValue={fmtHours_}
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Login trend — actual vs roster start</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      First login time vs the day&apos;s roster start. Only days with a roster and a login.
+                    </p>
+                    <div className="mt-3">
+                      {chartB.login.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-slate-500">
+                          No login times with a roster for this selection.
+                        </p>
+                      ) : (
+                        <MultiLineChart
+                          series={[
+                            { label: 'First Login', color: 'var(--accent)', points: chartB.login },
+                            { label: 'Roster Start', color: '#f59e0b', points: chartB.start },
+                          ]}
+                          formatValue={(v) => formatClock(Math.round(v), '')}
+                          formatAxis={fmtClockMin_}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Logout trend — actual vs roster end</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Logout time vs the day&apos;s roster end. Only days with a roster and a logout. Night-shift
+                      logouts are plotted as the clock time — the tooltip says when it is the next morning.
+                    </p>
+                    <div className="mt-3">
+                      {chartC.logout.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-slate-500">
+                          No logout times with a roster for this selection.
+                        </p>
+                      ) : (
+                        <MultiLineChart
+                          series={[
+                            { label: 'Logout', color: 'var(--accent)', points: chartC.logout },
+                            { label: 'Roster End', color: '#f59e0b', points: chartC.end },
+                          ]}
+                          formatValue={(v) => formatClock(Math.round(v), '')}
+                          formatAxis={fmtClockMin_}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Roster-wise performance</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Working hours and present/absent days grouped by roster.
+                    </p>
+                    <div className="mt-3">
+                      <HorizontalBarChart
+                        points={chartD.map((g) => ({ label: g.roster, value: hours_(g.workingSeconds) }))}
+                        formatValue={fmtHours_}
+                      />
+                      <table className="mt-3 w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                            <th scope="col" className="py-2 pr-2 font-semibold">Roster</th>
+                            <th scope="col" className="py-2 pr-2 font-semibold">Days</th>
+                            <th scope="col" className="py-2 pr-2 font-semibold">Present</th>
+                            <th scope="col" className="py-2 pr-2 font-semibold">Absent</th>
+                            <th scope="col" className="py-2 font-semibold">Working Hours</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {chartD.map((g) => (
+                            <tr key={g.roster} className="border-b border-slate-50 last:border-0">
+                              <td className="py-2 pr-2 font-medium text-slate-800">{g.roster}</td>
+                              <td className="py-2 pr-2 text-slate-700">{g.days}</td>
+                              <td className="py-2 pr-2 text-slate-700">{g.present}</td>
+                              <td className="py-2 pr-2 text-slate-700">{g.absent}</td>
+                              <td className="py-2 font-medium text-slate-800">{formatDuration(g.workingSeconds)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Attendance distribution</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Present / Absent / OFF days in the selection.
+                    </p>
+                    <div className="mt-3">
+                      <DonutChart
+                        centerLabel="days"
+                        segments={[
+                          { label: 'Present', value: chartE.present, color: '#10b981' },
+                          { label: 'Absent', value: chartE.absent, color: '#f43f5e' },
+                          { label: 'OFF', value: chartE.off, color: '#94a3b8' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Scheduled vs actual — month total</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Target Hours (O summed) vs Working Hours (N summed) for the selection.
+                    </p>
+                    <div className="mt-3">
+                      <BarChart
+                        points={[
+                          { label: 'Scheduled (Target)', value: chartF.targetHours },
+                          { label: 'Working (Actual)', value: chartF.workingHours },
+                        ]}
+                        suffix="h"
+                        formatValue={fmtHours_}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* ---- Monthly calendar ---- */}
+              <section aria-label="Monthly calendar" className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 px-4 py-3">
+                  <h2 className="text-base font-semibold text-slate-900">Monthly calendar — {data.period}</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Click a day to see its details. The calendar shows every row for the month, regardless of the
+                    roster filter — a day with no row is Missing, never Absent.
+                  </p>
+                </div>
+                <div className="px-4 py-4">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-400">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                      <div key={d} className="py-1">
+                        {d}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1 grid grid-cols-7 gap-1.5">
+                    {Array.from({ length: calendar.firstWeekday }).map((_, i) => (
+                      <div key={`blank-${i}`} />
+                    ))}
+                    {Array.from({ length: calendar.daysInMonth }).map((_, i) => {
+                      const day = i + 1;
+                      const iso = `${month}-${String(day).padStart(2, '0')}`;
+                      const row = calendar.byDate.get(iso);
+                      const att = row?.attendance ?? 'missing';
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          onClick={() => {
+                            if (row) {
+                              setSelectedDay(row);
+                              setMissingNote('');
+                            } else {
+                              setSelectedDay(null);
+                              setMissingNote(
+                                `No Raw Data row for ${formatDateShort(iso)} — the sheet has no record for this date.`,
+                              );
+                            }
+                          }}
+                          className={`flex min-h-[56px] flex-col items-start rounded-lg border px-2 py-1.5 text-left focus:outline-none focus:ring-2 focus:ring-brand-600 ${calendarCellClass(att)}`}
+                        >
+                          <span className="text-sm font-semibold text-slate-900">{day}</span>
+                          <span className="text-[11px] leading-tight text-slate-600">{calendarStatusText(att)}</span>
+                          {row && att === 'present' && (
+                            <span className="text-[11px] leading-tight text-slate-500">
+                              {formatDuration(row.workingSeconds)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {missingNote && (
+                    <div className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                      <span>{missingNote}</span>
+                      <button
+                        type="button"
+                        onClick={() => setMissingNote('')}
+                        aria-label="Dismiss"
+                        className="font-semibold text-slate-500 hover:text-slate-800"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Present
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Absent
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-400" /> OFF
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full border border-dashed border-slate-400 bg-white" />{' '}
+                      Missing — no row
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </>
           )}
         </>
       )}
