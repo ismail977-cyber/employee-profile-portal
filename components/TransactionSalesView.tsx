@@ -17,8 +17,9 @@ import { roleLabel } from '@/lib/nav';
 // with no sales show 0 units, Red Zone. All figures are real data;
 // nothing is hardcoded. Target / Top 3 / Safe-Red counts are team
 // benchmarks (full-team data for every role); revenue, units and the
-// advisor table are scoped per role server-side (see
-// lib/sales-dashboard.ts).
+// advisor table show the full team for every signed-in role
+// (TL decision 2026-12-10 — advisors see the same report as the TL;
+// see lib/sales-dashboard.ts).
 
 type TxRange = 'today' | '7d' | '30d' | 'month' | 'custom';
 
@@ -168,7 +169,6 @@ export default function TransactionSalesView() {
     );
   }
 
-  const canSeeTeam = role === 'team-leader' || role === 'viewer' || isReviewerRole(role);
   const isTeamLeader = role === 'team-leader';
   const todayIso = isoLocal(new Date());
   const todayPoint = data?.series.find((d) => d.date === todayIso);
@@ -185,12 +185,10 @@ export default function TransactionSalesView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            {canSeeTeam ? 'Transaction Sales' : 'My Transaction Sales'}
+            Transaction Sales
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {canSeeTeam
-              ? 'Actual sales transactions · Raw Sales sheet mirrored to Supabase'
-              : 'Your actual sales transactions · Raw Sales sheet mirrored to Supabase'}
+            Actual sales transactions · Raw Sales sheet mirrored to Supabase
           </p>
           <p className="mt-1 text-sm text-slate-500">
             Signed in as <span className="font-medium text-slate-700">{session.user?.email}</span>{' '}
@@ -477,9 +475,7 @@ export default function TransactionSalesView() {
               <section className="mt-8">
                 <h2 className="text-lg font-semibold text-slate-900">Advisor-wise Sales Performance</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  {canSeeTeam
-                    ? `${data.advisors.length} advisors · Sorted by revenue (like the sheet) · Click a column to sort · Zone is units vs target ${data.target}`
-                    : 'Your sales vs the team target — target is a team benchmark, so it is the same for everyone.'}
+                  {`${data.advisors.length} advisors · Sorted by revenue (like the sheet) · Click a column to sort · Zone is units vs target ${data.target}`}
                 </p>
                 <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                   <table className="w-full min-w-[720px] text-left text-sm">
