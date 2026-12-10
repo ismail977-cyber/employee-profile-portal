@@ -279,10 +279,12 @@ export default function LeadsPage() {
     if (sessionStatus === 'authenticated') loadAll(false);
   }, [loadAll, sessionStatus]);
 
-  // Auto-refresh every 5 minutes.
+  // Auto-refresh every 10 minutes. (Was 5 min; stretched to 10 min in
+  // Dec 2026 to cut Vercel Fluid Active CPU usage — each refresh calls
+  // /api/leads + /api/leadstats. Manual Refresh still reloads instantly.)
   useEffect(() => {
     if (sessionStatus !== 'authenticated') return;
-    const t = setInterval(() => loadAll(true), 5 * 60 * 1000);
+    const t = setInterval(() => loadAll(true), 10 * 60 * 1000);
     return () => clearInterval(t);
   }, [loadAll, sessionStatus]);
 
