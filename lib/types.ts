@@ -484,6 +484,25 @@ export interface PerformanceAdvisorSummary extends PerformanceSummary {
   team: string;
 }
 
+/** One roster's month summary across the whole team (team view).
+ *  Grouped by the per-date roster from Raw Data (roster_norm) — never
+ *  the current roster. 'OFF' is a group of its own. */
+export interface PerformanceRosterTeamSummary {
+  /** Normalised roster string, e.g. '14:00-23:00' or 'OFF'. */
+  roster: string;
+  /** Distinct advisors with at least one row on this roster this month. */
+  advisorCount: number;
+  scheduledDays: number;
+  presentDays: number;
+  absentDays: number;
+  offDays: number;
+  totalWorkingSeconds: number;
+  totalTargetSeconds: number;
+  totalLagSeconds: number;
+  /** Average of Raw Data Login ratio (H) over rows that have one; null when none. */
+  avgLoginRatio: number | null;
+}
+
 export interface PerformanceOverviewData {
   /** YYYY-MM. */
   month: string;
@@ -497,6 +516,9 @@ export interface PerformanceOverviewData {
   advisors: PerformanceAdvisorOption[];
   /** Team scope: one summary row per advisor. */
   teamRows: PerformanceAdvisorSummary[];
+  /** Team scope: one summary row per roster in the month (per-date
+   *  roster from Raw Data). Empty in advisor scope. */
+  rosterTeamRows: PerformanceRosterTeamSummary[];
   /** Advisor scope: the daily rows, oldest first. */
   rows: PerformanceDayRow[];
   lastSyncedAt: string | null;

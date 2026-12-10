@@ -23,6 +23,7 @@ import type {
   PerformanceAdvisorSummary,
   PerformanceDayRow,
   PerformanceOverviewData,
+  PerformanceRosterTeamSummary,
   PerformanceSummary,
 } from '@/lib/types';
 
@@ -274,6 +275,57 @@ export function summarizePerformanceRows(rows: PerformanceDayRow[]): Performance
   };
 }
 
+/** Team roster-wise summary: one row per roster_norm in the month,
+ *  across all advisors. Uses the per-date roster from Raw Data
+ *  (roster_norm), never the current roster. 'OFF' is a group of its
+ *  own; rows with no roster at all group under 'No roster'. Sorted by
+ *  working hours desc (the roster carrying the most hours first). */
+export function summarizeRosterTeamRows(rows: PerformanceDayRow[]): PerformanceRosterTeamSummary[] {
+  const groups = new Map<
+    string,
+    {
+      advisors: Set<string>;
+      present: number;
+      absent: number;
+      off: number;
+      working: number;
+      target: number;
+      lag: number;
+      login: (number | null)[];
+    }
+  >();
+  rows.forEach((r) => {
+    const key = r.rosterNorm || r.rosterRaw || 'No roster';
+    let g = groups.get(key);
+    if (!g) {
+      g = { advisors: new Set(), present: 0, absent: 0, off: 0, working: 0, target: 0, lag: 0, login: [] };
+      groups.set(key, g);
+    }
+    g.advisors.add(r.iHelpId);
+    if (r.attendance === 'present') g.present += 1;
+    else if (r.attendance === 'absent') g.absent += 1;
+    else if (r.attendance === 'off') g.off += 1;
+    g.working += r.workingSeconds || 0;
+    g.target += r.targetSeconds || 0;
+    g.lag += r.lagSeconds || 0;
+    g.login.push(r.loginRatio);
+  });
+  return Array.from(groups.entries())
+    .map(([roster, g]) => ({
+      roster,
+      advisorCount: g.advisors.size,
+      scheduledDays: g.present + g.absent,
+      presentDays: g.present,
+      absentDays: g.absent,
+      offDays: g.off,
+      totalWorkingSeconds: g.working,
+      totalTargetSeconds: g.target,
+      totalLagSeconds: g.lag,
+      avgLoginRatio: avgOrNull_(g.login),
+    }))
+    .sort((a, b) => b.totalWorkingSeconds - a.totalWorkingSeconds || a.roster.localeCompare(b.roster));
+}
+
 /**
  * The Performance Overview data for one month.
  *
@@ -333,6 +385,7 @@ export async function getPerformanceOverview(
       summary: summarizePerformanceRows(rows),
       advisors: [],
       teamRows: [],
+      rosterTeamRows: [],
       rows,
       lastSyncedAt,
       noRow: rows.length === 0,
@@ -370,6 +423,7 @@ export async function getPerformanceOverview(
     summary: summarizePerformanceRows(allRows),
     advisors,
     teamRows,
+    rosterTeamRows: summarizeRosterTeamRows(allRows),
     rows: [],
     lastSyncedAt,
   };
