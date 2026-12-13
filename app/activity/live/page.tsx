@@ -612,13 +612,13 @@ export default function LiveTeamDashboardPage() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name or TE id…"
           aria-label="Search advisors"
-          className="w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 sm:w-56"
         />
         <Select
           value={activityFilter}
           onChange={(e) => setActivityFilter(e.target.value)}
           aria-label="Filter by activity"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 sm:w-64"
         >
           <option value="">All activities</option>
           {categories.map((c) => (
@@ -631,7 +631,7 @@ export default function LiveTeamDashboardPage() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
           aria-label="Filter by status"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 sm:w-52"
         >
           <option value="all">All statuses</option>
           <option value="active">Active</option>
@@ -642,7 +642,7 @@ export default function LiveTeamDashboardPage() {
           value={sort}
           onChange={(e) => setSort(e.target.value as SortId)}
           aria-label="Sort advisors"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 sm:w-96"
         >
           <option value="duration">Sort: Active first, then duration</option>
           <option value="name">Sort: Name A–Z</option>
