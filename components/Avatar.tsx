@@ -60,5 +60,7 @@ function toDirectImageUrl(url?: string): string {
   if (lh3) return `https://lh3.googleusercontent.com/d/${lh3[1]}=w400`;
   // Only keep values that are already a direct http(s) image URL.
   if (/^https?:\/\/.+\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(s)) return s;
+  // Supabase Storage public URLs (portal photo uploads, 2026-12-13).
+  if (/^https?:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(s)) return s;
   return '';
 }

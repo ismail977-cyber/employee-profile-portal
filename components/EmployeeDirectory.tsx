@@ -5,10 +5,14 @@
 // employees…" flash, and the nav is usable from the first moment.
 // Refresh (bypassCache) and the 5-minute auto-refresh still fetch via
 // /api/employees exactly as before, as does a sort change.
+// Profiles live in Supabase since 2026-12-13; the Team Leader creates
+// them here (+ Add Employee) and edits them on the profile page.
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import EmployeeCard from '@/components/EmployeeCard';
+import EmployeeForm from '@/components/EmployeeForm';
 import { DESIGNATIONS, type Employee, type EmployeesResponse } from '@/lib/types';
 
 type SortKey = 'name_asc' | 'name_desc' | 'id_asc' | 'joining_new' | 'joining_old';
@@ -36,6 +40,11 @@ export default function EmployeeDirectory({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(initialError);
   const [lastSyncedAt, setLastSyncedAt] = useState(initialLastSyncedAt);
+
+  const { data: session } = useSession();
+  const isTeamLeader = session?.user?.role === 'team-leader';
+  const [addOpen, setAddOpen] = useState(false);
+  const [savedNote, setSavedNote] = useState('');
 
   const [search, setSearch] = useState('');
   const [designation, setDesignation] = useState('');
@@ -105,24 +114,44 @@ export default function EmployeeDirectory({
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Employee Profile</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {total ? `${total} advisors` : 'Customer Experience Digital Team'} · Live data from Google Sheets
+            {total ? `${total} advisors` : 'Customer Experience Digital Team'} · Managed in the portal
           </p>
         </div>
         <div className="flex items-center gap-3">
           {lastSyncedAt && (
             <span className="text-xs text-slate-500">
-              Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
+              Last updated: {new Date(lastSyncedAt).toLocaleString('en-GB')}
             </span>
           )}
           <button
             onClick={() => load(true)}
             disabled={refreshing}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
+          {isTeamLeader && (
+            <button
+              onClick={() => {
+                setSavedNote('');
+                setAddOpen(true);
+              }}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              + Add Employee
+            </button>
+          )}
         </div>
       </div>
+
+      {savedNote && (
+        <div
+          role="status"
+          className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
+          {savedNote}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -210,6 +239,21 @@ export default function EmployeeDirectory({
             ))}
           </div>
         </>
+      )}
+
+      {addOpen && (
+        <EmployeeForm
+          employee={null}
+          teams={teams}
+          onClose={() => setAddOpen(false)}
+          onSaved={(created) => {
+            setAddOpen(false);
+            setSavedNote(
+              `${created.employeeName} (${created.employeeId}) created. The profile is live in the directory.`,
+            );
+            load(true);
+          }}
+        />
       )}
     </div>
   );
