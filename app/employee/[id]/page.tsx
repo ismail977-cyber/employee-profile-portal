@@ -23,7 +23,9 @@ import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Avatar from '@/components/Avatar';
+import EditEmployeeButton from '@/components/EditEmployeeButton';
 import { getPortalUser } from '@/lib/leads-supabase';
+import { employeesMeta } from '@/lib/employees-db';
 import { fetchEmployeeById, getEmployeePerformance } from '@/lib/employee-performance';
 import { formatDate, type Employee, type EmployeePerformanceResponse } from '@/lib/types';
 
@@ -55,21 +57,24 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
   const email = session?.user?.email?.trim().toLowerCase() || '';
 
   let employee: Employee | null = null;
-  let lastSyncedAt = '';
   let error = '';
   let perf: EmployeePerformanceResponse | null = null;
   let perfError = '';
+  let isTeamLeader = false;
+  let teams: string[] = [];
   try {
     // Employee + viewer identity are independent — fetch in parallel.
     // (Previously the client fetched the employee, then fetched
     // performance after mount, and the route re-fetched the employee
     // and ran every source sequentially.)
-    const [employeeRes, portalUser] = await Promise.all([
+    const [employeeRes, portalUser, meta] = await Promise.all([
       fetchEmployeeById(id),
       email ? getPortalUser(email).catch(() => null) : Promise.resolve(null),
+      employeesMeta().catch(() => null),
     ]);
     employee = employeeRes.employee;
-    lastSyncedAt = employeeRes.lastSyncedAt;
+    isTeamLeader = portalUser?.role === 'team-leader';
+    teams = meta?.teams || [];
     if (!employee) {
       error = `Employee not found: ${id}`;
     } else {
@@ -105,6 +110,7 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
     ['Employment status', employee.employmentStatus],
     ['Reporting manager', employee.reportingManager],
     ['Blood group', employee.bloodGroup],
+    ['I-help ID', employee.iHelpId],
   ];
 
   const kpi = perf?.visible ? perf.kpi ?? null : null;
@@ -115,17 +121,20 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
       <Link href="/" className="text-sm font-medium text-brand-600 hover:underline">← Back to directory</Link>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center gap-5">
-          <Avatar name={employee.employeeName} photoUrl={employee.photoUrl} size="lg" />
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">{employee.employeeName}</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {employee.employeeId} · {employee.designation} · {employee.teamName}
-            </p>
-            <span className="mt-2 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-              {employee.employmentStatus}
-            </span>
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="flex flex-wrap items-center gap-5">
+            <Avatar name={employee.employeeName} photoUrl={employee.photoUrl} size="lg" />
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">{employee.employeeName}</h1>
+              <p className="mt-1 text-sm text-slate-500">
+                {employee.employeeId} · {employee.designation} · {employee.teamName}
+              </p>
+              <span className="mt-2 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                {employee.employmentStatus}
+              </span>
+            </div>
           </div>
+          {isTeamLeader && <EditEmployeeButton employee={employee} teams={teams} />}
         </div>
 
         <h2 className="mt-8 text-lg font-semibold text-slate-900">Personal &amp; Employment Information</h2>
@@ -251,11 +260,6 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
           </div>
         )}
 
-        {lastSyncedAt && (
-          <p className="mt-6 text-xs text-slate-400">
-            Last synced: {new Date(lastSyncedAt).toLocaleString('en-GB')}
-          </p>
-        )}
       </div>
     </div>
   );
