@@ -19,7 +19,7 @@
 import { getPortalUser, type PortalUser } from '@/lib/leads-supabase';
 import { getKpi } from '@/lib/kpi';
 import { salesDashboardFromSupabase } from '@/lib/sales-dashboard';
-import { callAppsScript } from '@/lib/appscript';
+import { getEmployeeById } from '@/lib/employees-db';
 import { isReviewerRole } from '@/lib/roles';
 import type {
   Employee,
@@ -32,19 +32,16 @@ function emailKey(v: string | null | undefined): string {
   return String(v || '').trim().toLowerCase();
 }
 
-/** Load one employee record (Apps Script `employee` action) + the
- *  "Last synced" timestamp the action returns. Returns null employee
- *  when the employee does not exist; throws only when Apps Script
- *  cannot be reached at all. */
+/** Load one employee record from Supabase public.employees (Employee
+ *  Profile moved into the portal 2026-12-13). Returns null employee
+ *  when the employee does not exist. lastSyncedAt is kept for the page
+ *  contract and is now always '' — profiles are live in the portal,
+ *  there is no sheet sync to report. */
 export async function fetchEmployeeById(
   id: string,
 ): Promise<{ employee: Employee | null; lastSyncedAt: string }> {
-  const { json } = await callAppsScript({ action: 'employee', id });
-  const data = json as { ok?: boolean; data?: Employee; lastSyncedAt?: string };
-  return {
-    employee: data?.ok && data.data ? data.data : null,
-    lastSyncedAt: typeof data?.lastSyncedAt === 'string' ? data.lastSyncedAt : '',
-  };
+  const employee = await getEmployeeById(id);
+  return { employee, lastSyncedAt: '' };
 }
 
 /** Visibility gate (server-side — hiding in the UI is not security).
