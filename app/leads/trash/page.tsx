@@ -81,7 +81,7 @@ export default function TrashPage() {
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error || `Delete failed (HTTP ${res.status}).`);
       setLeads((prev) => prev.filter((l) => l.leadId !== id));
-      setNotice(`Trashed lead ${id} permanently deleted from the sheet and the portal.`);
+      setNotice(`Trashed lead ${id} permanently deleted.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete this lead.');
     } finally {
@@ -140,7 +140,7 @@ export default function TrashPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Not Interested Leads</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Leads removed with Not Interested land here. Their sheet rows stay until you permanently delete them —
+            Leads removed with Not Interested land here. They stay here until you permanently delete them —
             only you can see this trash bin, advisors no longer see these leads. Delete them permanently, one by one
             or all at once.
           </p>
