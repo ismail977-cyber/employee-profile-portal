@@ -1,8 +1,8 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { callAppsScript } from '@/lib/appscript';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { getPortalUser, listTrashedLeadsFromSupabase } from '@/lib/leads-supabase';
+import { deleteAllTrashedLeadsInSupabase } from '@/lib/leads-write';
 import type { PortalUser } from '@/lib/leads-supabase';
 
 export const dynamic = 'force-dynamic';
@@ -40,17 +40,17 @@ export async function GET() {
 }
 
 /** DELETE /api/leads/trash — Team Leader only. Permanently deletes ALL
- *  trashed leads via the Apps Script `deleteAllTrashedLeads` action:
- *  the sheet rows are deleted bottom-up and the portal mirror is
- *  renumbered. Returns how many were removed. */
+ *  trashed leads from Supabase (full Supabase migration Phase 2,
+ *  2026-12-13; the sheet is no longer written and lead numbers never
+ *  renumber). Returns how many were removed. */
 export async function DELETE() {
   const userOrDenied = await requireTeamLeader();
   if (userOrDenied instanceof Response) return userOrDenied;
-  const user = userOrDenied;
   const session = await getServerSession(authOptions);
-  const appsParams: Record<string, string> = { action: 'deleteAllTrashedLeads', userEmail: user.email };
-  const userName = session?.user?.name;
-  if (userName) appsParams.userName = userName;
-  const { status, json } = await callAppsScript(appsParams);
-  return Response.json(json, { status });
+  try {
+    const result = await deleteAllTrashedLeadsInSupabase(userOrDenied, session?.user?.name || '');
+    return Response.json(result);
+  } catch (err) {
+    return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });
+  }
 }
