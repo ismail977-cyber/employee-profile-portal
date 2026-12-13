@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker, Input, Select } from '@/components/ui';
 // Add / Edit Employee Profile slide-out form (Team Leader only — the
 // button that opens it is TL-only and the API re-checks server-side).
 // Employee Profile moved into the portal 2026-12-13: profiles live in
@@ -258,7 +259,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
 
             {field(
               'Employee ID *',
-              <input
+              <Input
                 type="text"
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value.toUpperCase())}
@@ -273,7 +274,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
 
             {field(
               'Full name *',
-              <input
+              <Input
                 type="text"
                 value={employeeName}
                 onChange={(e) => setEmployeeName(e.target.value)}
@@ -288,7 +289,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
             <div className="grid grid-cols-2 gap-3">
               {field(
                 'Designation *',
-                <select
+                <Select
                   value={designation}
                   onChange={(e) => setDesignation(e.target.value)}
                   disabled={submitting}
@@ -299,11 +300,11 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
                       {d}
                     </option>
                   ))}
-                </select>,
+                </Select>,
               )}
               {field(
                 'Employment status *',
-                <select
+                <Select
                   value={employmentStatus}
                   onChange={(e) => setEmploymentStatus(e.target.value)}
                   disabled={submitting}
@@ -311,13 +312,13 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
                 >
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
-                </select>,
+                </Select>,
               )}
             </div>
 
             {field(
               'Email address *',
-              <input
+              <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -333,7 +334,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
             <div className="grid grid-cols-2 gap-3">
               {field(
                 'Contact number',
-                <input
+                <Input
                   type="tel"
                   value={contactNumber}
                   onChange={(e) => setContactNumber(e.target.value)}
@@ -345,7 +346,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
               )}
               {field(
                 'I-help ID',
-                <input
+                <Input
                   type="text"
                   inputMode="numeric"
                   value={iHelpId}
@@ -364,7 +365,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
               {field(
                 'Team',
                 <>
-                  <input
+                  <Input
                     type="text"
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
@@ -383,7 +384,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
               )}
               {field(
                 'Blood group',
-                <select
+                <Select
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value)}
                   disabled={submitting}
@@ -395,15 +396,14 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
                       {b}
                     </option>
                   ))}
-                </select>,
+                </Select>,
               )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               {field(
                 'Joining date',
-                <input
-                  type="date"
+                <DatePicker
                   value={joiningDate}
                   onChange={(e) => setJoiningDate(e.target.value)}
                   disabled={submitting}
@@ -416,7 +416,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
               )}
               {field(
                 'Reporting manager',
-                <input
+                <Input
                   type="text"
                   value={reportingManager}
                   onChange={(e) => setReportingManager(e.target.value)}

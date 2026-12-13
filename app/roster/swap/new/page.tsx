@@ -8,6 +8,7 @@
 // edit them. Spelling note: the sheet value is "Regine".
 'use client';
 
+import { DatePicker, Select, Textarea } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -318,8 +319,7 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Effective Date <span className="text-red-600">*</span>
             </span>
-            <input
-              type="date"
+            <DatePicker
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
               aria-label="Swap Effective Date"
@@ -334,7 +334,7 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Partner <span className="text-red-600">*</span>
             </span>
-            <select
+            <Select
               value={partnerIHelpId}
               onChange={(e) => setPartnerIHelpId(e.target.value)}
               disabled={ownLoading || !grid}
@@ -347,7 +347,7 @@ export default function NewSwapRequestPage() {
                   {a.name} ({a.iHelpId || 'no I-help ID'}){a.designation ? ` — ${a.designation}` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           {/* (3) Read-only current shifts */}
@@ -385,7 +385,7 @@ export default function NewSwapRequestPage() {
               <span className="text-xs font-medium text-slate-500">
                 Your proposed shift <span className="text-red-600">*</span>
               </span>
-              <select
+              <Select
                 value={requesterProposed}
                 onChange={(e) => setRequesterProposed(e.target.value)}
                 disabled={!partnerRow}
@@ -396,14 +396,14 @@ export default function NewSwapRequestPage() {
                 {proposedOptions.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </Select>
               <span className="mt-1 block text-xs text-slate-400">Prefilled with your partner’s current shift.</span>
             </label>
             <label className="block">
               <span className="text-xs font-medium text-slate-500">
                 Partner’s proposed shift <span className="text-red-600">*</span>
               </span>
-              <select
+              <Select
                 value={partnerProposed}
                 onChange={(e) => setPartnerProposed(e.target.value)}
                 disabled={!partnerRow}
@@ -414,7 +414,7 @@ export default function NewSwapRequestPage() {
                 {proposedOptions.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </Select>
               <span className="mt-1 block text-xs text-slate-400">Prefilled with your current shift.</span>
             </label>
           </div>
@@ -424,7 +424,7 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Reason <span className="text-red-600">*</span> ({reason.length}/1000)
             </span>
-            <textarea
+            <Textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={1000}
@@ -436,7 +436,7 @@ export default function NewSwapRequestPage() {
           </label>
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Additional Remarks (optional, {remarks.length}/1000)</span>
-            <textarea
+            <Textarea
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               maxLength={1000}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   formatDate,
@@ -360,7 +361,7 @@ export default function LeadDetailDrawer({
                 <h3 className="text-sm font-semibold text-slate-900">{readOnly ? 'Follow-up details' : 'Update follow-up'}</h3>
                 <label className="block">
                   <span className="text-xs font-medium text-slate-500">Lead Status</span>
-                  <select
+                  <Select
                     value={status}
                     disabled={saving || readOnly}
                     onChange={(e) => {
@@ -384,11 +385,11 @@ export default function LeadDetailDrawer({
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-slate-500">Calling Status</span>
-                  <select
+                  <Select
                     value={callingStatus}
                     disabled={saving || readOnly}
                     onChange={(e) => {
@@ -407,11 +408,11 @@ export default function LeadDetailDrawer({
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-slate-500">Remarks</span>
-                  <textarea
+                  <Textarea
                     value={remarks}
                     rows={3}
                     disabled={saving || readOnly}
@@ -425,7 +426,7 @@ export default function LeadDetailDrawer({
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-slate-500">Follow-up Calls Note</span>
-                  <textarea
+                  <Textarea
                     value={followUpNote}
                     rows={3}
                     disabled={saving || readOnly}

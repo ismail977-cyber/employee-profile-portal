@@ -17,6 +17,7 @@
 
 'use client';
 
+import { DatePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -464,8 +465,7 @@ export default function LiveTeamDashboardPage() {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Date
-          <input
-            type="date"
+          <DatePicker
             value={date}
             max={todayIso}
             onChange={(e) => {
@@ -606,7 +606,7 @@ export default function LiveTeamDashboardPage() {
 
       {/* ---- Filters ---- */}
       <div className="mt-8 flex flex-wrap items-center gap-2">
-        <input
+        <Input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -614,7 +614,7 @@ export default function LiveTeamDashboardPage() {
           aria-label="Search advisors"
           className="w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
         />
-        <select
+        <Select
           value={activityFilter}
           onChange={(e) => setActivityFilter(e.target.value)}
           aria-label="Filter by activity"
@@ -626,8 +626,8 @@ export default function LiveTeamDashboardPage() {
               {c.name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
           aria-label="Filter by status"
@@ -637,8 +637,8 @@ export default function LiveTeamDashboardPage() {
           <option value="active">Active</option>
           <option value="tracked">Tracked today</option>
           <option value="none">No Activity</option>
-        </select>
-        <select
+        </Select>
+        <Select
           value={sort}
           onChange={(e) => setSort(e.target.value as SortId)}
           aria-label="Sort advisors"
@@ -646,7 +646,7 @@ export default function LiveTeamDashboardPage() {
         >
           <option value="duration">Sort: Active first, then duration</option>
           <option value="name">Sort: Name A–Z</option>
-        </select>
+        </Select>
         <span className="text-sm text-slate-500">
           {filteredAdvisors.length} of {rosterSize} advisors
         </span>
@@ -778,8 +778,7 @@ export default function LiveTeamDashboardPage() {
           ))}
           {range === 'custom' && (
             <span className="flex items-center gap-2">
-              <input
-                type="date"
+              <DatePicker
                 value={customFrom}
                 max={todayIso}
                 onChange={(e) => setCustomFrom(e.target.value)}
@@ -787,8 +786,7 @@ export default function LiveTeamDashboardPage() {
                 className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
               />
               <span className="text-slate-400">to</span>
-              <input
-                type="date"
+              <DatePicker
                 value={customTo}
                 max={todayIso}
                 onChange={(e) => setCustomTo(e.target.value)}

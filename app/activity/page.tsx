@@ -5,6 +5,7 @@
 // Dashboard; viewers see a role notice. No fake controls anywhere.
 'use client';
 
+import { DatePicker, DateTimePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -703,7 +704,7 @@ export default function ActivityPage() {
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Activity</span>
-              <select
+              <Select
                 value={manualActivityId}
                 onChange={(e) => setManualActivityId(e.target.value)}
                 aria-label="Manual entry activity"
@@ -715,25 +716,23 @@ export default function ActivityPage() {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Start date &amp; time</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 value={manualStart}
                 onChange={(e) => setManualStart(e.target.value)}
-                aria-label="Manual entry start"
+                ariaLabel="Manual entry start"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
               />
             </label>
             <label className="block">
               <span className="text-xs font-medium text-slate-500">End date &amp; time</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 value={manualEnd}
                 onChange={(e) => setManualEnd(e.target.value)}
-                aria-label="Manual entry end"
+                ariaLabel="Manual entry end"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
               />
             </label>
@@ -946,8 +945,7 @@ export default function ActivityPage() {
           ))}
           {range === 'custom' && (
             <span className="flex items-center gap-2">
-              <input
-                type="date"
+              <DatePicker
                 value={customFrom}
                 max={dhakaTodayIso()}
                 onChange={(e) => setCustomFrom(e.target.value)}
@@ -955,8 +953,7 @@ export default function ActivityPage() {
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
               />
               <span className="text-sm text-slate-400">to</span>
-              <input
-                type="date"
+              <DatePicker
                 value={customTo}
                 max={dhakaTodayIso()}
                 onChange={(e) => setCustomTo(e.target.value)}
@@ -1072,7 +1069,7 @@ export default function ActivityPage() {
         <h2 className="text-lg font-semibold text-slate-900">Activity History</h2>
         <p className="mt-0.5 text-sm text-slate-500">All your past activities — newest first.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <input
+          <Input
             type="search"
             value={histSearchInput}
             onChange={(e) => setHistSearchInput(e.target.value)}
@@ -1080,7 +1077,7 @@ export default function ActivityPage() {
             aria-label="Search activity history"
             className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none"
           />
-          <select
+          <Select
             value={histActivityId}
             onChange={(e) => {
               setHistActivityId(e.target.value);
@@ -1095,9 +1092,8 @@ export default function ActivityPage() {
                 {c.name}
               </option>
             ))}
-          </select>
-          <input
-            type="date"
+          </Select>
+          <DatePicker
             value={histFrom}
             max={dhakaTodayIso()}
             onChange={(e) => {
@@ -1108,8 +1104,7 @@ export default function ActivityPage() {
             className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
           />
           <span className="text-sm text-slate-400">to</span>
-          <input
-            type="date"
+          <DatePicker
             value={histTo}
             max={dhakaTodayIso()}
             onChange={(e) => {
@@ -1229,7 +1224,7 @@ export default function ActivityPage() {
           Time corrections you asked the Team Leader to review — newest first.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={reconStatusFilter}
             onChange={(e) => {
               setReconStatusFilter(e.target.value);
@@ -1242,7 +1237,7 @@ export default function ActivityPage() {
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
-          </select>
+          </Select>
           <span className="text-sm text-slate-500">
             {reconPagination.total === 0 ? 'No requests' : `${reconPagination.total} request(s)`}
           </span>

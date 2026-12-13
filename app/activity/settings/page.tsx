@@ -6,6 +6,7 @@
 // (sessions join by category id).
 'use client';
 
+import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -254,7 +255,7 @@ export default function ActivitySettingsPage() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Name *</span>
-              <input
+              <Input
                 value={addName}
                 onChange={(e) => setAddName(e.target.value)}
                 maxLength={100}
@@ -265,7 +266,7 @@ export default function ActivitySettingsPage() {
             </label>
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Description (optional)</span>
-              <input
+              <Input
                 value={addDescription}
                 onChange={(e) => setAddDescription(e.target.value)}
                 maxLength={500}
@@ -359,7 +360,7 @@ export default function ActivitySettingsPage() {
                           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
                             <ActivityIcon icon={editIcon} size={18} />
                           </span>
-                          <input
+                          <Input
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
                             maxLength={100}
@@ -378,7 +379,7 @@ export default function ActivitySettingsPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {editing ? (
-                        <input
+                        <Input
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           maxLength={500}
@@ -405,7 +406,7 @@ export default function ActivitySettingsPage() {
                       <td className="px-4 py-3">
                         {editing ? (
                           <span className="flex flex-wrap items-center gap-2">
-                            <select
+                            <Select
                               value={editIcon}
                               onChange={(e) => setEditIcon(e.target.value)}
                               aria-label="Edit activity icon"
@@ -416,7 +417,7 @@ export default function ActivitySettingsPage() {
                                   {key}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                             <button
                               onClick={() => handleEditSave(c)}
                               disabled={editSaving}

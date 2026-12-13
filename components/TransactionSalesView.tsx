@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -283,8 +284,7 @@ export default function TransactionSalesView() {
             ))}
             {range === 'custom' && (
               <span className="flex items-center gap-2">
-                <input
-                  type="date"
+                <DatePicker
                   value={customFrom}
                   max={isoLocal(new Date())}
                   onChange={(e) => setCustomFrom(e.target.value)}
@@ -292,8 +292,7 @@ export default function TransactionSalesView() {
                   className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
                 />
                 <span className="text-sm text-slate-400">to</span>
-                <input
-                  type="date"
+                <DatePicker
                   value={customTo}
                   max={isoLocal(new Date())}
                   onChange={(e) => setCustomTo(e.target.value)}

@@ -7,6 +7,7 @@
 // 
 'use client';
 
+import { Select } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -213,7 +214,7 @@ export default function MyRosterPage() {
         </button>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Month
-          <select
+          <Select
             value={month}
             onChange={(e) => setMonth(+e.target.value)}
             aria-label="Month"
@@ -224,11 +225,11 @@ export default function MyRosterPage() {
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Year
-          <select
+          <Select
             value={year}
             onChange={(e) => setYear(+e.target.value)}
             aria-label="Year"
@@ -239,7 +240,7 @@ export default function MyRosterPage() {
                 {y}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <button
           onClick={() => goToMonth(year, month + 1)}
@@ -261,7 +262,7 @@ export default function MyRosterPage() {
         {(isTeamLeader || isReviewer) && (
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
             Advisor
-            <select
+            <Select
               value={pickedIHelpId}
               onChange={(e) => setPickedIHelpId(e.target.value)}
               aria-label="Advisor"
@@ -272,7 +273,7 @@ export default function MyRosterPage() {
                   {a.name} ({a.iHelpId || 'no I-help ID'})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>

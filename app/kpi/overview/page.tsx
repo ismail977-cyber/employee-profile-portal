@@ -16,6 +16,7 @@
 // are not shown here (Ismail's decision 2026-12-10).
 'use client';
 
+import { MonthPicker, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -518,9 +519,8 @@ export default function PerformanceOverviewPage() {
             <label htmlFor="perf-month" className="text-sm font-medium text-slate-700">
               Month
             </label>
-            <input
+            <MonthPicker
               id="perf-month"
-              type="month"
               value={month}
               onChange={(e) => {
                 if (e.target.value) setMonth(e.target.value);
@@ -532,7 +532,7 @@ export default function PerformanceOverviewPage() {
                 <label htmlFor="perf-advisor" className="text-sm font-medium text-slate-700">
                   Advisor
                 </label>
-                <select
+                <Select
                   id="perf-advisor"
                   value={advisorSel}
                   onChange={(e) => {
@@ -547,7 +547,7 @@ export default function PerformanceOverviewPage() {
                       {a.name} ({a.iHelpId})
                     </option>
                   ))}
-                </select>
+                </Select>
               </>
             )}
             {isAdvisorScope && rosterOptions.length > 1 && (
@@ -555,7 +555,7 @@ export default function PerformanceOverviewPage() {
                 <label htmlFor="perf-roster" className="text-sm font-medium text-slate-700">
                   Roster
                 </label>
-                <select
+                <Select
                   id="perf-roster"
                   value={rosterFilter}
                   onChange={(e) => setRosterFilter(e.target.value)}
@@ -566,7 +566,7 @@ export default function PerformanceOverviewPage() {
                       {r === 'All' ? 'All rosters' : r}
                     </option>
                   ))}
-                </select>
+                </Select>
               </>
             )}
             {isAdvisorScope && isTeamViewer && advisorSel && (

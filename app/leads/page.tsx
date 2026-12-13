@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -381,7 +382,7 @@ export default function LeadsPage() {
       <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
         <label className="block lg:col-span-2">
           <span className="text-xs font-medium text-slate-500">Search by name / phone / course</span>
-          <input
+          <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="e.g. Anika, 017…, HSC 27"
@@ -391,7 +392,7 @@ export default function LeadsPage() {
         {role !== 'advisor' && (
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Advisor</span>
-            <select
+            <Select
               value={advisor}
               onChange={(e) => setAdvisor(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -405,12 +406,12 @@ export default function LeadsPage() {
                   {a}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Status</span>
-          <select
+          <Select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -421,11 +422,11 @@ export default function LeadsPage() {
                 {s}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Channel</span>
-          <select
+          <Select
             value={channel}
             onChange={(e) => setChannel(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -436,12 +437,11 @@ export default function LeadsPage() {
                 {c}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">From date</span>
-          <input
-            type="date"
+          <DatePicker
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
             title="Filter by submission date, from this day"
@@ -450,8 +450,7 @@ export default function LeadsPage() {
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">To date</span>
-          <input
-            type="date"
+          <DatePicker
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             title="Filter by submission date, up to this day"
@@ -460,14 +459,14 @@ export default function LeadsPage() {
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Sort</span>
-          <select
+          <Select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
-          </select>
+          </Select>
         </label>
         <label className="flex items-end gap-2 pb-2 text-sm text-slate-700">
           <input
@@ -545,7 +544,7 @@ export default function LeadsPage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-slate-600">
               Rows per page
-              <select
+              <Select
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
                 className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-brand-500"
@@ -555,7 +554,7 @@ export default function LeadsPage() {
                     {n}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <div className="flex items-center gap-2">
               <button

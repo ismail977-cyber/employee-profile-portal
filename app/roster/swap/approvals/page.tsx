@@ -6,6 +6,7 @@
 // Failed rows show the sync error plus a Retry Sync button (TL only).
 'use client';
 
+import { DatePicker, Input, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -342,27 +343,27 @@ export default function SwapApprovalsPage() {
       <div className="mt-8 flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="text-xs font-medium text-slate-500">From</span>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">To</span>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <DatePicker value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Advisor name</span>
-          <input type="search" value={advisorQ} onChange={(e) => setAdvisorQ(e.target.value)} placeholder="Search advisor…" aria-label="Filter by advisor name" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <Input type="search" value={advisorQ} onChange={(e) => setAdvisorQ(e.target.value)} placeholder="Search advisor…" aria-label="Filter by advisor name" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Swap partner</span>
-          <input type="search" value={partnerQ} onChange={(e) => setPartnerQ(e.target.value)} placeholder="Search partner…" aria-label="Filter by swap partner" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <Input type="search" value={partnerQ} onChange={(e) => setPartnerQ(e.target.value)} placeholder="Search partner…" aria-label="Filter by swap partner" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Status</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800">
+          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800">
             {STATUS_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <button onClick={applyFilters} className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           Apply filters
@@ -493,7 +494,7 @@ export default function SwapApprovalsPage() {
                           <span className="text-xs font-medium text-slate-500">
                             Team Leader remarks {confirmDecision === 'rejected' ? <span className="text-red-600">*</span> : '(optional)'}
                           </span>
-                          <textarea
+                          <Textarea
                             value={tlRemarks}
                             onChange={(e) => setTlRemarks(e.target.value)}
                             rows={3}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Input, Select, Textarea } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import type { Lead, SubmitLeadResponse } from '@/lib/types';
 
@@ -148,7 +149,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               <label htmlFor="new-lead-name" className={LABEL_CLASS}>
                 Student Name <span className="text-red-600">*</span>
               </label>
-              <input
+              <Input
                 id="new-lead-name"
                 type="text"
                 value={studentName}
@@ -165,7 +166,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               <label htmlFor="new-lead-phone" className={LABEL_CLASS}>
                 Mobile Number <span className="text-red-600">*</span>
               </label>
-              <input
+              <Input
                 id="new-lead-phone"
                 type="tel"
                 inputMode="numeric"
@@ -182,7 +183,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               <label htmlFor="new-lead-course" className={LABEL_CLASS}>
                 Interested Course Name <span className="text-red-600">*</span>
               </label>
-              <input
+              <Input
                 id="new-lead-course"
                 type="text"
                 value={course}
@@ -199,7 +200,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               <label htmlFor="new-lead-channel" className={LABEL_CLASS}>
                 Lead Source Channel <span className="text-red-600">*</span>
               </label>
-              <select
+              <Select
                 id="new-lead-channel"
                 value={channel}
                 onChange={(e) => setChannel(e.target.value)}
@@ -212,7 +213,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
                     {c}
                   </option>
                 ))}
-              </select>
+              </Select>
               {fieldErrors.channel && <p className="mt-1 text-xs text-red-600">{fieldErrors.channel}</p>}
             </div>
 
@@ -220,7 +221,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               <label htmlFor="new-lead-remarks" className={LABEL_CLASS}>
                 Remarks
               </label>
-              <textarea
+              <Textarea
                 id="new-lead-remarks"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}

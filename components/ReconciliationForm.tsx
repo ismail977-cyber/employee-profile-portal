@@ -6,6 +6,7 @@
 // everything (range, 12h cap, future, overlap, duplicate pending).
 'use client';
 
+import { DateTimePicker, Select, Textarea } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import ActivityIcon from '@/components/ActivityIcon';
 import {
@@ -219,7 +220,7 @@ export default function ReconciliationForm({
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="text-xs font-medium text-slate-500">Entry to correct</span>
-          <select
+          <Select
             value={entryId}
             onChange={(e) => setEntryId(e.target.value)}
             disabled={sessionsLoading}
@@ -233,7 +234,7 @@ export default function ReconciliationForm({
                 {formatDuration(s.durationSeconds)})
               </option>
             ))}
-          </select>
+          </Select>
           {sessionsError && <span className="mt-1 block text-xs text-amber-700">{sessionsError}</span>}
           {sessionsLoading && <span className="mt-1 block text-xs text-slate-400">Loading your entries…</span>}
         </label>
@@ -253,7 +254,7 @@ export default function ReconciliationForm({
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
               <ActivityIcon icon={selectedCategory?.icon ?? 'briefcase'} size={20} />
             </span>
-            <select
+            <Select
               value={activityId}
               onChange={(e) => setActivityId(e.target.value)}
               disabled={!!selectedSession}
@@ -266,28 +267,26 @@ export default function ReconciliationForm({
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </span>
         </label>
         <span className="hidden sm:block" />
 
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Requested start date &amp; time</span>
-          <input
-            type="datetime-local"
+          <DateTimePicker
             value={reqStart}
             onChange={(e) => setReqStart(e.target.value)}
-            aria-label="Requested start"
+            ariaLabel="Requested start"
             className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
           />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Requested end date &amp; time</span>
-          <input
-            type="datetime-local"
+          <DateTimePicker
             value={reqEnd}
             onChange={(e) => setReqEnd(e.target.value)}
-            aria-label="Requested end"
+            ariaLabel="Requested end"
             className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
           />
         </label>
@@ -296,7 +295,7 @@ export default function ReconciliationForm({
           <span className="text-xs font-medium text-slate-500">
             Reason <span className="text-red-600">*</span> ({reason.length}/500)
           </span>
-          <textarea
+          <Textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={500}
@@ -308,7 +307,7 @@ export default function ReconciliationForm({
         </label>
         <label className="block sm:col-span-2">
           <span className="text-xs font-medium text-slate-500">Remarks (optional, {remarks.length}/1000)</span>
-          <textarea
+          <Textarea
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             maxLength={1000}

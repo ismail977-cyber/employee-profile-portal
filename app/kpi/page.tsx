@@ -12,6 +12,7 @@
 // are ignored at Ismail's request and never shown.
 'use client';
 
+import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -411,7 +412,7 @@ export default function KpiPage() {
                       <label htmlFor="kpi-search" className="sr-only">
                         Search by name or ID
                       </label>
-                      <input
+                      <Input
                         id="kpi-search"
                         type="search"
                         value={search}
@@ -422,7 +423,7 @@ export default function KpiPage() {
                       <label htmlFor="kpi-category" className="sr-only">
                         Filter by category
                       </label>
-                      <select
+                      <Select
                         id="kpi-category"
                         value={categoryFilter}
                         onChange={(e) => setCategoryFilter(e.target.value)}
@@ -440,13 +441,13 @@ export default function KpiPage() {
                                 {b}
                               </option>
                             ))}
-                      </select>
+                      </Select>
                     </>
                   )}
                   <label htmlFor="kpi-sort" className="sr-only">
                     Sort rows
                   </label>
-                  <select
+                  <Select
                     id="kpi-sort"
                     value={sort}
                     onChange={(e) => setSort(e.target.value as SortKey)}
@@ -455,7 +456,7 @@ export default function KpiPage() {
                     <option value="total-desc">Total score: high to low</option>
                     <option value="total-asc">Total score: low to high</option>
                     <option value="name">Name: A to Z</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="overflow-x-auto">

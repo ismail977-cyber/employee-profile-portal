@@ -9,6 +9,7 @@
 // never blocks. A missing roster never invents a shift.
 'use client';
 
+import { Select } from '@/components/ui';
 import { useState } from 'react';
 import ActivityIcon from '@/components/ActivityIcon';
 import {
@@ -200,7 +201,7 @@ export default function ActivityTimerCard({
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                 <ActivityIcon icon={selectedCategory?.icon ?? 'briefcase'} size={20} />
               </span>
-              <select
+              <Select
                 value={selectedActivityId}
                 onChange={(e) => handleSelectActivity(e.target.value)}
                 disabled={categories.length === 0}
@@ -213,7 +214,7 @@ export default function ActivityTimerCard({
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </span>
           </label>
           <div className="mt-4 flex flex-wrap gap-2">

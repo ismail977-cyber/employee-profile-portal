@@ -1,5 +1,6 @@
 'use client';
 
+import { Input, Select } from '@/components/ui';
 /**
  * Role Management (Admin only) — assign portal roles from inside the
  * portal. Assigned roles are stored in Supabase and take effect within
@@ -249,7 +250,7 @@ export default function RoleManagementPage() {
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">Email</span>
-            <input
+            <Input
               type="email"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
@@ -259,7 +260,7 @@ export default function RoleManagementPage() {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">Name</span>
-            <input
+            <Input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -269,7 +270,7 @@ export default function RoleManagementPage() {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">Role</span>
-            <select
+            <Select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -279,7 +280,7 @@ export default function RoleManagementPage() {
                   {r.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             type="button"
@@ -322,7 +323,7 @@ export default function RoleManagementPage() {
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                   {roleLabelOf(p.effectiveRole)}
                 </span>
-                <select
+                <Select
                   value={draft}
                   disabled={isSelf || savingEmail === p.email}
                   onChange={(e) => setDrafts((d) => ({ ...d, [p.email]: e.target.value }))}
@@ -334,7 +335,7 @@ export default function RoleManagementPage() {
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   onClick={() => saveRole(p)}

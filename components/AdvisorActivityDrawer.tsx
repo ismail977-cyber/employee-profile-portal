@@ -7,6 +7,7 @@
 
 'use client';
 
+import { Textarea } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from '@/components/Avatar';
 import ActivityIcon from '@/components/ActivityIcon';
@@ -269,7 +270,7 @@ export default function AdvisorActivityDrawer({
                   <label className="block text-xs font-semibold text-slate-700" htmlFor="stop-reason">
                     Reason for stopping (required)
                   </label>
-                  <textarea
+                  <Textarea
                     id="stop-reason"
                     ref={reasonRef}
                     value={reason}

@@ -4,6 +4,7 @@
 // — swap records are never deleted.
 'use client';
 
+import { Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -127,7 +128,7 @@ export default function SwapHistoryPage() {
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Status
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -141,7 +142,7 @@ export default function SwapHistoryPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <span className="text-sm text-slate-500">
           {shown.length} request{shown.length === 1 ? '' : 's'}

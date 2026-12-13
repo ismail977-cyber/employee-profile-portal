@@ -11,6 +11,7 @@
 // Spelling note: the sheet value is "Regine" — never "Regime".
 'use client';
 
+import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -396,7 +397,7 @@ export default function TeamRosterPage() {
         </button>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Month
-          <select
+          <Select
             value={month}
             onChange={(e) => setMonth(+e.target.value)}
             aria-label="Month"
@@ -407,11 +408,11 @@ export default function TeamRosterPage() {
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Year
-          <select
+          <Select
             value={year}
             onChange={(e) => setYear(+e.target.value)}
             aria-label="Year"
@@ -422,7 +423,7 @@ export default function TeamRosterPage() {
                 {y}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <button
           onClick={() => goToMonth(year, month + 1)}
@@ -534,7 +535,7 @@ export default function TeamRosterPage() {
 
           {/* ---- Search & filters ---- */}
           <div className="mt-8 flex flex-wrap items-center gap-2">
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -544,7 +545,7 @@ export default function TeamRosterPage() {
             />
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               Designation
-              <select
+              <Select
                 value={designationFilter}
                 onChange={(e) => setDesignationFilter(e.target.value)}
                 aria-label="Filter by designation"
@@ -556,11 +557,11 @@ export default function TeamRosterPage() {
                     {d}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               Shift
-              <select
+              <Select
                 value={shiftFilter}
                 onChange={(e) => setShiftFilter(e.target.value)}
                 aria-label="Filter by shift"
@@ -572,7 +573,7 @@ export default function TeamRosterPage() {
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
               <input
@@ -586,7 +587,7 @@ export default function TeamRosterPage() {
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               Device
-              <select
+              <Select
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
                 aria-label="Filter by device"
@@ -598,7 +599,7 @@ export default function TeamRosterPage() {
                     {d}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <button
               onClick={clearFilters}

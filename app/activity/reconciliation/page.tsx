@@ -6,6 +6,7 @@
 // creates the completed session. Nothing changes silently.
 'use client';
 
+import { Input, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -282,7 +283,7 @@ export default function ReconciliationPage() {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <select
+        <Select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
@@ -295,8 +296,8 @@ export default function ReconciliationPage() {
           <option value="pending">Pending</option>
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
-        </select>
-        <input
+        </Select>
+        <Input
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -539,7 +540,7 @@ export default function ReconciliationPage() {
                     Remarks {reviewDecision === 'rejected' ? <span className="text-red-600">*</span> : '(optional)'}{' '}
                     ({reviewRemarks.length}/500)
                   </span>
-                  <textarea
+                  <Textarea
                     ref={reviewRef}
                     value={reviewRemarks}
                     onChange={(e) => setReviewRemarks(e.target.value)}

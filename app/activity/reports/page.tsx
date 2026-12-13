@@ -4,6 +4,7 @@
 // No shift filter exists (no roster/shift data in the portal).
 'use client';
 
+import { DatePicker, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -596,8 +597,7 @@ export default function ActivityReportsPage() {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               From
-              <input
-                type="date"
+              <DatePicker
                 value={customFrom}
                 onChange={(e) => {
                   setCustomFrom(e.target.value);
@@ -609,8 +609,7 @@ export default function ActivityReportsPage() {
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               To
-              <input
-                type="date"
+              <DatePicker
                 value={customTo}
                 onChange={(e) => {
                   setCustomTo(e.target.value);
@@ -630,7 +629,7 @@ export default function ActivityReportsPage() {
           {canViewTeam && (
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Advisor</span>
-              <select
+              <Select
                 value={advisorFilter}
                 onChange={(e) => {
                   setAdvisorFilter(e.target.value);
@@ -644,13 +643,13 @@ export default function ActivityReportsPage() {
                     {e.employeeName} ({e.employeeId})
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {canViewTeam && (
             <label className="block">
               <span className="text-xs font-medium text-slate-500">Team</span>
-              <select
+              <Select
                 value={teamFilter}
                 onChange={(e) => {
                   setTeamFilter(e.target.value);
@@ -664,12 +663,12 @@ export default function ActivityReportsPage() {
                     {t}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Activity</span>
-            <select
+            <Select
               value={activityId}
               onChange={(e) => {
                 setActivityId(e.target.value);
@@ -683,11 +682,11 @@ export default function ActivityReportsPage() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Status</span>
-            <select
+            <Select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
@@ -699,11 +698,11 @@ export default function ActivityReportsPage() {
               <option value="active">Active</option>
               <option value="completed">Completed</option>
               <option value="force_stopped">Stopped by TL</option>
-            </select>
+            </Select>
           </label>
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Reconciliation</span>
-            <select
+            <Select
               value={reconFilter}
               onChange={(e) => {
                 setReconFilter(e.target.value);
@@ -716,7 +715,7 @@ export default function ActivityReportsPage() {
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
-            </select>
+            </Select>
           </label>
         </div>
 
@@ -1011,7 +1010,7 @@ export default function ActivityReportsPage() {
             </dl>
             <label className="mt-4 block">
               <span className="text-xs font-medium text-slate-500">Reason (required, kept in the audit log)</span>
-              <textarea
+              <Textarea
                 ref={deleteReasonRef}
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}

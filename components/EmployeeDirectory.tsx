@@ -9,6 +9,7 @@
 // them here (+ Add Employee) and edits them on the profile page.
 'use client';
 
+import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import EmployeeCard from '@/components/EmployeeCard';
@@ -162,7 +163,7 @@ export default function EmployeeDirectory({
       <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Search by name / ID</span>
-          <input
+          <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="e.g. Tanvir or TE225"
@@ -171,7 +172,7 @@ export default function EmployeeDirectory({
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Designation</span>
-          <select
+          <Select
             value={designation}
             onChange={(e) => setDesignation(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -180,11 +181,11 @@ export default function EmployeeDirectory({
             {DESIGNATIONS.map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Status</span>
-          <select
+          <Select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -193,11 +194,11 @@ export default function EmployeeDirectory({
             {statuses.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Team</span>
-          <select
+          <Select
             value={team}
             onChange={(e) => setTeam(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -206,11 +207,11 @@ export default function EmployeeDirectory({
             {teams.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Sort</span>
-          <select
+          <Select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
@@ -220,7 +221,7 @@ export default function EmployeeDirectory({
             <option value="id_asc">Employee ID</option>
             <option value="joining_new">Joining date (newest)</option>
             <option value="joining_old">Joining date (oldest)</option>
-          </select>
+          </Select>
         </label>
       </div>
 
