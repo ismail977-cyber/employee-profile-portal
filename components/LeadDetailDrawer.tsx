@@ -40,7 +40,7 @@ function changedFields(entry: LeadHistoryEntry): { label: string; from: string; 
   if (entry.oldFollowUpNote !== entry.newFollowUpNote)
     out.push({ label: 'Follow-up Note', from: entry.oldFollowUpNote || '—', to: entry.newFollowUpNote });
   if (entry.newExpiry === 'Removed')
-    out.push({ label: 'Lead', from: 'Active', to: 'Removed from portal & sheet' });
+    out.push({ label: 'Lead', from: 'Active', to: 'Removed from portal' });
   else if (entry.newExpiry)
     out.push({ label: 'Next follow-up expiry', from: '—', to: formatDate(entry.newExpiry) });
   return out;
@@ -263,8 +263,8 @@ export default function LeadDetailDrawer({
         !json.changed
           ? `No changes to save.${healedNote}`
           : closedLabel
-            ? `Saved to the sheet. This lead is ${closedLabel} — no further follow-up needed.${healedNote}`
-            : `Saved to the sheet. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.${healedNote}`,
+            ? `Saved. This lead is ${closedLabel} — no further follow-up needed.${healedNote}`
+            : `Saved. Next follow-up expiry: ${formatDate(json.data.nextFollowUpExpiry)}.${healedNote}`,
       );
       await loadHistory();
       if (healed && json.oldLeadId) onHealed(json.oldLeadId, json.data);
@@ -485,7 +485,7 @@ export default function LeadDetailDrawer({
                       disabled={saving}
                       className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                     >
-                      {saving ? 'Saving…' : 'Save to sheet'}
+                      {saving ? 'Saving…' : 'Save'}
                     </button>
                     <p className="text-xs text-slate-500">
                       Saving writes to the Google Sheet straight away and adds one entry to the follow-up history below.
