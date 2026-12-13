@@ -22,8 +22,8 @@
  *   action (single-row lookup, fast) — the JWT role is never trusted
  *   for scoping, exactly like the Apps Script endpoints.
  * - Unassigned = blank advisor name, or a name matching nobody in the
- *   Employee Database sheet (fetched via the Apps Script `employees`
- *   action, cached 60s server-side there).
+ *   Supabase `employees` directory. The SQL performance functions use the
+ *   normalized-name indexes added by migration 004.
  */
 
 import { getSupabase } from '@/lib/supabase';
@@ -104,8 +104,8 @@ export async function getPortalUser(email: string): Promise<PortalUser | null> {
   return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '', iHelpId: auth.iHelpId || '' };
 }
 
-/** Normalized Employee Names from the Employee Database sheet (for the
- *  Unassigned check). */
+/** Legacy fallback name set for deployments where migration 004 has not
+ *  been applied yet. The optimized path joins against Supabase employees. */
 let employeeNamesCache: { names: string[]; expiresAt: number } | null = null;
 let employeeNamesInFlight: Promise<string[]> | null = null;
 
@@ -492,12 +492,21 @@ function escapeIlikeLiteral(value: string): string {
   return value.replace(/[\\%_*]/g, (char) => `\\${char}`);
 }
 
+function isMissingLeadPerformanceRpc(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    /could not find the function|function .* does not exist/i.test(error.message || '')
+  );
+}
+
+let leadPerformanceRpcUnavailableUntil = 0;
+const LEAD_PERFORMANCE_RPC_RETRY_MS = 15_000;
+
 async function listLeadsPageFromDatabase(
   user: PortalUser,
   q: LeadListQuery,
 ): Promise<Awaited<ReturnType<typeof listLeadsFromRows>> | null> {
-  if (q.unassigned === '1' || q.overdue === '1' || q.due === '1') return null;
-
   const dateFrom = String(q.dateFrom || '').trim();
   const dateTo = String(q.dateTo || '').trim();
   if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
@@ -509,6 +518,49 @@ async function listLeadsPageFromDatabase(
 
   const supabase = getSupabase();
   if (!supabase) throw new Error('Supabase is not configured.');
+
+  if (q.unassigned === '1' || q.overdue === '1' || q.due === '1') {
+    if (Date.now() < leadPerformanceRpcUnavailableUntil) return null;
+    const { data, error } = await supabase.rpc('lead_list_page', {
+      p_role: user.role,
+      p_advisor_name: user.advisorName,
+      p_page: parseInt(q.page || '', 10) || 1,
+      p_page_size: parseInt(q.pageSize || '', 10) || 50,
+      p_search: q.search?.trim() || null,
+      p_advisor: q.advisor || null,
+      p_status: q.status || null,
+      p_channel: q.channel || null,
+      p_course: q.course || null,
+      p_calling_status: q.callingStatus || null,
+      p_overdue: q.overdue === '1',
+      p_due: q.due === '1',
+      p_unassigned: q.unassigned === '1',
+      p_date_from: dateFrom || null,
+      p_date_to: dateTo || null,
+      p_sort_oldest: q.sort === 'oldest',
+    });
+    if (error) {
+      if (isMissingLeadPerformanceRpc(error)) {
+        leadPerformanceRpcUnavailableUntil = Date.now() + LEAD_PERFORMANCE_RPC_RETRY_MS;
+        return null;
+      }
+      throw new Error(`Could not load leads: ${error.message}`);
+    }
+    const result = data as {
+      ok: boolean;
+      data?: SupabaseLeadRow[];
+      pagination?: { page: number; pageSize: number; total: number; totalPages: number };
+      lastSyncedAt?: string;
+      error?: string;
+    };
+    if (!result.ok) return { ok: false, error: result.error || 'Could not load leads.' };
+    return {
+      ok: true,
+      data: (result.data || []).map(toLead),
+      pagination: result.pagination || { page: 1, pageSize: 50, total: 0, totalPages: 1 },
+      lastSyncedAt: result.lastSyncedAt || new Date().toISOString(),
+    };
+  }
 
   const trashed = `or(lead_status.is.null,calling_status.is.null,not.and(lead_status.eq.${quotePostgrest('Not Interested')},calling_status.eq.${quotePostgrest('Not Interested')}))`;
   const search = String(q.search || '').trim();
@@ -680,6 +732,41 @@ export async function leadStatsFromSupabase(
   q: LeadListQuery = {},
 ): Promise<LeadStats | { ok: false; error: string }> {
   if (q.refresh === '1') invalidateLeadRowsCache();
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const dateFrom = String(q.dateFrom || '').trim();
+  const dateTo = String(q.dateTo || '').trim();
+  if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    return { ok: false, error: 'Invalid dateFrom: use yyyy-MM-dd' };
+  }
+  if (dateTo && !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    return { ok: false, error: 'Invalid dateTo: use yyyy-MM-dd' };
+  }
+  if (Date.now() >= leadPerformanceRpcUnavailableUntil) {
+    const { data, error } = await supabase.rpc('lead_stats_summary', {
+      p_role: user.role,
+      p_advisor_name: user.advisorName,
+      p_search: q.search?.trim() || null,
+      p_advisor: q.advisor || null,
+      p_status: q.status || null,
+      p_channel: q.channel || null,
+      p_course: q.course || null,
+      p_calling_status: q.callingStatus || null,
+      p_overdue: q.overdue === '1',
+      p_due: q.due === '1',
+      p_unassigned: q.unassigned === '1',
+      p_date_from: dateFrom || null,
+      p_date_to: dateTo || null,
+    });
+    if (!error) return data as LeadStats | { ok: false; error: string };
+    if (!isMissingLeadPerformanceRpc(error)) {
+      throw new Error(`Could not load lead stats: ${error.message}`);
+    }
+    leadPerformanceRpcUnavailableUntil = Date.now() + LEAD_PERFORMANCE_RPC_RETRY_MS;
+  }
+
+  // Safe rollout fallback: keep current behavior until migration 004 has
+  // been applied and PostgREST has refreshed its schema cache.
   const columns = q.search?.trim() ? LEAD_COLUMNS : STATS_COLUMNS;
   const rows = await fetchScopedLeads(user, columns);
   return leadStatsFromRows(user, rows.map(toLead), q);
