@@ -8,7 +8,7 @@ performance — one login for the whole team.
 - Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS 3
 - Supabase (Postgres + Storage) for portal data
 - Google Apps Script bridge for the Google Sheets that still feed the
-  portal (leads, roster, KPI, sales)
+  portal (roster, KPI, sales) and the daily backup export
 - Google sign-in (next-auth); roles enforced server-side on every request
 
 ## Modules
@@ -20,8 +20,9 @@ performance — one login for the whole team.
 - **Potential Lead Management** — lead list with follow-up validity
   (5-day window), detail drawer, follow-up history, Submit New Lead,
   Not Interested trash bin (Team Leader only), and Lead Analytics.
-  Leads are written to the Google Sheet via Apps Script and mirrored to
-  Supabase for fast reads; a reconcile job repairs any drift.
+  Leads live entirely in Supabase (reads and writes); Google Form
+  responses are pushed into Supabase by a trigger, and the old lead
+  sheet is a frozen historical copy the portal never touches.
 - **Activity Tracker** — advisor timer for extra tasks (1-hour daily
   budget), manual time entry, Live Team Dashboard, time-correction
   requests with Team Leader reconciliation, reports with CSV export.
@@ -58,7 +59,7 @@ Employee Database sheet as an emergency fallback.
 | Module | Source of truth | Notes |
 | --- | --- | --- |
 | Employee Profile | Supabase `employees` + Storage bucket `employee-photos` | Sheet is backup only |
-| Potential Leads | Google Sheet, mirrored to Supabase `leads` | Form intake writes the sheet; portal writes go through Apps Script |
+| Potential Leads | Supabase `leads` + `follow_up_history` | Form intake pushed to Supabase by trigger; old sheet frozen, never read or written |
 | Activity Tracker | Supabase | Roster shift context from the roster sheet |
 | Team Roster / Swap | Roster Google Sheet | Swaps stored in Supabase, approved swaps write the sheet |
 | KPI / Performance Overview | Digital Productivity Report sheet | Performance Raw Data synced to Supabase |
