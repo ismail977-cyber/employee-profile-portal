@@ -1,5 +1,6 @@
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
 /**
  * Role Management (Admin only) — assign portal roles from inside the
@@ -59,7 +60,7 @@ export default function RoleManagementPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/roles');
+      const res = await clientFetch('/api/roles');
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || `Could not load roles (HTTP ${res.status}).`);
       setPeople(json.data || []);
@@ -98,7 +99,7 @@ export default function RoleManagementPage() {
     setError('');
     setNotice('');
     try {
-      const res = await fetch('/api/roles', {
+      const res = await clientFetch('/api/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: person.email, role, name: person.name }),
@@ -126,7 +127,7 @@ export default function RoleManagementPage() {
     setError('');
     setNotice('');
     try {
-      const res = await fetch('/api/roles', {
+      const res = await clientFetch('/api/roles', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: person.email }),
@@ -158,7 +159,7 @@ export default function RoleManagementPage() {
     setError('');
     setNotice('');
     try {
-      const res = await fetch('/api/roles', {
+      const res = await clientFetch('/api/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: newEmail, role: newRole, name: newName }),

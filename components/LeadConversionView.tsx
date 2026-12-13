@@ -1,5 +1,6 @@
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -113,11 +114,12 @@ export default function LeadConversionView() {
   const [customTo, setCustomTo] = useState('');
 
   const load = useCallback(async (bypassCache: boolean) => {
+    if (bypassCache) clearClientFetchCache();
     if (bypassCache) setRefreshing(true);
     else setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/advisor-stats');
+      const res = await clientFetch('/api/advisor-stats');
       const json = (await res.json()) as AdvisorStatsResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
       setStats(json);
@@ -169,7 +171,7 @@ export default function LeadConversionView() {
     setDashLoading(true);
     try {
       const qs = new URLSearchParams({ dateFrom: rangeWindow.from, dateTo: rangeWindow.to });
-      const res = await fetch(`/api/dashboard?${qs.toString()}`);
+      const res = await clientFetch(`/api/dashboard?${qs.toString()}`);
       const json = (await res.json()) as DashboardResponse;
       if (requestId !== dashRequestId.current) return; // a newer request is already in flight
       if (!res.ok || !json.ok) throw new Error(json.error || `Dashboard sync failed (HTTP ${res.status}).`);

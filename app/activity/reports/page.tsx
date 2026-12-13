@@ -4,6 +4,7 @@
 // No shift filter exists (no roster/shift data in the portal).
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -40,7 +41,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
+    const res = await clientFetch(url, { ...init, signal: controller.signal });
     const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (!res.ok || !json || json.ok === false) {
       throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
@@ -455,7 +456,7 @@ export default function ActivityReportsPage() {
         if (advisorFilter) qs.set('advisorId', advisorFilter);
         if (teamFilter) qs.set('team', teamFilter);
       }
-      const res = await fetch(`/api/activity/reports/export?${qs.toString()}`, {
+      const res = await clientFetch(`/api/activity/reports/export?${qs.toString()}`, {
         signal: controller.signal,
       });
       if (!res.ok) {

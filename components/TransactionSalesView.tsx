@@ -1,5 +1,6 @@
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -90,12 +91,13 @@ export default function TransactionSalesView() {
   const load = useCallback(
     async (bypassCache: boolean) => {
       const requestIdNow = ++requestId.current;
+      if (bypassCache) clearClientFetchCache();
       if (bypassCache) setRefreshing(true);
       else setLoading(true);
       setError('');
       try {
         const qs = new URLSearchParams({ dateFrom: rangeWindow.from, dateTo: rangeWindow.to });
-        const res = await fetch(`/api/sales-dashboard?${qs.toString()}`);
+        const res = await clientFetch(`/api/sales-dashboard?${qs.toString()}`);
         const json = (await res.json()) as SalesDashboardResponse;
         if (requestIdNow !== requestId.current) return;
         if (!res.ok || !json.ok) throw new Error(json.error || `Sales sync failed (HTTP ${res.status}).`);
@@ -150,7 +152,7 @@ export default function TransactionSalesView() {
     setSyncing(true);
     setSyncMsg('');
     try {
-      const res = await fetch('/api/sales-sync', { method: 'POST' });
+      const res = await clientFetch('/api/sales-sync', { method: 'POST' });
       const json = (await res.json()) as SalesSyncResponse & { ok: boolean };
       if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
       setSyncMsg(`Synced ${json.synced ?? 0} rows${json.skipped ? ` · ${json.skipped} skipped` : ''}.`);

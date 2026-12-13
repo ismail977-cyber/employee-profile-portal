@@ -9,6 +9,7 @@
 // them here (+ Add Employee) and edits them on the profile page.
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -54,13 +55,14 @@ export default function EmployeeDirectory({
   const [sort, setSort] = useState<SortKey>('name_asc');
 
   const load = useCallback(async (bypassCache: boolean) => {
+    if (bypassCache) clearClientFetchCache();
     if (bypassCache) setRefreshing(true);
     else setLoading(true);
     setError('');
     try {
       const qs = new URLSearchParams({ page: '1', pageSize: '50', sort });
       if (bypassCache) qs.set('refresh', '1');
-      const res = await fetch(`/api/employees?${qs.toString()}`);
+      const res = await clientFetch(`/api/employees?${qs.toString()}`);
       const json = (await res.json()) as EmployeesResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
       setEmployees(json.data || []);

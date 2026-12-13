@@ -12,6 +12,7 @@
 // are ignored at Ismail's request and never shown.
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -30,7 +31,7 @@ async function api<T>(url: string): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await clientFetch(url, { signal: controller.signal });
     const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (!res.ok || !json || json.ok === false) {
       throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);
@@ -114,6 +115,7 @@ export default function KpiPage() {
 
   const load = useCallback(
     async (refresh: boolean) => {
+      if (refresh) clearClientFetchCache();
       if (refresh) setRefreshing(true);
       else setLoading(true);
       setError('');

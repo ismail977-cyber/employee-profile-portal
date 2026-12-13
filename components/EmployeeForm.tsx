@@ -1,5 +1,6 @@
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Input, Select } from '@/components/ui';
 // Add / Edit Employee Profile slide-out form (Team Leader only — the
 // button that opens it is TL-only and the API re-checks server-side).
@@ -113,7 +114,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
         const form = new FormData();
         form.set('file', photoFile);
         form.set('employeeId', employeeId.trim().toUpperCase());
-        const upRes = await fetch('/api/employees/photo', { method: 'POST', body: form });
+        const upRes = await clientFetch('/api/employees/photo', { method: 'POST', body: form });
         const upJson = (await upRes.json()) as { ok?: boolean; photoUrl?: string; error?: string };
         if (!upRes.ok || !upJson.ok || !upJson.photoUrl) {
           throw new Error(upJson.error || `Photo upload failed (HTTP ${upRes.status}).`);
@@ -135,7 +136,7 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
         bloodGroup,
         iHelpId: iHelpId.trim(),
       };
-      const res = await fetch(isCreate ? '/api/employees' : `/api/employees/${employee!.employeeId}`, {
+      const res = await clientFetch(isCreate ? '/api/employees' : `/api/employees/${employee!.employeeId}`, {
         method: isCreate ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

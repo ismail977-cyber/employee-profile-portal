@@ -1,5 +1,6 @@
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select, Textarea } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import type { Lead, SubmitLeadResponse } from '@/lib/types';
@@ -73,7 +74,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
     if (!validate()) return;
     setSubmitting(true);
     try {
-      const res = await fetch('/api/submit-lead', {
+      const res = await clientFetch('/api/submit-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

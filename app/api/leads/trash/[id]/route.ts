@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { getPortalUser } from '@/lib/leads-supabase';
+import { getPortalUser, invalidateLeadRowsCache } from '@/lib/leads-supabase';
 import { deleteTrashedLeadInSupabase } from '@/lib/leads-write';
 import type { PortalUser } from '@/lib/leads-supabase';
 
@@ -39,6 +39,7 @@ export async function DELETE(_request: Request, { params }: { params: { id: stri
   const session = await getServerSession(authOptions);
   try {
     const result = await deleteTrashedLeadInSupabase(userOrDenied, session?.user?.name || '', id);
+    if (result.ok) invalidateLeadRowsCache();
     return Response.json(result, { status: result.ok ? 200 : 400 });
   } catch (err) {
     return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });

@@ -17,6 +17,7 @@
 
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -57,7 +58,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
+    const res = await clientFetch(url, { ...init, signal: controller.signal });
     const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (!res.ok || !json || json.ok === false) {
       throw new Error((json && json.error) || `Request failed (HTTP ${res.status}).`);

@@ -106,14 +106,26 @@ export async function getPortalUser(email: string): Promise<PortalUser | null> {
 
 /** Normalized Employee Names from the Employee Database sheet (for the
  *  Unassigned check). */
+let employeeNamesCache: { names: string[]; expiresAt: number } | null = null;
+let employeeNamesInFlight: Promise<string[]> | null = null;
+
 export async function getEmployeeNameSet(): Promise<Set<string>> {
-  const { json } = await callAppsScript({ action: 'employees', pageSize: '200' });
-  const data = json as { ok?: boolean; data?: { employeeName?: string }[] };
-  const set = new Set<string>();
-  (data.data || []).forEach((e) => {
-    if (e.employeeName) set.add(normName_(e.employeeName));
-  });
-  return set;
+  if (employeeNamesCache && employeeNamesCache.expiresAt > Date.now()) {
+    return new Set(employeeNamesCache.names);
+  }
+  if (!employeeNamesInFlight) {
+    employeeNamesInFlight = callAppsScript({ action: 'employees', pageSize: '200' }).then(({ json }) => {
+      const data = json as { ok?: boolean; data?: { employeeName?: string }[] };
+      const names = (data.data || [])
+        .map((employee) => normName_(employee.employeeName))
+        .filter(Boolean);
+      employeeNamesCache = { names, expiresAt: Date.now() + 60_000 };
+      return names;
+    }).finally(() => {
+      employeeNamesInFlight = null;
+    });
+  }
+  return new Set(await employeeNamesInFlight);
 }
 
 // ---------- Date / name helpers (Asia/Dhaka) ----------
@@ -312,6 +324,47 @@ const STATS_COLUMNS =
   'submitted_at,advisor_name,course_name,channel,lead_status,calling_status,next_follow_up_expiry';
 const DASH_COLUMNS = 'submitted_at,advisor_name,lead_status,calling_status,next_follow_up_expiry';
 
+const LEAD_ROWS_CACHE_TTL_MS = 60_000;
+const leadRowsCache = new Map<string, { rows: SupabaseLeadRow[]; expiresAt: number }>();
+const leadRowsInFlight = new Map<string, Promise<SupabaseLeadRow[]>>();
+let leadRowsCacheGeneration = 0;
+
+/** Invalidate cached reads after a portal lead write. */
+export function invalidateLeadRowsCache() {
+  leadRowsCacheGeneration += 1;
+  leadRowsCache.clear();
+  leadRowsInFlight.clear();
+}
+
+async function fetchLeadRows(columns: string): Promise<SupabaseLeadRow[]> {
+  const cached = leadRowsCache.get(columns);
+  if (cached && cached.expiresAt > Date.now()) return cached.rows;
+  if (cached) leadRowsCache.delete(columns);
+
+  const existing = leadRowsInFlight.get(columns);
+  if (existing) return existing;
+
+  const generation = leadRowsCacheGeneration;
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const pending = fetchAll<SupabaseLeadRow>(async (from, to) => {
+    const { data, error } = await supabase.from('leads').select(columns).range(from, to);
+    return { data: data as SupabaseLeadRow[] | null, error: error as { message: string } | null };
+  }).then((rows) => {
+    if (generation === leadRowsCacheGeneration) {
+      if (leadRowsCache.size >= 8) leadRowsCache.delete(leadRowsCache.keys().next().value!);
+      leadRowsCache.set(columns, { rows, expiresAt: Date.now() + LEAD_ROWS_CACHE_TTL_MS });
+    }
+    return rows;
+  }).finally(() => {
+    if (leadRowsInFlight.get(columns) === pending) leadRowsInFlight.delete(columns);
+  });
+
+  leadRowsInFlight.set(columns, pending);
+  return pending;
+}
+
 /** All lead rows the user may see (Team Leader: all; advisor: only rows
  *  whose Advisor name matches their Employee Name, normalized).
  *  The Not Interested trash bin is a soft delete: by default both-NI
@@ -324,12 +377,7 @@ async function fetchScopedLeads(
   columns: string,
   opts?: { trashed?: boolean },
 ): Promise<SupabaseLeadRow[]> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Supabase is not configured.');
-  const rows = await fetchAll<SupabaseLeadRow>(async (from, to) => {
-    const { data, error } = await sb.from('leads').select(columns).range(from, to);
-    return { data: data as SupabaseLeadRow[] | null, error: error as { message: string } | null };
-  });
+  const rows = await fetchLeadRows(columns);
   let scoped = rows;
   if (!(user.role === 'team-leader' || user.role === 'viewer' || isReviewerRole(user.role))) {
     const name = normName_(user.advisorName);
@@ -371,6 +419,7 @@ export function parseLeadId_(id: string): number {
 // ---------- Leads list (mirrors listLeads_) ----------
 
 export interface LeadListQuery {
+  refresh?: string;
   page?: string;
   pageSize?: string;
   search?: string;
@@ -435,9 +484,103 @@ async function applyLeadFilters_(
   return { ok: true, list };
 }
 
-export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
-  const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
-  const filtered = await applyLeadFilters_(user, rows.map(toLead), q);
+function quotePostgrest(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function escapeIlikeLiteral(value: string): string {
+  return value.replace(/[\\%_*]/g, (char) => `\\${char}`);
+}
+
+async function listLeadsPageFromDatabase(
+  user: PortalUser,
+  q: LeadListQuery,
+): Promise<Awaited<ReturnType<typeof listLeadsFromRows>> | null> {
+  if (q.unassigned === '1' || q.overdue === '1' || q.due === '1') return null;
+
+  const dateFrom = String(q.dateFrom || '').trim();
+  const dateTo = String(q.dateTo || '').trim();
+  if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    return { ok: false, error: 'Invalid dateFrom: use yyyy-MM-dd' };
+  }
+  if (dateTo && !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    return { ok: false, error: 'Invalid dateTo: use yyyy-MM-dd' };
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const trashed = `or(lead_status.is.null,calling_status.is.null,not.and(lead_status.eq.${quotePostgrest('Not Interested')},calling_status.eq.${quotePostgrest('Not Interested')}))`;
+  const search = String(q.search || '').trim();
+  const compoundFilters = [trashed];
+  if (q.status === 'Not Set') {
+    compoundFilters.push('or(lead_status.is.null,lead_status.eq.,lead_status.eq."Status")');
+  }
+  if (q.callingStatus === 'Not Set') {
+    compoundFilters.push('or(calling_status.is.null,calling_status.eq.)');
+  }
+  if (search) {
+    const escaped = escapeIlikeLiteral(search);
+    const terms = [
+      `advisor_name.ilike.${quotePostgrest(`*${escaped}*`)}`,
+      `user_name.ilike.${quotePostgrest(`*${escaped}*`)}`,
+      `course_name.ilike.${quotePostgrest(`*${escaped}*`)}`,
+      `phone_number.ilike.${quotePostgrest(`*${escaped}*`)}`,
+    ];
+    const digits = search.replace(/\D/g, '');
+    if (digits) terms.push(`phone_digits.ilike.${quotePostgrest(`*${digits}*`)}`);
+    compoundFilters.push(`or(${terms.join(',')})`);
+  }
+
+  const buildQuery = () => {
+    let query = supabase.from('leads').select(LEAD_COLUMNS, { count: 'exact' });
+    if (user.role !== 'team-leader' && user.role !== 'viewer' && !isReviewerRole(user.role)) {
+      // The stored advisor name is imported from the same canonical employee
+      // record used by sign-in; applying it in SQL keeps advisor reads scoped.
+      query = query.eq('advisor_name', user.advisorName);
+    }
+    if (q.advisor) query = query.eq('advisor_name', q.advisor);
+    if (q.status && q.status !== 'Not Set') query = query.eq('lead_status', q.status);
+    if (q.callingStatus && q.callingStatus !== 'Not Set') query = query.eq('calling_status', q.callingStatus);
+    if (q.channel) query = query.eq('channel', q.channel);
+    if (q.course) query = query.eq('course_name', q.course);
+    if (dateFrom) query = query.gte('submitted_at', `${dateFrom}T00:00:00`);
+    if (dateTo) query = query.lt('submitted_at', `${addDaysStr(dateTo, 1)}T00:00:00`);
+    return query.or(`and(${compoundFilters.join(',')})`);
+  };
+
+  const pageSize = Math.min(Math.max(parseInt(q.pageSize || '', 10) || 50, 1), 200);
+  let page = Math.max(parseInt(q.page || '', 10) || 1, 1);
+  const oldest = q.sort === 'oldest';
+  let from = (page - 1) * pageSize;
+  let { data, error, count } = await buildQuery()
+    .order('submitted_at', { ascending: oldest, nullsFirst: oldest })
+    .order('sheet_row', { ascending: oldest })
+    .range(from, from + pageSize - 1);
+  if (error) throw new Error(`Could not load leads: ${error.message}`);
+
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (page > totalPages) {
+    page = totalPages;
+    from = (page - 1) * pageSize;
+    const lastPage = await buildQuery()
+      .order('submitted_at', { ascending: oldest, nullsFirst: oldest })
+      .order('sheet_row', { ascending: oldest })
+      .range(from, from + pageSize - 1);
+    if (lastPage.error) throw new Error(`Could not load leads: ${lastPage.error.message}`);
+    data = lastPage.data;
+  }
+  return {
+    ok: true,
+    data: ((data || []) as SupabaseLeadRow[]).map(toLead),
+    pagination: { page, pageSize, total, totalPages },
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+async function listLeadsFromRows(user: PortalUser, all: Lead[], q: LeadListQuery) {
+  const filtered = await applyLeadFilters_(user, all, q);
   if (!filtered.ok) return filtered;
   const list = filtered.list;
 
@@ -463,14 +606,21 @@ export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) 
   };
 }
 
+export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
+  if (q.refresh === '1') invalidateLeadRowsCache();
+  const databasePage = await listLeadsPageFromDatabase(user, q);
+  if (databasePage) return databasePage;
+  const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
+  return listLeadsFromRows(user, rows.map(toLead), q);
+}
+
 // ---------- Lead stats (mirrors leadStats_) ----------
 
-export async function leadStatsFromSupabase(
+async function leadStatsFromRows(
   user: PortalUser,
+  all: Lead[],
   q: LeadListQuery = {},
 ): Promise<LeadStats | { ok: false; error: string }> {
-  const rows = await fetchScopedLeads(user, STATS_COLUMNS);
-  const all = rows.map(toLead);
   // Card numbers follow the active table filters (same logic as the list,
   // via applyLeadFilters_). The filter-control option lists below stay
   // unfiltered so the Advisor dropdown and the Submit form never lose
@@ -523,6 +673,16 @@ export async function leadStatsFromSupabase(
     advisors: Object.keys(advisors).sort(), courses: Object.keys(courses).sort(),
     lastSyncedAt: new Date().toISOString(),
   };
+}
+
+export async function leadStatsFromSupabase(
+  user: PortalUser,
+  q: LeadListQuery = {},
+): Promise<LeadStats | { ok: false; error: string }> {
+  if (q.refresh === '1') invalidateLeadRowsCache();
+  const columns = q.search?.trim() ? LEAD_COLUMNS : STATS_COLUMNS;
+  const rows = await fetchScopedLeads(user, columns);
+  return leadStatsFromRows(user, rows.map(toLead), q);
 }
 
 // ---------- Sales Analytics Dashboard (mirrors dashboard_) ----------

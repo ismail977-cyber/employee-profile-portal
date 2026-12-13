@@ -1,5 +1,6 @@
 'use client';
 
+import { clientFetch } from '@/lib/client-fetch-cache';
 import { Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -112,7 +113,7 @@ export default function LeadDetailDrawer({
     setHistoryLoading(true);
     setHistoryError('');
     try {
-      const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}/history`);
+      const res = await clientFetch(`/api/lead/${encodeURIComponent(leadId)}/history`);
       const json = (await res.json()) as LeadHistoryResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `History sync failed (HTTP ${res.status}).`);
       setHistory(json.data || []);
@@ -133,7 +134,7 @@ export default function LeadDetailDrawer({
         setLoading(true);
         setError('');
         try {
-          const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`);
+          const res = await clientFetch(`/api/lead/${encodeURIComponent(leadId)}`);
           const json = (await res.json()) as { ok: boolean; data?: Lead; error?: string };
           if (cancelled) return;
           if (!res.ok || !json.ok || !json.data) throw new Error(json.error || `Lead sync failed (HTTP ${res.status}).`);
@@ -222,7 +223,7 @@ export default function LeadDetailDrawer({
     setSaveSuccess('');
     setConfirmDelete(false);
     try {
-      const res = await fetch(`/api/lead/${encodeURIComponent(leadId)}`, {
+      const res = await clientFetch(`/api/lead/${encodeURIComponent(leadId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

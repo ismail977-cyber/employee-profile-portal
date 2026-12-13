@@ -1,5 +1,6 @@
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -51,11 +52,12 @@ export default function TrashPage() {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
 
-  const loadTrash = useCallback(async () => {
+  const loadTrash = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) clearClientFetchCache();
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/leads/trash');
+      const res = await clientFetch('/api/leads/trash');
       const json = (await res.json()) as LeadsResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || `Trash sync failed (HTTP ${res.status}).`);
       setLeads(json.data || []);
@@ -77,7 +79,7 @@ export default function TrashPage() {
     setError('');
     setNotice('');
     try {
-      const res = await fetch(`/api/leads/trash/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const res = await clientFetch(`/api/leads/trash/${encodeURIComponent(id)}`, { method: 'DELETE' });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error || `Delete failed (HTTP ${res.status}).`);
       setLeads((prev) => prev.filter((l) => l.leadId !== id));
@@ -95,7 +97,7 @@ export default function TrashPage() {
     setError('');
     setNotice('');
     try {
-      const res = await fetch('/api/leads/trash', { method: 'DELETE' });
+      const res = await clientFetch('/api/leads/trash', { method: 'DELETE' });
       const json = (await res.json()) as { ok?: boolean; error?: string; deleted?: number };
       if (!res.ok || !json.ok) throw new Error(json.error || `Delete failed (HTTP ${res.status}).`);
       const count = json.deleted ?? leads.length;
@@ -159,7 +161,7 @@ export default function TrashPage() {
             </button>
           )}
           <button
-            onClick={() => loadTrash()}
+            onClick={() => loadTrash(true)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Refresh

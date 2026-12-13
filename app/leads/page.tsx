@@ -1,5 +1,6 @@
 'use client';
 
+import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -172,12 +173,16 @@ export default function LeadsPage() {
     return qs;
   }, [debouncedSearch, advisor, status, channel, callingStatus, overdueOnly, dueOnly, dateFrom, dateTo]);
 
-  const loadStats = useCallback(async () => {
+  const loadStats = useCallback(async (bypassCache: boolean) => {
     const requestId = ++statsRequestId.current;
     try {
-      const res = await fetch(`/api/leadstats?${buildFilterQs().toString()}`);
+      const qs = buildFilterQs();
+      if (bypassCache) qs.set('refresh', '1');
+      const res = await clientFetch(`/api/leadstats?${qs.toString()}`, {
+        cache: bypassCache ? 'reload' : 'default',
+      });
       const json = (await res.json()) as LeadStats;
-      if (requestId !== statsRequestId.current) return; // a newer request is already in flight
+      if (requestId !== statsRequestId.current) return;
       if (!res.ok || !json.ok) throw new Error(json.error || `Stats sync failed (HTTP ${res.status}).`);
       setStats(json);
       if (json.lastSyncedAt) setLastSyncedAt(json.lastSyncedAt);
@@ -190,6 +195,7 @@ export default function LeadsPage() {
   const loadLeads = useCallback(
     async (bypassCache: boolean) => {
       const requestId = ++leadsRequestId.current;
+      if (bypassCache) clearClientFetchCache();
       if (bypassCache) setRefreshing(true);
       else setLoading(true);
       setError('');
@@ -198,7 +204,9 @@ export default function LeadsPage() {
         qs.set('page', String(page));
         qs.set('pageSize', String(pageSize));
         qs.set('sort', sort);
-        const res = await fetch(`/api/leads?${qs.toString()}`);
+        const res = await clientFetch(`/api/leads?${qs.toString()}`, {
+          cache: bypassCache ? 'reload' : 'default',
+        });
         const json = (await res.json()) as LeadsResponse;
         if (requestId !== leadsRequestId.current) return; // a newer request is already in flight
         if (!res.ok || !json.ok) throw new Error(json.error || `Sync failed (HTTP ${res.status}).`);
@@ -221,10 +229,10 @@ export default function LeadsPage() {
 
   const loadAll = useCallback(
     (bypassCache: boolean) => {
-      loadStats();
+      loadStats(bypassCache);
       loadLeads(bypassCache);
     },
-    [loadStats, loadLeads],
+    [loadLeads, loadStats],
   );
 
   useEffect(() => {
@@ -611,7 +619,7 @@ export default function LeadsPage() {
           onClose={() => setSelectedLead(null)}
           onSaved={(updated) => {
             setLeads((prev) => prev.map((l) => (l.leadId === updated.leadId ? updated : l)));
-            loadStats();
+            loadAll(true);
           }}
           onHealed={(oldId, updated) => {
             // The save healed a drifted lead: the row the drawer opened
@@ -622,8 +630,7 @@ export default function LeadsPage() {
             setLeads((prev) => prev.map((l) => (l.leadId === oldId ? updated : l)));
             setSelectedLead(updated);
             setNotice(`Lead ${oldId} had moved in the sheet — found at its correct row, now ${updated.leadId}.`);
-            loadLeads(true);
-            loadStats();
+            loadAll(true);
           }}
           onDeleted={(id, mirrorError) => {
             setLeads((prev) => prev.filter((l) => l.leadId !== id));
@@ -637,8 +644,7 @@ export default function LeadsPage() {
             // trash bin) — refetch the list AND the stats at once so the
             // counts update too, instead of waiting for the 5-minute
             // auto-refresh (or a manual Refresh).
-            loadLeads(true);
-            loadStats();
+            loadAll(true);
           }}
         />
       )}

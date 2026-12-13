@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { getPortalUser } from '@/lib/leads-supabase';
+import { getPortalUser, invalidateLeadRowsCache } from '@/lib/leads-supabase';
 import { submitLeadToSupabase } from '@/lib/leads-write';
 import { isReviewerRole } from '@/lib/roles';
 
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
   }
   try {
     const result = await submitLeadToSupabase(user, fields);
+    if (result.ok) invalidateLeadRowsCache();
     return Response.json(result);
   } catch (err) {
     return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });
