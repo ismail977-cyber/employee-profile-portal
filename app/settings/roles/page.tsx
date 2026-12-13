@@ -49,6 +49,10 @@ export default function RoleManagementPage() {
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState('qa');
   const [adding, setAdding] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    message: string;
+    action: () => void;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,14 +82,17 @@ export default function RoleManagementPage() {
   async function saveRole(person: RolePerson) {
     const role = drafts[person.email];
     if (!role || role === person.assignedRole) return;
-    if (
-      role === 'team-leader' &&
-      !window.confirm(
-        `Make ${person.name} an Admin? An Admin has full access to everything, including role management.`,
-      )
-    ) {
+    if (role === 'team-leader') {
+      setPendingConfirm({
+        message: `Make ${person.name} an Admin? An Admin has full access to everything, including role management.`,
+        action: () => void doSaveRole(person, role),
+      });
       return;
     }
+    await doSaveRole(person, role);
+  }
+
+  async function doSaveRole(person: RolePerson, role: string) {
     setSavingEmail(person.email);
     setError('');
     setNotice('');
@@ -106,14 +113,14 @@ export default function RoleManagementPage() {
     }
   }
 
-  async function removeRole(person: RolePerson) {
-    if (
-      !window.confirm(
-        `Remove ${person.name}'s assigned role? They go back to the default access (${person.isEmployee ? 'Advisor' : 'Viewer if company account'}).`,
-      )
-    ) {
-      return;
-    }
+  function removeRole(person: RolePerson) {
+    setPendingConfirm({
+      message: `Remove ${person.name}'s assigned role? They go back to the default access (${person.isEmployee ? 'Advisor' : 'Viewer if company account'}).`,
+      action: () => void doRemoveRole(person),
+    });
+  }
+
+  async function doRemoveRole(person: RolePerson) {
     setSavingEmail(person.email);
     setError('');
     setNotice('');
@@ -134,15 +141,18 @@ export default function RoleManagementPage() {
     }
   }
 
-  async function addPerson() {
-    if (
-      newRole === 'team-leader' &&
-      !window.confirm(
-        `Make ${newEmail} an Admin? An Admin has full access to everything, including role management.`,
-      )
-    ) {
+  function addPerson() {
+    if (newRole === 'team-leader') {
+      setPendingConfirm({
+        message: `Make ${newEmail} an Admin? An Admin has full access to everything, including role management.`,
+        action: () => void doAddPerson(),
+      });
       return;
     }
+    void doAddPerson();
+  }
+
+  async function doAddPerson() {
     setAdding(true);
     setError('');
     setNotice('');
@@ -198,6 +208,29 @@ export default function RoleManagementPage() {
 
       {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+      )}
+      {pendingConfirm && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span className="flex-1">{pendingConfirm.message}</span>
+          <button
+            type="button"
+            onClick={() => {
+              const action = pendingConfirm.action;
+              setPendingConfirm(null);
+              action();
+            }}
+            className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+          >
+            Confirm
+          </button>
+          <button
+            type="button"
+            onClick={() => setPendingConfirm(null)}
+            className="rounded-lg border border-amber-300 px-3 py-1.5 font-medium hover:bg-amber-100"
+          >
+            Cancel
+          </button>
+        </div>
       )}
       {notice && (
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
