@@ -5,6 +5,8 @@ Internal operations portal for the Customer Experience Digital Team at
 tracking, team roster and shift swaps, KPI performance, and sales
 performance — one login for the whole team.
 
+_Last updated: 13 December 2026._
+
 - Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS 3
 - Supabase (Postgres + Storage) for portal data
 - Google Apps Script bridge for the Google Sheets that still feed the
@@ -22,7 +24,9 @@ performance — one login for the whole team.
   Not Interested trash bin (Team Leader only), and Lead Analytics.
   Leads live entirely in Supabase (reads and writes); Google Form
   responses are pushed into Supabase by a trigger, and the old lead
-  sheet is a frozen historical copy the portal never touches.
+  sheet is a frozen historical copy the portal never touches. Lead
+  numbers (LEAD-<n>) are assigned by Supabase and never renumber, even
+  after permanent deletes.
 - **Activity Tracker** — advisor timer for extra tasks (1-hour daily
   budget), manual time entry, Live Team Dashboard, time-correction
   requests with Team Leader reconciliation, reports with CSV export.
@@ -43,7 +47,7 @@ Sign-in is Google only. The role is re-derived server-side on every
 request (never trusted from the client):
 
 - **Team Leader** — full access, including profile create/edit, trash-bin
-  delete, swap approval, time reconciliation, sync buttons.
+  delete, swap approval, time reconciliation, performance sync.
 - **Advisor** — own leads, own activity, own KPI/performance, roster and
   swaps. Transaction Sales is visible full-team.
 - **QA / Trainer / Assistant Manager** — read-only reviewers: they read
@@ -87,7 +91,18 @@ cp .env.example .env.local   # fill in real values
 npm run dev                  # http://localhost:3000
 ```
 
+## Backup
+
+Supabase's Free plan includes no daily backups, so an Apps Script job
+exports the core tables (`leads`, `follow_up_history`, `employees`) to
+a dated spreadsheet in the Drive folder **Portal Backups** every day at
+03:00 Asia/Dhaka, keeping the last 14 days. It is a one-way copy for
+manual restore; the portal never reads it.
+
 ## Production
+
+Currently hosted on Vercel; **Docker self-hosting is the chosen final
+plan** (files ready in this repo).
 
 - **Docker (self-hosting):** see [README-DOCKER.md](README-DOCKER.md) —
   `docker compose up -d --build`, HTTPS reverse proxy in front, and the
