@@ -123,7 +123,12 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="flex flex-wrap items-center gap-5">
-            <Avatar name={employee.employeeName} photoUrl={employee.photoUrl} size="lg" />
+            <Avatar
+              key={employee.photoUrl || 'no-photo'}
+              name={employee.employeeName}
+              photoUrl={employee.photoUrl}
+              size="lg"
+            />
             <div>
               <h1 className="text-2xl font-bold text-slate-900">{employee.employeeName}</h1>
               <p className="mt-1 text-sm text-slate-500">
