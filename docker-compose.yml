@@ -1,0 +1,11 @@
+services:
+  portal:
+    build: .
+    container_name: cx-digital-team-portal
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Put a reverse proxy with HTTPS (Caddy/Nginx) in front of this
+      # port for the public domain. See README-DOCKER.md.
+      - "3000:3000"
