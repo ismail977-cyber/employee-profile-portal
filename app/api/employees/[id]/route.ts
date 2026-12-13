@@ -1,21 +1,63 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { callAppsScript } from '@/lib/appscript';
+import { getPortalUser } from '@/lib/leads-supabase';
+import {
+  getEmployeeById,
+  updateEmployee,
+  validateEmployeeInput,
+  type EmployeeInput,
+} from '@/lib/employees-db';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/employees/TE225?refresh=1
- *  Login-only: a valid session is required (2026-12-08 — the employee
- *  APIs used to be publicly enumerable). Signed-out callers get 401 JSON. */
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+/** GET /api/employees/TE225 — login-only, reads Supabase. */
+export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) {
     return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
   }
-  const { searchParams } = new URL(request.url);
-  const p: Record<string, string> = { action: 'employee', id: params.id };
-  const refresh = searchParams.get('refresh');
-  if (refresh) p.refresh = refresh;
-  const { status, json } = await callAppsScript(p);
-  return Response.json(json, { status });
+  try {
+    const employee = await getEmployeeById(params.id);
+    if (!employee) {
+      return Response.json({ ok: false, error: `Employee not found: ${params.id}` }, { status: 404 });
+    }
+    return Response.json({ ok: true, data: employee });
+  } catch (e) {
+    return Response.json(
+      { ok: false, error: e instanceof Error ? e.message : 'Could not load employee.' },
+      { status: 500 },
+    );
+  }
+}
+
+/** PUT /api/employees/TE225 — update a profile. Team Leader only,
+ *  re-derived server-side. The Employee ID itself cannot change. */
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
+  const user = await getPortalUser(email);
+  if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
+  if (user.role !== 'team-leader') {
+    return Response.json(
+      { ok: false, error: 'Only the Team Leader can edit employee profiles.' },
+      { status: 403 },
+    );
+  }
+
+  let body: Partial<EmployeeInput>;
+  try {
+    body = (await request.json()) as Partial<EmployeeInput>;
+  } catch {
+    return Response.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
+  }
+  const validated = validateEmployeeInput({ ...body, employeeId: params.id }, false);
+  if ('error' in validated) {
+    return Response.json({ ok: false, error: validated.error }, { status: 400 });
+  }
+  const result = await updateEmployee(params.id, validated.input);
+  if ('error' in result) {
+    return Response.json({ ok: false, error: result.error }, { status: 400 });
+  }
+  return Response.json({ ok: true, data: result.employee });
 }
