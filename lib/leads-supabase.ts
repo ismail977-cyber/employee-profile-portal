@@ -155,13 +155,13 @@ export function normName_(s: string | null | undefined): string {
   return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function normalizeLeadStatus_(v: string | null | undefined): string {
+export function normalizeLeadStatus_(v: string | null | undefined): string {
   const s = String(v == null ? '' : v).trim();
   if (!s || s === 'Status') return 'Not Set';
   return s;
 }
 
-function normalizeCallingStatus_(v: string | null | undefined): string {
+export function normalizeCallingStatus_(v: string | null | undefined): string {
   const s = String(v == null ? '' : v).trim();
   if (!s) return 'Not Set';
   return s;
@@ -306,7 +306,7 @@ async function fetchAll<T>(
   return out;
 }
 
-const LEAD_COLUMNS =
+export const LEAD_COLUMNS =
   'sheet_row,submitted_at,advisor_name,course_name,user_name,phone_number,phone_digits,channel,lead_status,calling_status,remarks,follow_up_note,next_follow_up_expiry';
 const STATS_COLUMNS =
   'submitted_at,advisor_name,course_name,channel,lead_status,calling_status,next_follow_up_expiry';
@@ -361,7 +361,7 @@ function isUnassignedLead_(lead: Lead, nameSet: Set<string>): boolean {
   return !n || !nameSet.has(n);
 }
 
-function parseLeadId_(id: string): number {
+export function parseLeadId_(id: string): number {
   const m = String(id || '').trim().match(/^LEAD-(\d+)$/);
   if (!m) return 0;
   const row = parseInt(m[1], 10);
