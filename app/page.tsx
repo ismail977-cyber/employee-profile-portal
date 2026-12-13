@@ -10,9 +10,9 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import WelcomePage from '@/components/WelcomePage';
-import { callAppsScript } from '@/lib/appscript';
+import { listEmployees } from '@/lib/employees-db';
 import EmployeeDirectory from '@/components/EmployeeDirectory';
-import type { Employee, EmployeesResponse } from '@/lib/types';
+import type { Employee } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,17 +26,15 @@ export default async function DirectoryPage() {
   let initialError = '';
 
   try {
-    const { json } = await callAppsScript({
-      action: 'employees',
-      page: '1',
-      pageSize: '50',
+    // Profiles live in Supabase since 2026-12-13 (sheet = backup only).
+    const { data, total, lastUpdatedAt } = await listEmployees({
+      page: 1,
+      pageSize: 50,
       sort: 'name_asc',
     });
-    const data = json as EmployeesResponse;
-    if (!data || !data.ok) throw new Error(data?.error || 'Sync failed.');
-    initialEmployees = data.data || [];
-    initialTotal = data.pagination?.total ?? data.data?.length ?? 0;
-    initialLastSyncedAt = data.lastSyncedAt || '';
+    initialEmployees = data;
+    initialTotal = total;
+    initialLastSyncedAt = lastUpdatedAt;
   } catch (e) {
     initialError = e instanceof Error ? e.message : 'Could not load employees.';
   }
