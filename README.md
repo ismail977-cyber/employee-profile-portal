@@ -1,67 +1,116 @@
-# Employee Profile — 10 Minute School Employee Portal
+# Digital Team Employee Portal — 10 Minute School
 
-Employee Profile module (only) for the Customer Experience Digital Team at
-10 Minute School. Live employee data comes from Google Sheets via a Google
-Apps Script API. Other modules (Dashboard, KPI Performance, Sales
-Performance, Potential Lead Management, Settings) are shown as **Coming Soon**
-in the navigation and are added one at a time.
+Internal operations portal for the Customer Experience Digital Team at
+10 Minute School: employee profiles, potential lead management, activity
+tracking, team roster and shift swaps, KPI performance, and sales
+performance — one login for the whole team.
 
 - Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS 3
-- No passwords stored; no KPI/sales numbers are invented — Performance
-  Overview is marked Coming Soon on the detail page.
-- The API key never reaches the browser: frontend calls only `/api/...`
-  Route Handlers, which add the key server-side.
+- Supabase (Postgres + Storage) for portal data
+- Google Apps Script bridge for the Google Sheets that still feed the
+  portal (leads, roster, KPI, sales)
+- Google sign-in (next-auth); roles enforced server-side on every request
 
-## Data source
+## Modules
 
-Google Apps Script Web App (one endpoint, `action=`):
+- **Employee Profile** — advisor directory and profile pages. Profiles
+  live in Supabase; the Team Leader creates/edits them in the portal and
+  uploads photos (Supabase Storage). Deactivated (Inactive) employees
+  cannot sign in. The old Employee Database sheet is a frozen backup.
+- **Potential Lead Management** — lead list with follow-up validity
+  (5-day window), detail drawer, follow-up history, Submit New Lead,
+  Not Interested trash bin (Team Leader only), and Lead Analytics.
+  Leads are written to the Google Sheet via Apps Script and mirrored to
+  Supabase for fast reads; a reconcile job repairs any drift.
+- **Activity Tracker** — advisor timer for extra tasks (1-hour daily
+  budget), manual time entry, Live Team Dashboard, time-correction
+  requests with Team Leader reconciliation, reports with CSV export.
+- **Team Roster & Swap** — monthly roster from the roster sheet,
+  individual roster, shift-swap requests with partner confirmation and
+  Team Leader approval; approved swaps write back to the roster sheet.
+- **KPI Performance** — monthly KPI scores from the Digital Productivity
+  Report sheet, plus Performance Overview (daily Raw Data exactly as
+  reported, synced to Supabase every 15 minutes).
+- **Sales Performance** — transaction sales from the Raw Sales sheet,
+  synced to Supabase; unit target = 70% of the average of the top 3
+  advisors, Safe/Red zone by units.
+- **Notifications** — in-portal bell for swap and time-correction events.
 
-- `?action=employees&page=1&pageSize=50&search=&designation=&status=&team=&sort=name_asc&refresh=1`
-- `?action=employee&id=TE225`
-- `?action=meta`
-- `?action=health`
+## Roles
 
-Photo URLs are Google Drive thumbnail URLs (or empty); an initials avatar
-is shown when the photo is empty or fails to load.
+Sign-in is Google only. The role is re-derived server-side on every
+request (never trusted from the client):
+
+- **Team Leader** — full access, including profile create/edit, trash-bin
+  delete, swap approval, time reconciliation, sync buttons.
+- **Advisor** — own leads, own activity, own KPI/performance, roster and
+  swaps. Transaction Sales is visible full-team.
+- **QA / Trainer / Assistant Manager** — read-only reviewers: they read
+  everything the Team Leader reads, but cannot change anything.
+- **Viewer** — any other company Google account: Lead Analytics only.
+
+Advisor identity (email → employee, I-help ID) comes from the Supabase
+`employees` table via the Apps Script `auth` action, with the frozen
+Employee Database sheet as an emergency fallback.
+
+## Data sources
+
+| Module | Source of truth | Notes |
+| --- | --- | --- |
+| Employee Profile | Supabase `employees` + Storage bucket `employee-photos` | Sheet is backup only |
+| Potential Leads | Google Sheet, mirrored to Supabase `leads` | Form intake writes the sheet; portal writes go through Apps Script |
+| Activity Tracker | Supabase | Roster shift context from the roster sheet |
+| Team Roster / Swap | Roster Google Sheet | Swaps stored in Supabase, approved swaps write the sheet |
+| KPI / Performance Overview | Digital Productivity Report sheet | Performance Raw Data synced to Supabase |
+| Sales Performance | Raw Sales sheet | Synced to Supabase |
+
+## Environment variables
+
+Copy `.env.example` to `.env` (Docker) or `.env.local` (local dev) and
+fill in the real values. Never commit real values.
+
+| Variable | Purpose |
+| --- | --- |
+| `API_BASE_URL` | Apps Script Web App `/exec` URL |
+| `API_KEY` | Apps Script API key (server-side only) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in OAuth client |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Supabase database + storage (server-side only) |
+| `NEXTAUTH_URL` | Public https address of this deployment |
+| `NEXTAUTH_SECRET` | Session secret, unique per server |
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local
-# Edit .env.local and set your real values:
-#   API_BASE_URL=https://script.google.com/macros/s/<deployment-id>/exec
-#   API_KEY=<your Apps Script API_KEY>
-npm run dev
-# Open http://localhost:3000
+cp .env.example .env.local   # fill in real values
+npm run dev                  # http://localhost:3000
 ```
 
-## Build
+## Production
 
-```bash
-npm run build
-npm start
+- **Docker (self-hosting):** see [README-DOCKER.md](README-DOCKER.md) —
+  `docker compose up -d --build`, HTTPS reverse proxy in front, and the
+  domain added to the Google OAuth redirect URIs.
+- **Vercel:** import the repository, set the environment variables above
+  for Production, deploy. Pushes to `main` redeploy automatically.
+
+## Repository structure
+
+```
+app/          Pages and API routes (App Router)
+components/   UI components (directory, forms, drawers, sidebar, charts)
+lib/          Server logic: auth/roles, Supabase data layers, Apps Script client
+supabase/     Database migrations
+types/        Shared TypeScript types
+public/       Static assets (logo)
 ```
 
-## Deploy on Vercel from GitHub
+## Security notes
 
-1. Push this folder to a GitHub repository (do **not** commit `.env.local`
-   — it is git-ignored).
-2. In Vercel: **Add New → Project → Import** the GitHub repository.
-3. In **Project Settings → Environment Variables**, add for Production
-   (and Preview, if used):
-   - `API_BASE_URL` = your Apps Script `/exec` URL
-   - `API_KEY` = the same API_KEY set in Apps Script Script Properties
-4. Click **Deploy**. Vercel redeploys automatically on every push to the
-   connected branch.
-5. Verify: open the deployed site, check all employees load, open one
-   detail page, and check `/api/health` returns `ok: true`.
-
-## Features
-
-- Directory card grid, search by name/ID, designation / status / team
-  filters, sort by name, ID, or joining date
-- Detail page `/employee/[id]` with Personal + Employment information
-- Auto-refresh every 5 minutes, manual Refresh (bypasses the 60-second
-  server cache with `refresh=1`), last-synced timestamp, sync-error banner
-- Responsive, light mode, clean professional design
+- The Supabase service-role key and the Apps Script API key are used
+  server-side only (Route Handlers / server components) and never reach
+  the browser. Supabase tables have RLS enabled with no public policies.
+- Employee data APIs require a signed-in session; signed-out visitors
+  see only the Welcome Page.
+- Secrets are shared privately between maintainers, never in git, chat
+  groups, or email.
