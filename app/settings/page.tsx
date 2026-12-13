@@ -7,7 +7,7 @@
 
 import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
-import { Activity, CalendarDays, LogOut, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Activity, CalendarDays, LogOut, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { roleLabel } from '@/lib/nav';
 import { isReviewerRole } from '@/lib/roles';
@@ -96,6 +96,16 @@ export default function SettingsPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-semibold text-slate-900">Manage</h2>
         <div className="mt-3 space-y-2">
+          {role === 'team-leader' && (
+            <Link
+              href="/settings/roles"
+              className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              Role Management
+              <span className="ml-auto text-xs text-slate-500">Admin, Advisor, QA…</span>
+            </Link>
+          )}
           {canManageActivity ? (
             <Link
               href="/activity/settings"
