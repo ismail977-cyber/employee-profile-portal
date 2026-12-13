@@ -15,7 +15,11 @@ export default function EmployeeCard({ employee }: { employee: Employee }) {
       className="block rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow-md"
     >
       <div className="flex items-start gap-4">
-        <Avatar name={employee.employeeName} photoUrl={employee.photoUrl} />
+        <Avatar
+          key={employee.photoUrl || 'no-photo'}
+          name={employee.employeeName}
+          photoUrl={employee.photoUrl}
+        />
         <div className="min-w-0">
           <h3 className="truncate font-semibold text-slate-900">{employee.employeeName}</h3>
           <p className="text-sm text-slate-500">{employee.employeeId}</p>
