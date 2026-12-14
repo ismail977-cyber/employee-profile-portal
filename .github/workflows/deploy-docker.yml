@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build production Docker image
         run: docker build --pull --tag employee-profile-portal:${{ github.sha }} .
