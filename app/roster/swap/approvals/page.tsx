@@ -6,7 +6,6 @@
 // Failed rows show the sync error plus a Retry Sync button (TL only).
 'use client';
 
-import { DatePicker, Input, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -299,7 +298,7 @@ export default function SwapApprovalsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Swap Approval Management</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Review partner-confirmed swap requests and approve or reject them. Approval writes both shifts to
+            Review swap requests and approve or reject them. Approval writes both shifts to
             Google Sheets immediately.
           </p>
         </div>
@@ -331,7 +330,7 @@ export default function SwapApprovalsPage() {
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Total Swap Requests" value={String(stats.total)} icon={<IconUsers />} iconClass="bg-indigo-100 text-indigo-700" rows={[{ label: 'All swap requests', value: '' }]} info="All roster swap requests ever submitted." />
           <KpiCard label="Pending Partner Confirmation" value={String(stats.pendingPartner)} icon={<IconClock />} iconClass="bg-amber-100 text-amber-800" rows={[{ label: 'Waiting on the swap partner', value: '' }]} info="Requests waiting for the swap partner to accept or reject." />
-          <KpiCard label="Pending Team Leader Approval" value={String(stats.pendingTl)} icon={<IconClock />} iconClass="bg-sky-100 text-sky-700" rows={[{ label: 'Partner confirmed, awaiting TL', value: '' }]} info="Partner-confirmed requests waiting for the Team Leader decision." />
+          <KpiCard label="Pending Team Leader Approval" value={String(stats.pendingTl)} icon={<IconClock />} iconClass="bg-sky-100 text-sky-700" rows={[{ label: 'Awaiting TL decision', value: '' }]} info="Swap requests waiting for the Team Leader decision." />
           <KpiCard label="Approved Requests" value={String(stats.approved)} icon={<IconCheck />} iconClass="bg-emerald-100 text-emerald-700" rows={[{ label: 'Approved by the Team Leader', value: '' }]} info="Requests the Team Leader approved." />
           <KpiCard label="Rejected Requests" value={String(stats.rejected)} icon={<IconAlert />} iconClass="bg-red-100 text-red-700" rows={[{ label: 'Rejected by partner or TL', value: '' }]} info="Requests rejected by the swap partner or the Team Leader." />
           <KpiCard label="Completed Swaps" value={String(stats.completed)} icon={<IconCalendar />} iconClass="bg-emerald-100 text-emerald-700" rows={[{ label: 'Shifts written to the sheet', value: '' }]} info="Approved swaps whose shifts were written to Google Sheets." />
@@ -343,27 +342,27 @@ export default function SwapApprovalsPage() {
       <div className="mt-8 flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="text-xs font-medium text-slate-500">From</span>
-          <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">To</span>
-          <DatePicker value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Advisor name</span>
-          <Input type="search" value={advisorQ} onChange={(e) => setAdvisorQ(e.target.value)} placeholder="Search advisor…" aria-label="Filter by advisor name" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <input type="search" value={advisorQ} onChange={(e) => setAdvisorQ(e.target.value)} placeholder="Search advisor…" aria-label="Filter by advisor name" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Swap partner</span>
-          <Input type="search" value={partnerQ} onChange={(e) => setPartnerQ(e.target.value)} placeholder="Search partner…" aria-label="Filter by swap partner" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
+          <input type="search" value={partnerQ} onChange={(e) => setPartnerQ(e.target.value)} placeholder="Search partner…" aria-label="Filter by swap partner" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
         </label>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Status</span>
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800">
             {STATUS_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </Select>
+          </select>
         </label>
         <button onClick={applyFilters} className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           Apply filters
@@ -494,7 +493,7 @@ export default function SwapApprovalsPage() {
                           <span className="text-xs font-medium text-slate-500">
                             Team Leader remarks {confirmDecision === 'rejected' ? <span className="text-red-600">*</span> : '(optional)'}
                           </span>
-                          <Textarea
+                          <textarea
                             value={tlRemarks}
                             onChange={(e) => setTlRemarks(e.target.value)}
                             rows={3}
