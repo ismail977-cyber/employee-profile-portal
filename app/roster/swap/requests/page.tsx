@@ -5,6 +5,7 @@
 // guided to Swap Approval Management (they have no advisor identity).
 'use client';
 
+import { Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -361,7 +362,7 @@ export default function MySwapRequestsPage() {
                         </p>
                         <label className="block">
                           <span className="text-xs font-medium text-slate-500">Remarks (optional)</span>
-                          <textarea
+                          <Textarea
                             value={actionRemarks}
                             onChange={(e) => setActionRemarks(e.target.value)}
                             rows={2}
