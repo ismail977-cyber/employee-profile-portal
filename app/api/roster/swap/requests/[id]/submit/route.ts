@@ -14,7 +14,7 @@ import { notifySwapEvent } from '@/lib/notifications';
 export const dynamic = 'force-dynamic';
 
 /** POST /api/roster/swap/requests/[id]/submit — move a draft to
- *  pending_partner. Requester only; the full validation is re-run
+ *  pending_tl (no partner confirmation step). Requester only; the full validation is re-run
  *  against a freshly loaded month grid, and the stored current shifts
  *  are refreshed from that grid so the later sheet sync compares
  *  against the roster as it stands at submit time. */
@@ -51,7 +51,7 @@ export async function POST(_request: Request, { params }: { params: { id: string
       partner_current_status: validated.partner.status,
       requester_proposed_raw: validated.requesterProposedRaw,
       partner_proposed_raw: validated.partnerProposedRaw,
-      status: 'pending_partner',
+      status: 'pending_tl',
     });
     await insertSwapAudit(supabase, request.id, user.email, user.role, 'submitted', {
       request_code: request.requestCode,
