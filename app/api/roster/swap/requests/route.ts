@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       partner_proposed_raw: validated.partnerProposedRaw,
       reason,
       remarks,
-      status: submit ? 'pending_partner' : 'draft',
+      status: submit ? 'pending_tl' : 'draft',
       sync_status: 'pending',
       created_by_email: user.email,
       requester_email: emails.requesterEmail,
