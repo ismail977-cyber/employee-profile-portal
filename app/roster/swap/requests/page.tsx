@@ -5,7 +5,6 @@
 // guided to Swap Approval Management (they have no advisor identity).
 'use client';
 
-import { Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -362,7 +361,7 @@ export default function MySwapRequestsPage() {
                         </p>
                         <label className="block">
                           <span className="text-xs font-medium text-slate-500">Remarks (optional)</span>
-                          <Textarea
+                          <textarea
                             value={actionRemarks}
                             onChange={(e) => setActionRemarks(e.target.value)}
                             rows={2}
@@ -440,7 +439,7 @@ export default function MySwapRequestsPage() {
                     {confirmAction === 'submit' && (
                       <ConfirmBox
                         title="Submit this request?"
-                        body="Your partner will be asked to confirm the swap."
+                        body="It will go straight to the Team Leader for approval."
                         confirmLabel="Yes, submit"
                         onConfirm={runAction}
                         onCancel={() => setConfirmAction(null)}
