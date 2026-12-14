@@ -8,7 +8,6 @@
 // edit them. Spelling note: the sheet value is "Regine".
 'use client';
 
-import { DatePicker, Select, Textarea } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -262,7 +261,7 @@ export default function NewSwapRequestPage() {
           <p className="mt-1 text-sm text-emerald-800">
             {created.status === 'draft'
               ? 'Your draft is saved. You can submit it later from My Swap Requests.'
-              : `${created.partnerName} has been asked to confirm. You will be notified once they respond.`}
+              : `It is now waiting for Team Leader approval. You will be notified once the Team Leader decides.`}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
@@ -297,7 +296,7 @@ export default function NewSwapRequestPage() {
 
       <h1 className="text-2xl font-bold text-slate-900">Roster Swap Request</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Swap one day’s shift with another advisor. Your partner confirms first, then the Team Leader approves —
+        Swap one day’s shift with another advisor. The Team Leader approves directly —
         only then are the shifts written to Google Sheets.
       </p>
 
@@ -319,7 +318,8 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Effective Date <span className="text-red-600">*</span>
             </span>
-            <DatePicker
+            <input
+              type="date"
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
               aria-label="Swap Effective Date"
@@ -334,7 +334,7 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Partner <span className="text-red-600">*</span>
             </span>
-            <Select
+            <select
               value={partnerIHelpId}
               onChange={(e) => setPartnerIHelpId(e.target.value)}
               disabled={ownLoading || !grid}
@@ -347,7 +347,7 @@ export default function NewSwapRequestPage() {
                   {a.name} ({a.iHelpId || 'no I-help ID'}){a.designation ? ` — ${a.designation}` : ''}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
 
           {/* (3) Read-only current shifts */}
@@ -385,7 +385,7 @@ export default function NewSwapRequestPage() {
               <span className="text-xs font-medium text-slate-500">
                 Your proposed shift <span className="text-red-600">*</span>
               </span>
-              <Select
+              <select
                 value={requesterProposed}
                 onChange={(e) => setRequesterProposed(e.target.value)}
                 disabled={!partnerRow}
@@ -396,14 +396,14 @@ export default function NewSwapRequestPage() {
                 {proposedOptions.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </Select>
+              </select>
               <span className="mt-1 block text-xs text-slate-400">Prefilled with your partner’s current shift.</span>
             </label>
             <label className="block">
               <span className="text-xs font-medium text-slate-500">
                 Partner’s proposed shift <span className="text-red-600">*</span>
               </span>
-              <Select
+              <select
                 value={partnerProposed}
                 onChange={(e) => setPartnerProposed(e.target.value)}
                 disabled={!partnerRow}
@@ -414,7 +414,7 @@ export default function NewSwapRequestPage() {
                 {proposedOptions.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </Select>
+              </select>
               <span className="mt-1 block text-xs text-slate-400">Prefilled with your current shift.</span>
             </label>
           </div>
@@ -424,7 +424,7 @@ export default function NewSwapRequestPage() {
             <span className="text-xs font-medium text-slate-500">
               Swap Reason <span className="text-red-600">*</span> ({reason.length}/1000)
             </span>
-            <Textarea
+            <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={1000}
@@ -436,7 +436,7 @@ export default function NewSwapRequestPage() {
           </label>
           <label className="block">
             <span className="text-xs font-medium text-slate-500">Additional Remarks (optional, {remarks.length}/1000)</span>
-            <Textarea
+            <textarea
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               maxLength={1000}
@@ -470,7 +470,7 @@ export default function NewSwapRequestPage() {
           <h2 className="text-base font-semibold text-slate-900">Review your request</h2>
           <p className="mt-0.5 text-sm text-slate-500">
             Check everything below. Saving as a draft keeps it private until you submit it; submitting sends it
-            to your partner for confirmation.
+            to the Team Leader for approval.
           </p>
 
           {/* Official request format (preview — Request ID is assigned on submit) */}
