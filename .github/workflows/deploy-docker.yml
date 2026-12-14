@@ -46,11 +46,21 @@ jobs:
           test -n "$DEPLOY_HOST"
           test -n "$DEPLOY_USER"
           test -n "$DEPLOY_PORT"
-          ssh \
-            -i "$HOME/.ssh/deploy_key" \
-            -p "$DEPLOY_PORT" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o ConnectTimeout=20 \
-            "$DEPLOY_USER@$DEPLOY_HOST"
+          for attempt in 1 2 3; do
+            if ssh \
+              -i "$HOME/.ssh/deploy_key" \
+              -p "$DEPLOY_PORT" \
+              -o BatchMode=yes \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=30 \
+              "$DEPLOY_USER@$DEPLOY_HOST"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "SSH deploy attempt $attempt failed; retrying in 15 seconds."
+              sleep 15
+            fi
+          done
+          echo "SSH deployment failed after 3 attempts." >&2
+          exit 1
