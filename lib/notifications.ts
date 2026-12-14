@@ -179,13 +179,13 @@ export async function notifySwapEvent(
         message:
           `${request.requesterName} (I-help ${request.requesterIHelpId}) wants to swap shifts with you ` +
           `on ${date} — your ${request.partnerCurrentLabel} for their ${request.requesterCurrentLabel}. ` +
-          'Review it in My Swap Requests.',
+          'It is waiting for Team Leader approval — no action needed from you.',
         link: requestsLink,
         relatedRequestId: request.id,
         requestCode: code,
       });
       // The Team Leader is notified too, so a new request never sits
-      // unseen while it waits for the partner.
+      // unseen while it waits for TL approval.
       out.push({
         recipientEmail: TEAM_LEADER_EMAIL,
         type: 'swap_submitted_tl',
@@ -193,7 +193,7 @@ export async function notifySwapEvent(
         message:
           `${request.requesterName} (I-help ${request.requesterIHelpId}) submitted a swap request with ` +
           `${request.partnerName} for ${date} — ${request.requesterCurrentLabel} for ${request.partnerCurrentLabel}. ` +
-          'It is waiting for partner confirmation.',
+          'It is waiting for your approval.',
         link: approvalsLink,
         relatedRequestId: request.id,
         requestCode: code,
