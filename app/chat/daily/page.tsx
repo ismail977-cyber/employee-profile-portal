@@ -51,8 +51,8 @@ export default function DailyChatReportsPage() {
     }
     return map;
   }, [data]);
-  const channelNames = useMemo(
-    () => [...new Set((data?.daily_channel ?? []).map((r: any) => r.channel))].sort(),
+  const channelNames: string[] = useMemo(
+    () => [...new Set<string>((data?.daily_channel ?? []).map((r: any) => r.channel))].sort(),
     [data],
   );
 
@@ -69,7 +69,7 @@ export default function DailyChatReportsPage() {
       ...daily.map((d) => [d.date, d.sessions, d.unique_visitors, d.user_messages,
         d.advisor_messages, d.avg_duration_sec ?? '', d.avg_wait_sec ?? '', d.avg_frt_sec ?? '']),
     ];
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r: any[]) => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `daily-chat-report-${from}-to-${to}.csv`;
