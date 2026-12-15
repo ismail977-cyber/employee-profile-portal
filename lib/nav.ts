@@ -165,6 +165,8 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Advisor Performance', href: '/chat/advisors', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Channel Analytics', href: '/chat/channels', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Daily Chat Reports', href: '/chat/daily', roles: TEAM_REVIEWERS_ADVISOR },
+      { label: 'Query Analytics', href: '/chat/queries', roles: TEAM_REVIEWERS_ADVISOR },
+      { label: 'Visitor Analytics', href: '/chat/visitors', roles: TEAM_REVIEWERS_ADVISOR },
     ],
   },
   {
