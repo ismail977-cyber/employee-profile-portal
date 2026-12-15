@@ -35,6 +35,7 @@ import {
   Inbox,
   LayoutDashboard,
   ListChecks,
+  MessageSquare,
   Radio,
   Send,
   ShieldCheck,
@@ -57,6 +58,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   target: Target,
   activity: Activity,
   calendar: CalendarDays,
+  chat: MessageSquare,
   settings: Settings,
 };
 
