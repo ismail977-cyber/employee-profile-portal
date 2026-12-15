@@ -59,6 +59,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   activity: Activity,
   calendar: CalendarDays,
   chat: MessageSquare,
+  quality: ShieldCheck,
   settings: Settings,
 };
 
