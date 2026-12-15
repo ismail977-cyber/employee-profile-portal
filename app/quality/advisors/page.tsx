@@ -231,13 +231,6 @@ export default function QualityAdvisorsPage() {
               }))} />
             </Section>
           </div>
-          <Section title="Parameter-wise Performance (weakest first)">
-            <HorizontalBarChart formatValue={(v) => `${v}%`}
-              points={(detail?.parameters || []).map((p) => ({
-                label: p.parameter, value: p.pct,
-                color: p.pct >= 95 ? '#10b981' : p.pct >= 90 ? '#f59e0b' : '#ef4444',
-              }))} />
-          </Section>
           <div className="grid gap-4 lg:grid-cols-2">
             <Section title="Channel-wise">
               <table className="w-full text-sm">
@@ -297,6 +290,14 @@ export default function QualityAdvisorsPage() {
               </table>
             </div>
           </Section>
+<section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h2 className="mb-2 text-xs font-semibold text-slate-700">Parameter-wise Performance (weakest first)</h2>
+            <HorizontalBarChart compact formatValue={(v) => `${v}%`}
+              points={(detail?.parameters || []).map((p) => ({
+                label: p.parameter, value: p.pct,
+                color: p.pct >= 95 ? '#10b981' : p.pct >= 90 ? '#f59e0b' : '#ef4444',
+              }))} />
+          </section>
         </>
       ) : null}
     </div>
