@@ -103,3 +103,39 @@ export async function getQualityAdvisorDetail(
   if (error) throw new Error(error.message);
   return data as QualityAdvisorDetail;
 }
+
+export interface QualityQaReport {
+  evaluators: {
+    evaluator_name: string | null; evals: number;
+    advisors_covered: number; avg_given: number | null;
+    excellent: number; good: number; below: number;
+    criticals: number; first_date: string | null;
+    last_date: string | null;
+  }[];
+  daily: {
+    date: string; evaluator_name: string | null;
+    evals: number; avg_given: number | null;
+  }[];
+  channels: {
+    evaluator_name: string | null; channel: string | null;
+    evals: number;
+  }[];
+  recent: {
+    source_row: number; service_date: string; advisor_name: string;
+    chat_type: string | null; wing: string | null;
+    qa_mark: number | null; critical_errors: string | null;
+  }[];
+  options: string[];
+}
+
+export async function getQualityQaReport(
+  from: string, to: string, evaluator?: string | null,
+): Promise<QualityQaReport> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.rpc('quality_qa_report', {
+    p_from: from, p_to: to, p_evaluator: evaluator || null,
+  });
+  if (error) throw new Error(error.message);
+  return data as QualityQaReport;
+}
