@@ -340,7 +340,14 @@ export default function AdvisorPerformancePage() {
                     className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
                     onClick={() => setAgent(a.agent)}>
                     <td className="py-2 pr-3 text-slate-500">{(page - 1) * 15 + i + 1}</td>
-                    <td className="py-2 pr-3 font-medium text-slate-800">{a.agent}</td>
+                    <td className="py-2 pr-3 font-medium text-slate-800">
+                      {a.agent}
+                      {(a as any).employee_id && (
+                        <span className="block text-xs font-normal text-slate-500">
+                          {(a as any).employee_name} · {(a as any).employee_id}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2 pr-3 text-right font-semibold">{fmt(a.sessions)}</td>
                     <td className="py-2 pr-3 text-right">{fmt(a.unique_visitors)}</td>
                     <td className="py-2 pr-3 text-right">{fmt(a.user_messages)}</td>
