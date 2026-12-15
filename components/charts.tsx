@@ -407,13 +407,17 @@ export interface HorizontalBarPoint {
 export function HorizontalBarChart({
   points,
   formatValue,
+  compact = false,
 }: {
   points: HorizontalBarPoint[];
   formatValue?: (value: number) => string;
+  compact?: boolean;
 }) {
   const W = 640;
-  const ROW_H = 34;
-  const LABEL_W = 190;
+  const ROW_H = compact ? 20 : 34;
+  const LABEL_W = compact ? 175 : 190;
+  const FONT = compact ? 10 : 12;
+  const BAR_H = compact ? 11 : 18;
   const H = Math.max(points.length * ROW_H + 12, 60);
   const max = Math.max(0, ...points.map((p) => p.value));
   const barAreaW = W - LABEL_W - 100;
@@ -425,7 +429,7 @@ export function HorizontalBarChart({
         const w = max > 0 ? (p.value / max) * barAreaW : 0;
         return (
           <g key={p.label}>
-            <text x={0} y={y + 15} fontSize={12} fill="var(--text)">
+            <text x={0} y={y + (compact ? 10 : 15)} fontSize={FONT} fill="var(--text)">
               <title>{p.label}</title>
               {shown(p.label)}
             </text>
@@ -433,8 +437,8 @@ export function HorizontalBarChart({
               x={LABEL_W}
               y={y}
               width={Math.max(w, 0)}
-              height={18}
-              rx={4}
+              height={BAR_H}
+              rx={compact ? 3 : 4}
               fill={p.color ?? ACCENT}
               opacity={p.value === 0 ? 0.25 : 0.9}
             >
@@ -442,7 +446,7 @@ export function HorizontalBarChart({
                 {p.label}: {formatValue ? formatValue(p.value) : p.value.toLocaleString('en-GB')}
               </title>
             </rect>
-            <text x={LABEL_W + w + 8} y={y + 15} fontSize={12} fontWeight={600} fill={MUTED}>
+            <text x={LABEL_W + w + 8} y={y + (compact ? 10 : 15)} fontSize={FONT} fontWeight={600} fill={MUTED}>
               {formatValue ? formatValue(p.value) : p.value.toLocaleString('en-GB')}
             </text>
           </g>
