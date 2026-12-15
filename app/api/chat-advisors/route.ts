@@ -85,18 +85,28 @@ export async function GET(request: Request) {
         },
       });
     }
-    const [overview, options] = await Promise.all([
+    const [overview, options, mapping] = await Promise.all([
       supabase.rpc('chat_overview', {
         p_from: from, p_to: to, p_agent: null,
         p_department: department, p_channel: channel, p_sub_channel: null,
       }),
       supabase.rpc('chat_filter_options'),
+      supabase.from('chat_agent_mapping')
+        .select('agent_name, employee_id, employee_name'),
     ]);
     if (overview.error) throw new Error(overview.error.message);
     if (options.error) throw new Error(options.error.message);
+    const mapByAgent = new Map(
+      (mapping.data ?? []).map((m: any) => [m.agent_name, m]),
+    );
+    const agents = (overview.data?.agents ?? []).map((a: any) => ({
+      ...a,
+      employee_id: mapByAgent.get(a.agent)?.employee_id ?? null,
+      employee_name: mapByAgent.get(a.agent)?.employee_name ?? null,
+    }));
     return Response.json({
       ok: true,
-      data: { agents: overview.data?.agents ?? [], options: options.data },
+      data: { agents, options: options.data },
     });
   } catch (err) {
     return Response.json(
