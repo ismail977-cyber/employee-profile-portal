@@ -174,6 +174,7 @@ export const NAV_ITEMS: NavItem[] = [
     roles: TEAM_REVIEWERS_ADVISOR,
     children: [
       { label: 'Team Wise Quality', href: '/quality', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+      { label: 'All Advisors Quality', href: '/quality/advisors', roles: TEAM_REVIEWERS_ADVISOR },
     ],
   },
   {
