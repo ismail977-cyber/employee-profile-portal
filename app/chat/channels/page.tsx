@@ -56,7 +56,7 @@ export default function ChannelAnalyticsPage() {
         c.user_messages, c.advisor_messages, c.avg_duration_sec ?? '',
         c.avg_wait_sec ?? '', c.avg_frt_sec ?? '']),
     ];
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r: any[]) => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `channel-analytics-${from}-to-${to}.csv`;
