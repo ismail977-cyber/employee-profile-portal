@@ -162,6 +162,7 @@ export const NAV_ITEMS: NavItem[] = [
     roles: TEAM_REVIEWERS_ADVISOR,
     children: [
       { label: 'Overall Chat Overview', href: '/chat', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+      { label: 'Advisor Performance', href: '/chat/advisors', roles: TEAM_REVIEWERS_ADVISOR },
     ],
   },
   {
