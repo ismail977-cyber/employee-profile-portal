@@ -27,19 +27,28 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: 'Valid from/to dates are required.' }, { status: 400 });
   }
   const supabase = getSupabase()!;
-  const [detail, options] = await Promise.all([
+  const [detail, options, category] = await Promise.all([
     supabase.rpc('chat_query_visitor', {
       p_from: from, p_to: to,
       p_agent: url.searchParams.get('agent') || null,
       p_channel: url.searchParams.get('channel') || null,
     }),
     supabase.rpc('chat_filter_options'),
+    supabase.rpc('chat_category_report', {
+      p_from: from, p_to: to,
+      p_agent: url.searchParams.get('agent') || null,
+      p_channel: url.searchParams.get('channel') || null,
+    }),
   ]);
   if (detail.error) {
     return Response.json({ ok: false, error: detail.error.message }, { status: 500 });
   }
   return Response.json({
     ok: true,
-    data: { ...detail.data, options: options.data ?? null },
+    data: {
+      ...detail.data,
+      options: options.data ?? null,
+      category_report: category.error ? null : category.data,
+    },
   });
 }
