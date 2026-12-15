@@ -2,7 +2,7 @@
 
 // Chat Performance — Query Analytics (Phase 6): chat tags.
 import { useCallback, useEffect, useState } from 'react';
-import { DonutChart, HorizontalBarChart } from '@/components/charts';
+import { BarChart, DonutChart, HorizontalBarChart, LineChart, shortDate } from '@/components/charts';
 
 const COLORS = ['#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6', '#ef4444',
   '#06b6d4', '#f97316', '#84cc16', '#ec4899', '#64748b'];
@@ -23,6 +23,7 @@ export default function QueryAnalyticsPage() {
   const [agent, setAgent] = useState('');
   const [channel, setChannel] = useState('');
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All Categories');
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -157,6 +158,100 @@ export default function QueryAnalyticsPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* Category-wise Reports (additive — QAP/QBP/COM/Others) */}
+      <section className={cardCls}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-800">Category-wise Reports</h2>
+          <select value={category} onChange={(e) => setCategory(e.target.value)}
+            className={selectCls} aria-label="Category Search">
+            {['All Categories', 'QAP', 'QBP', 'COM', 'Others'].map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        {(data?.category_report?.categories ?? [])
+          .filter((c: any) => category === 'All Categories' || c.category === category)
+          .map((c: any) => (
+          <div key={c.category} className="mb-6 border-t border-slate-100 pt-4">
+            <h3 className="mb-3 text-base font-bold text-slate-900">
+              {c.category} Performance
+            </h3>
+            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                ['Total Chat Count', fmt(c.kpi?.total_sessions)],
+                ['Unique Visitors', fmt(c.kpi?.unique_visitors)],
+                ['User Messages', fmt(c.kpi?.user_messages)],
+                ['Advisor Messages', fmt(c.kpi?.advisor_messages)],
+                ['Avg Chat Duration', fmtDuration(c.kpi?.avg_duration_sec)],
+                ['Avg Wait Time', fmtDuration(c.kpi?.avg_wait_sec)],
+                ['Avg First Response', fmtDuration(c.kpi?.avg_frt_sec)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs uppercase text-slate-500">{label}</p>
+                  <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">
+                  Advisor-wise Chat Count
+                </h4>
+                <HorizontalBarChart points={(c.advisors ?? []).slice(0, 10).map((a: any) => ({
+                  label: a.agent, value: a.sessions,
+                }))} />
+              </div>
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">
+                  Channel-wise Chat Count
+                </h4>
+                <DonutChart centerLabel="sessions" segments={(c.channels ?? []).map((ch: any, i: number) => ({
+                  label: ch.channel, value: ch.sessions, color: COLORS[i % COLORS.length],
+                }))} />
+              </div>
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">
+                  Daily Chat Count Trend
+                </h4>
+                <LineChart points={(c.daily ?? []).map((d: any) => ({
+                  label: shortDate(d.date), value: d.sessions,
+                }))} />
+              </div>
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">
+                  Chat Tag-wise Breakdown
+                </h4>
+                <BarChart points={(c.tags ?? []).slice(0, 8).map((t: any) => ({
+                  label: t.tag.length > 28 ? t.tag.slice(0, 28) + '…' : t.tag,
+                  value: t.sessions,
+                }))} />
+              </div>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <th className="py-2 pr-3">Original Chat Tag</th>
+                    <th className="py-2 text-right">Sessions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(c.tags ?? []).map((t: any) => (
+                    <tr key={t.tag} className="border-b border-slate-100">
+                      <td className="py-2 pr-3">{t.tag}</td>
+                      <td className="py-2 text-right font-semibold">{fmt(t.sessions)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+        {!data?.category_report && !loading && (
+          <p className="text-sm text-slate-500">Category data is not available yet.</p>
+        )}
       </section>
     </div>
   );
