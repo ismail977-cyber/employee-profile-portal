@@ -169,6 +169,14 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    label: 'Quality Performance',
+    icon: 'quality',
+    roles: TEAM_REVIEWERS_ADVISOR,
+    children: [
+      { label: 'Team Wise Quality', href: '/quality', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+    ],
+  },
+  {
     label: 'Settings',
     icon: 'settings',
     href: '/settings',
