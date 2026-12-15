@@ -157,6 +157,14 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    label: 'Chat Performance',
+    icon: 'chat',
+    roles: TEAM_REVIEWERS_ADVISOR,
+    children: [
+      { label: 'Overall Chat Overview', href: '/chat', roles: TEAM_REVIEWERS_ADVISOR, exact: true },
+    ],
+  },
+  {
     label: 'Settings',
     icon: 'settings',
     href: '/settings',
