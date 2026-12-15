@@ -72,3 +72,34 @@ export function previousPeriod(from: string, to: string) {
   const pt = new Date(f - ms).toISOString().slice(0, 10);
   return { from: pf, to: pt };
 }
+
+export interface QualityAdvisorDetail {
+  kpis: {
+    total_evaluations: number; avg_score: number | null;
+    kpi_points: number; best_score: number | null;
+    worst_score: number | null; excellent: number; good: number;
+    below: number; critical_errors: number; last_date: string | null;
+  };
+  daily: QualityDaily[];
+  parameters: QualityParameter[];
+  channels: (QualitySlice & { channel: string | null })[];
+  evaluators: { evaluator_name: string | null; evals: number; avg_given: number | null }[];
+  recent: {
+    source_row: number; service_date: string;
+    evaluator_name: string | null; chat_type: string | null;
+    wing: string | null; qa_mark: number | null;
+    critical_errors: string | null; qa_remarks: string | null;
+  }[];
+}
+
+export async function getQualityAdvisorDetail(
+  from: string, to: string, advisor: string,
+): Promise<QualityAdvisorDetail> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.rpc('quality_advisor_detail', {
+    p_from: from, p_to: to, p_advisor: advisor,
+  });
+  if (error) throw new Error(error.message);
+  return data as QualityAdvisorDetail;
+}
