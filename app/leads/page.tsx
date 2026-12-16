@@ -506,10 +506,11 @@ export default function LeadsPage() {
             {loading && <span className="ml-2 text-slate-400">Updating…</span>}
           </p>
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full min-w-[1080px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-3 font-medium">Lead ID</th>
+                  <th className="px-4 py-3 font-medium">Student Name</th>
                   <th className="px-4 py-3 font-medium">Submission Date</th>
                   <th className="px-4 py-3 font-medium">Advisor</th>
                   <th className="px-4 py-3 font-medium">Course</th>
@@ -531,6 +532,7 @@ export default function LeadsPage() {
                     className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
                   >
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId}</td>
+                    <td className="max-w-[180px] truncate px-4 py-3 font-medium text-slate-800" title={lead.userName}>{lead.userName || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-700">
                       {lead.submittedDate ? formatDate(lead.submittedDate) : '—'}
                     </td>
