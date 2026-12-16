@@ -4,6 +4,7 @@ import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Package, ShieldAlert, ShieldCheck, Target, Trophy, Users, Wallet } from 'lucide-react';
 import { formatDate, type SalesDashboardResponse, type SalesSyncResponse } from '@/lib/types';
@@ -513,7 +514,17 @@ export default function TransactionSalesView() {
                         <tr key={row.iHelpId || row.email || row.name} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                           <td className="px-4 py-3 font-medium text-slate-900">{row.rank}</td>
                           <td className="px-4 py-3 font-medium text-slate-900">
-                            {row.name}
+                            {row.email ? (
+                              <Link
+                                href={`/sales/advisor?email=${encodeURIComponent(row.email)}&name=${encodeURIComponent(row.name)}`}
+                                className="text-brand-700 underline-offset-2 hover:text-brand-600 hover:underline"
+                                title="View individual sales report"
+                              >
+                                {row.name}
+                              </Link>
+                            ) : (
+                              row.name
+                            )}
                             {row.notInRoster && (
                               <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                                 Not in roster
