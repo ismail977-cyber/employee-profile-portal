@@ -27,7 +27,15 @@ export async function callAppsScript(
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set('key', apiKey);
 
-  const res = await fetch(url.toString(), { cache: 'no-store' });
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    return { status: 502, json: { ok: false, error: 'Upstream API unreachable.' } };
+  }
   const text = await res.text();
   try {
     return { status: res.status, json: JSON.parse(text) };

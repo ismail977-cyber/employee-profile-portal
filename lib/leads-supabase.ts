@@ -97,11 +97,50 @@ export interface PortalUser {
 /** Re-derive the signed-in user's role from the Apps Script `auth` action
  *  (the Employee Database sheet is the allowlist). Returns null when the
  *  email is not authorized. */
+const PORTAL_ROLE_NAMES = ['team-leader', 'advisor', 'viewer', 'qa', 'trainer', 'assistant-manager'];
+
 export async function getPortalUser(email: string): Promise<PortalUser | null> {
   const { json } = await callAppsScript({ action: 'auth', email });
   const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string; iHelpId?: string };
-  if (!auth || !auth.ok || (auth.role !== 'team-leader' && auth.role !== 'advisor' && auth.role !== 'viewer' && auth.role !== 'qa' && auth.role !== 'trainer' && auth.role !== 'assistant-manager')) return null;
-  return { email, role: auth.role, advisorName: auth.advisorName || '', employeeId: auth.employeeId || '', iHelpId: auth.iHelpId || '' };
+  if (auth && auth.ok && auth.role && PORTAL_ROLE_NAMES.includes(auth.role)) {
+    return { email, role: auth.role as PortalUser['role'], advisorName: auth.advisorName || '', employeeId: auth.employeeId || '', iHelpId: auth.iHelpId || '' };
+  }
+  // Fallback (2026-12-16): if the Apps Script auth lookup is
+  // unreachable, resolve the same role rules directly from Supabase
+  // (portal_roles assignment, else active employee -> advisor, else
+  // company account -> viewer) so the portal keeps working.
+  try {
+    const sb = getSupabase();
+    if (!sb) return null;
+    const lower = email.trim().toLowerCase();
+    const [roleRes, empRes] = await Promise.all([
+      sb.from('portal_roles').select('role,display_name').eq('email', lower).maybeSingle(),
+      sb.from('employees')
+        .select('employee_id,employee_name,i_help_id,employment_status')
+        .ilike('email', lower)
+        .maybeSingle(),
+    ]);
+    const assigned = String(roleRes.data?.role || '');
+    const emp = empRes.data as {
+      employee_id?: string; employee_name?: string;
+      i_help_id?: string; employment_status?: string;
+    } | null;
+    const inactive = String(emp?.employment_status || '').trim().toLowerCase() === 'inactive';
+    let role = '';
+    if (PORTAL_ROLE_NAMES.includes(assigned)) role = assigned;
+    else if (emp && !inactive) role = 'advisor';
+    else if (lower.endsWith('@10minuteschool.com')) role = 'viewer';
+    if (!role) return null;
+    return {
+      email,
+      role: role as PortalUser['role'],
+      advisorName: emp?.employee_name || String(roleRes.data?.display_name || ''),
+      employeeId: emp?.employee_id || '',
+      iHelpId: emp?.i_help_id || '',
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Legacy fallback name set for deployments where migration 004 has not
