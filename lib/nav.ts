@@ -107,8 +107,12 @@ export const NAV_ITEMS: NavItem[] = [
     // — viewers see the full-team sales view read-only, mirroring
     // /analytics (the APIs scope server-side; advisors see only
     // their own row).
-    href: '/sales',
     roles: ALL_ROLES,
+    children: [
+      { label: 'Full Team Sales Performance', href: '/sales', roles: ALL_ROLES, exact: true },
+      { label: 'Advisor Wise Sales Performance', href: '/sales/advisors', roles: ALL_ROLES },
+      { label: 'My Sales Report', href: '/sales/my', roles: TEAM_REVIEWERS_ADVISOR },
+    ],
   },
   {
     label: 'Lead Management',
