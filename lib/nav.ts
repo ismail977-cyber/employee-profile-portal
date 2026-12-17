@@ -109,9 +109,9 @@ export const NAV_ITEMS: NavItem[] = [
     // their own row).
     roles: ALL_ROLES,
     children: [
-      { label: 'Full Team Sales Performance', href: '/sales', roles: ALL_ROLES, exact: true },
-      { label: 'Advisor Wise Sales Performance', href: '/sales/advisors', roles: ALL_ROLES },
-      { label: 'My Sales Report', href: '/sales/my', roles: TEAM_REVIEWERS_ADVISOR },
+      { label: 'Team Sales Performance', href: '/sales', roles: ALL_ROLES, exact: true },
+      // My Sales Report: Advisor role ONLY (2026-12-17 spec).
+      { label: 'My Sales Report', href: '/sales/my', roles: ['advisor'] },
     ],
   },
   {
