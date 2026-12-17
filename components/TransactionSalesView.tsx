@@ -514,7 +514,7 @@ export default function TransactionSalesView() {
                         <tr key={row.iHelpId || row.email || row.name} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                           <td className="px-4 py-3 font-medium text-slate-900">{row.rank}</td>
                           <td className="px-4 py-3 font-medium text-slate-900">
-                            {row.email ? (
+                            {row.email && role && role !== 'advisor' && role !== 'viewer' ? (
                               <Link
                                 href={`/sales/advisor?email=${encodeURIComponent(row.email)}&name=${encodeURIComponent(row.name)}`}
                                 className="text-brand-700 underline-offset-2 hover:text-brand-600 hover:underline"
