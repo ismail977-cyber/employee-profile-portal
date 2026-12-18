@@ -1,0 +1,78 @@
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { getSupabase } from '@/lib/supabase';
+import { getPortalUser } from '@/lib/leads-supabase';
+
+export const dynamic = 'force-dynamic';
+
+// Call Back Request (2026-12-18): helpline form -> sheet -> Supabase
+// (instant onFormSubmit + 5-min backup) -> portal. Advisors see and
+// update only requests assigned to their own name; TL/reviewers see
+// all; viewer blocked (student phone numbers).
+
+function norm(s: string): string {
+  return s.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
+  const user = await getPortalUser(email);
+  if (!user) return Response.json({ ok: false, error: 'Unauthorized.' }, { status: 401 });
+  if (user.role === 'viewer') {
+    return Response.json({ ok: false, error: 'Access denied.' }, { status: 403 });
+  }
+  const sb = getSupabase();
+  if (!sb) return Response.json({ ok: false, error: 'Supabase not configured.' }, { status: 503 });
+  const { data, error } = await sb
+    .from('callback_requests')
+    .select('*')
+    .order('submitted_at', { ascending: false })
+    .limit(500);
+  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  let rows = data || [];
+  if (user.role === 'advisor') {
+    const mine = norm(user.advisorName || '');
+    rows = rows.filter((r) => norm(String(r.digital_advisor || '')) === mine);
+  }
+  return Response.json({ ok: true, role: user.role, rows });
+}
+
+export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
+  const user = await getPortalUser(email);
+  if (!user || user.role === 'viewer') {
+    return Response.json({ ok: false, error: 'Access denied.' }, { status: 403 });
+  }
+  const body = await req.json().catch(() => ({}));
+  const sourceRow = Number(body.source_row);
+  if (!sourceRow) return Response.json({ ok: false, error: 'Missing request id.' }, { status: 400 });
+  const sb = getSupabase();
+  if (!sb) return Response.json({ ok: false, error: 'Supabase not configured.' }, { status: 503 });
+  if (user.role === 'advisor') {
+    const { data: existing } = await sb
+      .from('callback_requests')
+      .select('digital_advisor')
+      .eq('source_row', sourceRow)
+      .maybeSingle();
+    if (!existing || norm(String(existing.digital_advisor || '')) !== norm(user.advisorName || '')) {
+      return Response.json({ ok: false, error: 'Access denied: not your request.' }, { status: 403 });
+    }
+  }
+  const patch: Record<string, unknown> = {
+    updated_by: email,
+    updated_at: new Date().toISOString(),
+  };
+  if (typeof body.portal_call_status === 'string') patch.portal_call_status = body.portal_call_status;
+  if (typeof body.portal_sales_status === 'string') patch.portal_sales_status = body.portal_sales_status;
+  if (typeof body.portal_remark === 'string') patch.portal_remark = body.portal_remark.slice(0, 1000);
+  const { error } = await sb
+    .from('callback_requests')
+    .update(patch)
+    .eq('source_row', sourceRow);
+  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  return Response.json({ ok: true });
+}
