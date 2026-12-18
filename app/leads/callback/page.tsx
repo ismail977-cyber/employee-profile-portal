@@ -5,6 +5,7 @@
 // to Supabase (portal_* columns, never overwritten by sheet sync).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 
 interface CallbackRow {
   source_row: number;
@@ -75,9 +76,15 @@ export default function CallbackRequestPage() {
     });
   };
 
-  const pending = rows.filter((r) => effectiveCall(r) === 'Pending').length;
-  const received = rows.filter((r) => effectiveCall(r) === 'Received').length;
-  const purchased = rows.filter((r) => effectiveSales(r) === 'Purchased').length;
+  const dateFiltered = rows.filter((r) => {
+    if (!dateFrom && !dateTo) return true;
+    if (!r.submitted_at) return false;
+    const d = new Date(r.submitted_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    return (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo);
+  });
+  const pending = dateFiltered.filter((r) => effectiveCall(r) === 'Pending').length;
+  const received = dateFiltered.filter((r) => effectiveCall(r) === 'Received').length;
+  const purchased = dateFiltered.filter((r) => effectiveSales(r) === 'Purchased').length;
 
   const visible = useMemo(() => {
     let out = rows;
@@ -116,7 +123,7 @@ export default function CallbackRequestPage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          ['Total Requests', rows.length],
+          ['Total Requests', dateFiltered.length],
           ['Pending', pending],
           ['Received', received],
           ['Purchased', purchased],
@@ -164,11 +171,11 @@ export default function CallbackRequestPage() {
           className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
           Custom
         </button>
-        <input type="date" value={dateFrom}
+        <DatePicker value={dateFrom}
           onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
           className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={dateTo}
+        <DatePicker value={dateTo}
           onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
           className={selectCls} />
         {dateFrom || dateTo ? (
