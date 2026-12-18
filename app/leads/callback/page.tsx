@@ -43,6 +43,9 @@ export default function CallbackRequestPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [datePreset, setDatePreset] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +82,13 @@ export default function CallbackRequestPage() {
   const visible = useMemo(() => {
     let out = rows;
     if (filter !== 'All') out = out.filter((r) => effectiveCall(r) === filter);
+    if (dateFrom || dateTo) {
+      out = out.filter((r) => {
+        if (!r.submitted_at) return false;
+        const d = new Date(r.submitted_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+        return (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo);
+      });
+    }
     const s = search.trim().toLowerCase();
     if (s) {
       out = out.filter((r) =>
@@ -86,7 +96,7 @@ export default function CallbackRequestPage() {
           .some((v) => String(v || '').toLowerCase().includes(s)));
     }
     return out;
-  }, [rows, filter, search]);
+  }, [rows, filter, search, dateFrom, dateTo]);
 
   return (
     <div className="mx-auto max-w-7xl p-4">
@@ -117,6 +127,56 @@ export default function CallbackRequestPage() {
             <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
           </div>
         ))}
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {[
+          ['Today', 0, 0], ['Yesterday', 1, 1],
+          ['Last 7 Days', 6, 0], ['Last 30 Days', 29, 0],
+        ].map(([label, fromAgo, toAgo]) => (
+          <button key={String(label)}
+            onClick={() => {
+              const fmt = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+              const now = new Date();
+              const from = new Date(now); from.setDate(now.getDate() - Number(fromAgo));
+              const to = new Date(now); to.setDate(now.getDate() - Number(toAgo));
+              setDateFrom(fmt(from)); setDateTo(fmt(to)); setDatePreset(String(label));
+            }}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+            {label}
+          </button>
+        ))}
+        {['This Month', 'Previous Month'].map((label) => (
+          <button key={label}
+            onClick={() => {
+              const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }));
+              const offset = label === 'This Month' ? 0 : 1;
+              const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+              const last = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), 0);
+              const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              setDateFrom(fmt(first)); setDateTo(fmt(last)); setDatePreset(label);
+            }}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+            {label}
+          </button>
+        ))}
+        <button onClick={() => setDatePreset('Custom')}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+          Custom
+        </button>
+        <input type="date" value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
+          className={selectCls} />
+        <span className="text-slate-400">→</span>
+        <input type="date" value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
+          className={selectCls} />
+        {dateFrom || dateTo ? (
+          <button onClick={() => { setDateFrom(''); setDateTo(''); setDatePreset(''); }}
+            className="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100">
+            Clear
+          </button>
+        ) : null}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2">
