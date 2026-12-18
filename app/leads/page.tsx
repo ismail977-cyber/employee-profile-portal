@@ -119,6 +119,7 @@ export default function LeadsPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [dueOnly, setDueOnly] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
+  const [datePreset, setDatePreset] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sort, setSort] = useState<SortKey>('newest');
   const [page, setPage] = useState(1);
@@ -387,6 +388,59 @@ export default function LeadsPage() {
         ))}
       </div>
 
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {[
+          ['Today', 0, 0],
+          ['Yesterday', 1, 1],
+          ['Last 7 Days', 6, 0],
+          ['Last 30 Days', 29, 0],
+        ].map(([label, fromAgo, toAgo]) => (
+          <button
+            key={String(label)}
+            onClick={() => {
+              const fmt = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+              const now = new Date();
+              const from = new Date(now); from.setDate(now.getDate() - Number(fromAgo));
+              const to = new Date(now); to.setDate(now.getDate() - Number(toAgo));
+              setDateFrom(fmt(from)); setDateTo(fmt(to)); setDatePreset(String(label));
+            }}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            {label}
+          </button>
+        ))}
+        {['This Month', 'Previous Month'].map((label) => (
+          <button
+            key={label}
+            onClick={() => {
+              const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }));
+              const offset = label === 'This Month' ? 0 : 1;
+              const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+              const last = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), 0);
+              const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              setDateFrom(fmt(first)); setDateTo(fmt(last)); setDatePreset(label);
+            }}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          onClick={() => setDatePreset('Custom')}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+        >
+          Custom
+        </button>
+        {dateFrom || dateTo ? (
+          <button
+            onClick={() => { setDateFrom(''); setDateTo(''); setDatePreset(''); }}
+            className="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100"
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+
       <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
         <label className="block lg:col-span-2">
           <span className="text-xs font-medium text-slate-500">Search by name / phone / course</span>
@@ -451,7 +505,7 @@ export default function LeadsPage() {
           <span className="text-xs font-medium text-slate-500">From date</span>
           <DatePicker
             value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
+            onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
             title="Filter by submission date, from this day"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           />
@@ -460,7 +514,7 @@ export default function LeadsPage() {
           <span className="text-xs font-medium text-slate-500">To date</span>
           <DatePicker
             value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
+            onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
             title="Filter by submission date, up to this day"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           />
