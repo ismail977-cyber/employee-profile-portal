@@ -1,0 +1,200 @@
+'use client';
+
+// Call Back Request — helpline form requests synced instant to portal.
+// Advisor: own requests only. TL/reviewers: all. Status updates save
+// to Supabase (portal_* columns, never overwritten by sheet sync).
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+interface CallbackRow {
+  source_row: number;
+  submitted_at: string | null;
+  inbound_advisor: string;
+  digital_advisor: string;
+  student_name: string;
+  student_phone: string;
+  reason: string;
+  preferred_time: string;
+  remark: string;
+  call_status: string;
+  sales_status: string;
+  portal_call_status: string | null;
+  portal_sales_status: string | null;
+  portal_remark: string | null;
+  updated_by: string | null;
+}
+
+const CALL_STATUSES = ['Pending', 'Received', 'No Answer', 'Not Reachable', 'Others'];
+const SALES_STATUSES = ['Pending', 'Purchased', 'Follow-up Required', 'Not Interested'];
+const selectCls =
+  'rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700';
+
+function effectiveCall(r: CallbackRow): string {
+  return r.portal_call_status || r.call_status || 'Pending';
+}
+function effectiveSales(r: CallbackRow): string {
+  return r.portal_sales_status || r.sales_status || 'Pending';
+}
+
+export default function CallbackRequestPage() {
+  const [rows, setRows] = useState<CallbackRow[]>([]);
+  const [role, setRole] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('All');
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/callback-requests');
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Failed to load');
+      setRows(json.rows || []);
+      setRole(json.role || '');
+    } catch (e) {
+      setError(String((e as Error)?.message || e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const update = async (row: CallbackRow, patch: Partial<CallbackRow>) => {
+    setRows((prev) => prev.map((r) =>
+      r.source_row === row.source_row ? { ...r, ...patch } : r));
+    await fetch('/api/callback-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source_row: row.source_row, ...patch }),
+    });
+  };
+
+  const pending = rows.filter((r) => effectiveCall(r) === 'Pending').length;
+  const received = rows.filter((r) => effectiveCall(r) === 'Received').length;
+  const purchased = rows.filter((r) => effectiveSales(r) === 'Purchased').length;
+
+  const visible = useMemo(() => {
+    let out = rows;
+    if (filter !== 'All') out = out.filter((r) => effectiveCall(r) === filter);
+    const s = search.trim().toLowerCase();
+    if (s) {
+      out = out.filter((r) =>
+        [r.student_name, r.student_phone, r.digital_advisor, r.inbound_advisor]
+          .some((v) => String(v || '').toLowerCase().includes(s)));
+    }
+    return out;
+  }, [rows, filter, search]);
+
+  return (
+    <div className="mx-auto max-w-7xl p-4">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Call Back Request</h1>
+          <p className="text-sm text-slate-500">
+            Helpline theke asha call back request — form submit holei portal e ashe.
+            {role === 'advisor' ? ' Shudhu apnar name asha request dekhacche.' : ''}
+          </p>
+        </div>
+        <button onClick={load}
+          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+          Refresh
+        </button>
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ['Total Requests', rows.length],
+          ['Pending', pending],
+          ['Received', received],
+          ['Purchased', purchased],
+        ].map(([label, value]) => (
+          <div key={String(label)}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        {['All', ...CALL_STATUSES].map((f) => (
+          <button key={f} onClick={() => setFilter(f)}
+            className={`rounded-full px-3 py-1 text-sm font-medium ${filter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
+            {f}
+          </button>
+        ))}
+        <input value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name / phone / advisor…"
+          className={`${selectCls} min-w-[240px]`} />
+      </div>
+
+      {error ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
+      ) : null}
+      {loading ? <p className="text-sm text-slate-500">Loading call back requests…</p> : null}
+      {!loading && visible.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
+          Kono call back request nai ekhane.
+        </div>
+      ) : null}
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[1080px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2 font-medium">Time</th>
+              <th className="px-3 py-2 font-medium">Student</th>
+              <th className="px-3 py-2 font-medium">Phone</th>
+              <th className="px-3 py-2 font-medium">Digital Advisor</th>
+              <th className="px-3 py-2 font-medium">Inbound Advisor</th>
+              <th className="px-3 py-2 font-medium">Reason</th>
+              <th className="px-3 py-2 font-medium">Preferred</th>
+              <th className="px-3 py-2 font-medium">Remark</th>
+              <th className="px-3 py-2 font-medium">Call Status</th>
+              <th className="px-3 py-2 font-medium">Sales Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => (
+              <tr key={r.source_row}
+                className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 ${effectiveCall(r) === 'Pending' ? 'bg-amber-50/60' : ''}`}>
+                <td className="whitespace-nowrap px-3 py-2">
+                  {r.submitted_at
+                    ? new Date(r.submitted_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })
+                    : '—'}
+                </td>
+                <td className="px-3 py-2 font-medium">{r.student_name || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.student_phone || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.digital_advisor || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.inbound_advisor || '—'}</td>
+                <td className="px-3 py-2">{r.reason || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.preferred_time || '—'}</td>
+                <td className="max-w-[200px] truncate px-3 py-2" title={r.remark || ''}>
+                  {r.remark || '—'}
+                </td>
+                <td className="px-3 py-2">
+                  <select value={effectiveCall(r)} className={selectCls}
+                    onChange={(e) => update(r, { portal_call_status: e.target.value })}>
+                    {CALL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </td>
+                <td className="px-3 py-2">
+                  <select value={effectiveSales(r)} className={selectCls}
+                    onChange={(e) => update(r, { portal_sales_status: e.target.value })}>
+                    {SALES_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {!SALES_STATUSES.includes(effectiveSales(r)) ? (
+                      <option value={effectiveSales(r)}>{effectiveSales(r)}</option>
+                    ) : null}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
