@@ -11,7 +11,13 @@ export const dynamic = 'force-dynamic';
 // all; viewer blocked (student phone numbers).
 
 function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ');
+  // Sheet names carry nicknames in brackets ("Tanjila Merin Muna (Merin)")
+  // and spelling variants; normalize both sides so advisors see their rows.
+  let out = s.toLowerCase().replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  out = out.replace(/^(mst|md|mr)\s+/, '');
+  out = out.replace(/\bmuntaha\b/g, 'munthana');
+  return out;
 }
 
 export async function GET() {
