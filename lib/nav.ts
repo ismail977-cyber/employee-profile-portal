@@ -103,7 +103,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'trending',
     // Real page (built 2026-12-07): /sales is a focused sales view
     // reusing the /analytics data layer (/api/dashboard +
-    // /api/advisor-stats). Same role visibility as Lead Team Analytics
+    // /api/advisor-stats). Same role visibility as Lead Analytics
     // — viewers see the full-team sales view read-only, mirroring
     // /analytics (the APIs scope server-side; advisors see only
     // their own row).
@@ -122,7 +122,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Potential Lead Track', href: '/leads', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Call Back Request', href: '/leads/callback', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Follow-Up Schedule', href: '/leads/followup-schedule', roles: TEAM_REVIEWERS_ADVISOR },
-      { label: 'Lead Team Analytics', href: '/analytics', roles: ALL_ROLES },
+      { label: 'Lead Analytics', href: '/analytics', roles: ALL_ROLES },
       // Not Interested Leads trash bin — Team Leader ONLY (advisors,
       // reviewers, viewers never see it; the page + APIs enforce it too).
       { label: 'Not Interested Leads', href: '/leads/trash', roles: TEAM_ONLY },
@@ -205,7 +205,7 @@ export function visibleItems(role: NavRole | null | undefined): NavItem[] {
     if (!role) return null;
     // A group is visible iff it has at least one visible child — the
     // group's own roles list is NOT an extra gate (e.g. viewers must
-    // still see "Lead Management" containing only "Lead Team Analytics",
+    // still see "Lead Management" containing only "Lead Analytics",
     // even though the group itself is not viewer-listed).
     const children = item.children.filter((c) => c.roles.includes(role));
     if (children.length === 0) return null;
