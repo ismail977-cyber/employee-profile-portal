@@ -566,13 +566,41 @@ export default function TransactionSalesView() {
               <section className="mt-8">
                 <h2 className="text-lg font-semibold text-slate-900">Breakdowns</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Units and revenue split by category and vertical, in the selected range.
+                  Units and revenue by category and by date, in the selected range.
                 </p>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <table className="w-full min-w-[320px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                          <th className="px-4 py-3 font-medium">Daily Revenue</th>
+                          <th className="px-4 py-3 text-right font-medium">Units</th>
+                          <th className="px-4 py-3 text-right font-medium">Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.series.map((r) => (
+                          <tr key={r.date} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                            <td className="px-4 py-3 font-medium text-slate-900">
+                              {new Date(`${r.date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-700">{r.units}</td>
+                            <td className="px-4 py-3 text-right font-medium text-slate-900">{fmtBDT(r.revenue)}</td>
+                          </tr>
+                        ))}
+                        {data.series.length === 0 && (
+                          <tr>
+                            <td colSpan={3} className="px-4 py-3 text-center text-slate-500">
+                              No data in this range.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                   {(
                     [
                       { title: 'By Category', rows: data.byCategory },
-                      { title: 'By Vertical', rows: data.byVertical },
                     ] as const
                   ).map((section) => (
                     <div key={section.title} className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
