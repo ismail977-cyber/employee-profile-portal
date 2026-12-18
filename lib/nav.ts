@@ -120,6 +120,7 @@ export const NAV_ITEMS: NavItem[] = [
     roles: TEAM_REVIEWERS_ADVISOR,
     children: [
       { label: 'Potential Lead Track', href: '/leads', roles: TEAM_REVIEWERS_ADVISOR },
+      { label: 'Call Back Request', href: '/leads/callback', roles: TEAM_REVIEWERS_ADVISOR },
       { label: 'Lead Team Analytics', href: '/analytics', roles: ALL_ROLES },
       // Not Interested Leads trash bin — Team Leader ONLY (advisors,
       // reviewers, viewers never see it; the page + APIs enforce it too).
