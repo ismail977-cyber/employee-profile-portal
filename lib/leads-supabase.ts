@@ -37,6 +37,7 @@ import type {
   AdvisorCounts,
   AdvisorStatRow,
   AdvisorStatsResponse,
+  AdvisorLeadPerformanceResponse,
   DashboardPeriod,
   DashboardDayPoint,
   DashboardResponse,
@@ -1075,6 +1076,118 @@ export async function advisorStatsFromSupabase(user: PortalUser): Promise<Adviso
     rows: tableRows,
     totals: statsFor_(leads),
     unassigned,
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+// ---------- Individual advisor Lead Performance (2026-12-19) ----------
+// Lead Analytics drill-down: clicking an advisor name shows that
+// advisor's own lead performance, mirroring Sales / Chat. Aggregates
+// only — no student name/phone/email in the response — so Viewer may
+// see it, consistent with the team Lead Analytics table (Ismail's
+// decision 2026-12-19). Advisor role may request only their own name;
+// anything else returns status 403 (enforced here, server-side).
+// Numbers reuse statsFor_/periodBucket_/dailySeries_ on the exact
+// name grouping of the advisor table, so they reconcile with the row
+// that was clicked. "Unassigned" selects leads with no matching
+// advisor in the Employee Database (isUnassignedLead_).
+
+export async function advisorLeadPerformanceFromSupabase(
+  user: PortalUser,
+  advisorNameIn: string,
+  dateFromIn: string,
+  dateToIn: string,
+): Promise<AdvisorLeadPerformanceResponse> {
+  const fail = (error: string, status: number) =>
+    ({ ok: false, error, status }) as unknown as AdvisorLeadPerformanceResponse;
+  const advisorName = String(advisorNameIn || '').trim();
+  if (!advisorName) return fail('Missing advisor name.', 400);
+  const isUnassignedReq = normName_(advisorName) === 'unassigned';
+  if (user.role === 'advisor') {
+    if (isUnassignedReq || normName_(advisorName) !== normName_(user.advisorName)) {
+      return fail('Not authorized to view another advisor\'s lead performance.', 403);
+    }
+  }
+  const today = todayDhaka();
+  const dateFrom = dateFromIn || addDaysStr(today, -6);
+  const dateTo = dateToIn || today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    return fail('Invalid dateFrom/dateTo: use yyyy-MM-dd', 400);
+  }
+  if (dateFrom > dateTo) return fail('dateFrom is after dateTo', 400);
+  const rangeDays =
+    Math.round((Date.parse(dateTo + 'T00:00:00Z') - Date.parse(dateFrom + 'T00:00:00Z')) / 86400000) + 1;
+  if (rangeDays > 31) return fail('Date range too long: max 31 days', 400);
+
+  const rows = await fetchScopedLeads(user, DASH_COLUMNS);
+  const all = rows.map(toLead);
+  let leads: Lead[];
+  let displayName = advisorName;
+  if (isUnassignedReq) {
+    const nameSet = await getEmployeeNameSet();
+    leads = all.filter((x) => isUnassignedLead_(x, nameSet));
+    displayName = 'Unassigned';
+  } else if (user.role === 'advisor') {
+    leads = all; // fetchScopedLeads already limited to own-name rows
+    displayName = user.advisorName;
+  } else {
+    leads = all.filter((x) => x.advisorName === advisorName);
+  }
+
+  const stats = statsFor_(leads);
+  const byStatus: Record<string, number> = {};
+  const byCallingStatus: Record<string, number> = {};
+  let dueActioned = 0;
+  const weekStart = weekStartStr_(today);
+  let overdueThisWeek = 0;
+  leads.forEach((x) => {
+    byStatus[x.status] = (byStatus[x.status] || 0) + 1;
+    byCallingStatus[x.callingStatus] = (byCallingStatus[x.callingStatus] || 0) + 1;
+    if (x.isDueToday && x.callingStatus !== 'Not Called' && x.callingStatus !== 'Not Set') dueActioned++;
+    if (x.isOverdue && x.submittedDate && x.submittedDate >= weekStart && x.submittedDate <= today) {
+      overdueThisWeek++;
+    }
+  });
+  const prevTo = addDaysStr(dateFrom, -1);
+  const prevFrom = addDaysStr(prevTo, -(rangeDays - 1));
+  const rangeB = periodBucket_(leads, dateFrom, dateTo);
+  const prevRangeB = periodBucket_(leads, prevFrom, prevTo);
+
+  return {
+    ok: true,
+    role: user.role,
+    advisorName: displayName,
+    isUnassigned: isUnassignedReq,
+    dateFrom,
+    dateTo,
+    rangeDays,
+    stats,
+    byStatus,
+    byCallingStatus,
+    range: rangeB,
+    prevRange: prevRangeB,
+    rangeChange: {
+      newLeads: pctChange_(rangeB.newLeads, prevRangeB.newLeads),
+      purchased: pctChange_(rangeB.purchased, prevRangeB.purchased),
+      conversionPts:
+        rangeB.conversion === null || prevRangeB.conversion === null
+          ? null
+          : Math.round((rangeB.conversion - prevRangeB.conversion) * 10) / 10,
+    },
+    dueTodayDetail: {
+      dueToday: stats.dueToday,
+      actioned: dueActioned,
+      remaining: stats.dueToday - dueActioned,
+      completionPct:
+        stats.dueToday > 0 ? Math.round((dueActioned / stats.dueToday) * 1000) / 10 : null,
+    },
+    overdueDetail: {
+      total: stats.overdue,
+      pct: stats.overdueRate,
+      fromThisWeek: overdueThisWeek,
+    },
+    series: dailySeries_(leads, dateFrom, dateTo),
+    series7: dailySeries_(leads, addDaysStr(today, -6), today),
     lastSyncedAt: new Date().toISOString(),
   };
 }
