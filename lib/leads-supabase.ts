@@ -722,7 +722,7 @@ async function leadStatsFromRows(
   const total = leads.length;
   const counts = {
     purchased: 0, pending: 0, interested: 0, highlyInterested: 0,
-    notInterested: 0, paymentPending: 0, busy: 0, notCalled: 0, overdue: 0, dueToday: 0,
+    notInterested: 0, paymentPending: 0, busy: 0, notCalled: 0, firstCallDone: 0, secondCallDone: 0, notReachable: 0, overdue: 0, dueToday: 0,
   };
   leads.forEach((x) => {
     if (x.status === 'Purchased') counts.purchased++;
@@ -733,6 +733,9 @@ async function leadStatsFromRows(
     else if (x.status === 'Payment Pending') counts.paymentPending++;
     else if (x.status === 'Busy') counts.busy++;
     if (x.callingStatus === 'Not Called') counts.notCalled++;
+    else if (x.callingStatus === '1st Call Done') counts.firstCallDone++;
+    else if (x.callingStatus === '2nd Call Done') counts.secondCallDone++;
+    else if (x.callingStatus === 'Not Reachable') counts.notReachable++;
     if (x.isOverdue) counts.overdue++;
     if (x.isDueToday) counts.dueToday++;
   });
@@ -758,7 +761,8 @@ async function leadStatsFromRows(
     ok: true, total, purchased: counts.purchased, pending: counts.pending,
     interested: counts.interested, highlyInterested: counts.highlyInterested,
     notInterested: counts.notInterested, paymentPending: counts.paymentPending,
-    busy: counts.busy, notCalled: counts.notCalled, overdue: counts.overdue,
+    busy: counts.busy, notCalled: counts.notCalled, firstCallDone: counts.firstCallDone,
+    secondCallDone: counts.secondCallDone, notReachable: counts.notReachable, overdue: counts.overdue,
     dueToday: counts.dueToday, unassigned, conversionRate,
     byChannel, byStatus,
     advisors: Object.keys(advisors).sort(), courses: Object.keys(courses).sort(),

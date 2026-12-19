@@ -148,6 +148,9 @@ export interface LeadStats {
   paymentPending: number;
   busy: number;
   notCalled: number;
+  firstCallDone?: number;
+  secondCallDone?: number;
+  notReachable?: number;
   overdue: number;
   dueToday: number;
   unassigned: number;
