@@ -12,7 +12,7 @@ import { isReviewerRole } from '@/lib/roles';
 import { roleLabel } from '@/lib/nav';
 
 type SortKey = 'newest' | 'oldest';
-type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion';
+type KpiKey = 'total' | 'purchased' | 'pending' | 'overdue' | 'dueToday' | 'notCalled' | 'conversion' | 'highlyInterested' | 'firstCallDone' | 'secondCallDone' | 'notReachable';
 
 const STATUS_OPTIONS = [
   'Pending',
@@ -268,6 +268,10 @@ export default function LeadsPage() {
     else if (key === 'dueToday') setDueOnly(true);
     else if (key === 'notCalled') setCallingStatus('Not Called');
     else if (key === 'conversion') setStatus('Purchased');
+    else if (key === 'highlyInterested') setStatus('Highly Interested');
+    else if (key === 'firstCallDone') setCallingStatus('1st Call Done');
+    else if (key === 'secondCallDone') setCallingStatus('2nd Call Done');
+    else if (key === 'notReachable') setCallingStatus('Not Reachable');
   }
 
   // While statistics are still loading, show "—" instead of 0 so the
@@ -280,6 +284,10 @@ export default function LeadsPage() {
       { key: 'overdue' as KpiKey, label: 'Overdue', value: stats ? stats.overdue : '—' },
       { key: 'dueToday' as KpiKey, label: 'Due Today', value: stats ? stats.dueToday : '—' },
       { key: 'notCalled' as KpiKey, label: 'Not Called', value: stats ? stats.notCalled : '—' },
+      { key: 'highlyInterested' as KpiKey, label: 'Highly Interested', value: stats ? stats.highlyInterested : '—' },
+      { key: 'firstCallDone' as KpiKey, label: '1st Call Done', value: stats ? (stats.firstCallDone ?? 0) : '—' },
+      { key: 'secondCallDone' as KpiKey, label: '2nd Call Done', value: stats ? (stats.secondCallDone ?? 0) : '—' },
+      { key: 'notReachable' as KpiKey, label: 'Not Reachable', value: stats ? (stats.notReachable ?? 0) : '—' },
       {
         key: 'conversion' as KpiKey,
         label: 'Conversion Rate',
