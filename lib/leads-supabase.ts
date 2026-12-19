@@ -801,7 +801,21 @@ export async function leadStatsFromSupabase(
       p_date_from: dateFrom || null,
       p_date_to: dateTo || null,
     });
-    if (!error) return data as LeadStats | { ok: false; error: string };
+    if (!error) {
+      const stats = data as LeadStats | { ok: false; error: string };
+      // lead_stats_summary RPC predates the calling-status KPI cards;
+      // fill those three counts from the rows until the RPC is updated.
+      if (stats.ok && stats.firstCallDone === undefined) {
+        const rows = await fetchScopedLeads(user, STATS_COLUMNS);
+        const extra = await leadStatsFromRows(user, rows.map(toLead), q);
+        if (extra.ok) {
+          stats.firstCallDone = extra.firstCallDone;
+          stats.secondCallDone = extra.secondCallDone;
+          stats.notReachable = extra.notReachable;
+        }
+      }
+      return stats;
+    }
     if (!isMissingLeadPerformanceRpc(error)) {
       throw new Error(`Could not load lead stats: ${error.message}`);
     }
