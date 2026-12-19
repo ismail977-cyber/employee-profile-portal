@@ -197,6 +197,33 @@ export interface AdvisorStatsResponse {
   error?: string;
 }
 
+/** Individual advisor Lead Performance (Lead Analytics drill-down,
+ *  2026-12-19). Aggregates only — never student name/phone/email, so
+ *  Viewer may see it like the team Lead Analytics table. Advisor role
+ *  may request only their own name (403 otherwise, server-enforced). */
+export interface AdvisorLeadPerformanceResponse {
+  ok: boolean;
+  role?: string;
+  advisorName: string;
+  isUnassigned: boolean;
+  dateFrom: string;
+  dateTo: string;
+  rangeDays: number;
+  stats: AdvisorCounts;
+  byStatus: Record<string, number>;
+  byCallingStatus: Record<string, number>;
+  range: DashboardPeriod;
+  prevRange: DashboardPeriod;
+  rangeChange: { newLeads: number | null; purchased: number | null; conversionPts: number | null };
+  dueTodayDetail: { dueToday: number; actioned: number; remaining: number; completionPct: number | null };
+  overdueDetail: { total: number; pct: number; fromThisWeek: number };
+  series: DashboardDayPoint[];
+  series7: DashboardDayPoint[];
+  lastSyncedAt?: string;
+  error?: string;
+  status?: number;
+}
+
 // ---------- Sales Analytics Dashboard ----------
 // Cohort rule: a period's purchases = leads submitted in that period whose
 // status is now Purchased; period conversion = those purchases / leads
