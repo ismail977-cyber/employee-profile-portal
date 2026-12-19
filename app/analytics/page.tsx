@@ -5,6 +5,7 @@ import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { formatDate, type AdvisorStatRow, type AdvisorStatsResponse, type DashboardResponse } from '@/lib/types';
 import KpiCard, {
   IconAlert,
@@ -618,7 +619,7 @@ export default function AnalyticsPage() {
         <>
           <p className="mt-6 text-sm text-slate-500">
             {canSeeTeam
-              ? `${rows.length} advisors · Click a column to sort`
+              ? `${rows.length} advisors · Click an advisor name for individual lead performance · Click a column to sort`
               : 'Your performance across all your leads'}
             {totals ? ` · Contact rate ${totals.contactRate}%` : ''}
             {canSeeTeam && stats ? ` · Unassigned leads ${stats.unassigned}` : ''}
@@ -651,7 +652,13 @@ export default function AnalyticsPage() {
                 {rows.map((row: AdvisorStatRow) => (
                   <tr key={row.advisorName} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">
-                      {row.advisorName}
+                      <Link
+                        href={`/analytics/advisor?name=${encodeURIComponent(row.advisorName)}`}
+                        className="text-brand-700 hover:underline"
+                        title={`View ${row.advisorName}'s individual lead performance`}
+                      >
+                        {row.advisorName}
+                      </Link>
                       {row.isUnassigned && (
                         <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                           Unassigned
