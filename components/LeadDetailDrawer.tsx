@@ -24,7 +24,6 @@ const CALLING_STATUS_OPTIONS = [
   'Not Called',
   '1st Call Done',
   '2nd Call Done',
-  'No Answer',
   'Not Reachable',
   'Not Interested',
   'Switched Off',
