@@ -22,7 +22,8 @@ export const dynamic = 'force-dynamic';
  *  raws — if either differs, the request stays sync_failed with a clear
  *  error and a 'sync_failed' audit row. Otherwise the sync runs again
  *  via the shared runSwapSync (audit 'sync_retried' first). */
-export async function POST(_request: Request, { params }: { params: { id: string } }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
@@ -31,7 +32,7 @@ export async function POST(_request: Request, { params }: { params: { id: string
       throw new ActivityError(403, 'Only the Team Leader can retry a swap sync.');
     }
     const supabase = requireSwapDb();
-    const swap = await getSwapRequest(supabase, params.id);
+    const swap = await getSwapRequest(supabase, id);
     if (!swap) throw new ActivityError(404, 'Swap request not found.');
     if (swap.status !== 'sync_failed') {
       throw new ActivityError(400, 'Only a sync-failed swap request can be retried.');

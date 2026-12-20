@@ -4,8 +4,10 @@
 // buttons by state and role. Team Leader / reviewers land here only to be
 // guided to Swap Approval Management (they have no advisor identity).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
 
-import { Textarea } from '@/components/ui';
+
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, Tabs, TabsList, TabsPanel, TabsTab, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -232,28 +234,17 @@ export default function MySwapRequestsPage() {
       )}
 
       {/* ---- Tabs ---- */}
-      <div className="mt-6 flex gap-1 text-sm" role="tablist" aria-label="Swap requests">
-        {(
-          [
-            { id: 'submitted', label: `Submitted by me (${submitted.length})` },
-            { id: 'received', label: `Received (${received.length})` },
-          ] as { id: Tab; label: string }[]
-        ).map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={
-              tab === t.id
-                ? 'rounded-full bg-brand-50 px-3 py-1.5 font-semibold text-brand-700'
-                : 'rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+        <TabsList aria-label="Swap requests" className="mt-6 flex gap-1 text-sm">
+          <TabsTab value="submitted" className="rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 data-[selected]:bg-brand-50 data-[selected]:font-semibold data-[selected]:text-brand-700">
+            Submitted by me ({submitted.length})
+          </TabsTab>
+          <TabsTab value="received" className="rounded-full px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 data-[selected]:bg-brand-50 data-[selected]:font-semibold data-[selected]:text-brand-700">
+            Received ({received.length})
+          </TabsTab>
+        </TabsList>
+
+        <TabsPanel value={tab}>
 
       {error && (
         <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -310,12 +301,12 @@ export default function MySwapRequestsPage() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5"><StatusBadge status={r.status} /></td>
                   <td className="whitespace-nowrap px-4 py-2.5">
-                    <button
+                    <UiSdkButton variant="unstyled" size="unstyled"
                       onClick={() => openDetail(r.id)}
                       className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                       View
-                    </button>
+                    </UiSdkButton>
                   </td>
                 </tr>
               ))}
@@ -324,24 +315,26 @@ export default function MySwapRequestsPage() {
         </div>
       )}
 
+      </TabsPanel>
+      </Tabs>
+
       {/* ---- Detail drawer ---- */}
       {selectedId && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-label="Swap request details">
-          <button aria-label="Close swap request details" onClick={closeDetail} className="absolute inset-0 bg-slate-900/40" />
-          <aside className="absolute right-0 top-0 flex h-full w-full max-w-lg flex-col bg-white shadow-xl">
+        <Drawer side="right" open onOpenChange={(open) => { if (!open) closeDetail(); }}>
+          <DrawerBackdrop />
+          <DrawerContent className="flex h-full w-full max-w-lg flex-col rounded-none border-l p-0">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">{selected?.requestCode || selectedId}</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <DrawerTitle className="text-lg font-bold text-slate-900">{selected?.requestCode || selectedId}</DrawerTitle>
+                <DrawerDescription className="mt-0.5 text-xs text-slate-500">
                   {selected ? `Swap effective ${formatDhakaDate(selected.effectiveDate)}` : ''}
-                </p>
+                </DrawerDescription>
               </div>
-              <button
-                onClick={closeDetail}
+              <DrawerClose
                 className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 ✕
-              </button>
+              </DrawerClose>
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -373,36 +366,36 @@ export default function MySwapRequestsPage() {
                           />
                         </label>
                         <div className="flex flex-wrap gap-2">
-                          <button
+                          <UiSdkButton variant="unstyled" size="unstyled"
                             onClick={() => setConfirmAction('accept')}
                             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                           >
                             Accept swap
-                          </button>
-                          <button
+                          </UiSdkButton>
+                          <UiSdkButton variant="unstyled" size="unstyled"
                             onClick={() => setConfirmAction('reject')}
                             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
                           >
                             Reject swap
-                          </button>
+                          </UiSdkButton>
                         </div>
                       </div>
                     )}
                     {canSubmit && (
-                      <button
+                      <UiSdkButton variant="unstyled" size="unstyled"
                         onClick={() => setConfirmAction('submit')}
                         className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                       >
                         Submit Request
-                      </button>
+                      </UiSdkButton>
                     )}
                     {canCancel && (
-                      <button
+                      <UiSdkButton variant="unstyled" size="unstyled"
                         onClick={() => setConfirmAction('cancel')}
                         className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
                       >
                         Cancel Request
-                      </button>
+                      </UiSdkButton>
                     )}
                     {!canPartnerDecide && !canSubmit && !canCancel && (
                       <p className="text-sm text-slate-500">
@@ -462,8 +455,8 @@ export default function MySwapRequestsPage() {
                 </SwapRequestDetail>
               )}
             </div>
-          </aside>
-        </div>
+          </DrawerContent>
+        </Drawer>
       )}
     </div>
   );

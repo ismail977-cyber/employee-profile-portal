@@ -10,6 +10,8 @@
 //     page's local `api` helper), so call sites use
 //     `swapApi<{ data: ... }>` and read `json.data`.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -209,7 +211,7 @@ export function ConfirmBox({
       <p className="font-semibold">{title}</p>
       {body && <div className="mt-1">{body}</div>}
       <div className="mt-3 flex gap-2">
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={onConfirm}
           disabled={busy}
           className={`rounded-lg px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50 ${
@@ -217,14 +219,14 @@ export function ConfirmBox({
           }`}
         >
           {busy ? 'Working…' : confirmLabel}
-        </button>
-        <button
+        </UiSdkButton>
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={onCancel}
           disabled={busy}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
           Cancel
-        </button>
+        </UiSdkButton>
       </div>
     </div>
   );

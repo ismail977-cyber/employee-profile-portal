@@ -14,13 +14,14 @@ export const dynamic = 'force-dynamic';
 /** POST /api/roster/swap/requests/[id]/partner — the partner accepts or
  *  rejects. Partner only; status must be pending_partner. Accepted moves
  *  the request to pending_tl; rejected ends it as partner_rejected. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
     assertSwapWritable(user);
     const supabase = requireSwapDb();
-    const swap = await getSwapRequest(supabase, params.id);
+    const swap = await getSwapRequest(supabase, id);
     if (!swap) throw new ActivityError(404, 'Swap request not found.');
     if (user.role !== 'advisor' || user.iHelpId !== swap.partnerIHelpId) {
       throw new ActivityError(404, 'Swap request not found.');

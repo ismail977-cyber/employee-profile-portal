@@ -14,15 +14,16 @@ const MAX_RANGE_DAYS = 31;
  *  Defaults to today. */
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
     // Advisors may only read their own history — never a colleague's.
     if (user.role === 'advisor') {
       const { employeeId } = requireAdvisorIdentity(user);
-      if (employeeId !== decodeURIComponent(params.id)) {
+      if (employeeId !== decodeURIComponent(id)) {
         throw new ActivityError(403, 'You can only view your own activity history.');
       }
     }
@@ -44,7 +45,7 @@ export async function GET(
     if (dayCount > MAX_RANGE_DAYS) {
       throw new ActivityError(400, 'Date range cannot exceed 31 days.');
     }
-    const data = await getAdvisorDetail(decodeURIComponent(params.id), from, to);
+    const data = await getAdvisorDetail(decodeURIComponent(id), from, to);
     return Response.json({ ok: true, data });
   } catch (e) {
     return activityErrorResponse(e);

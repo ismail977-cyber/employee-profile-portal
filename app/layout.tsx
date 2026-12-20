@@ -18,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // cookie set by components/ThemeSwitcher.tsx. This is what makes the
   // choice survive a reload: the page is served already themed, with no
   // flash and no dependence on localStorage.
-  const saved = cookies().get('portal-theme')?.value;
+  const saved = (await cookies()).get('portal-theme')?.value;
   const theme: PortalTheme =
     saved === 'dark' || saved === 'blue' || saved === 'brand' ? saved : 'light';
 

@@ -10,6 +10,8 @@
 // (or to the ?callbackUrl= deep link they came from, e.g. an
 // /employee/[id] link).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { Suspense, useState } from 'react';
 import { signIn } from 'next-auth/react';
@@ -80,7 +82,7 @@ function WelcomeContent() {
             </div>
           )}
 
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => {
               setSigningIn(true);
               signIn('google', { callbackUrl });
@@ -90,7 +92,7 @@ function WelcomeContent() {
           >
             <GoogleMark />
             {signingIn ? 'Signing in…' : 'Sign in with Google'}
-          </button>
+          </UiSdkButton>
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
             {['Employee Directory', 'KPI Performance', 'Lead Management', 'Team Roster', 'Activity Tracker'].map(

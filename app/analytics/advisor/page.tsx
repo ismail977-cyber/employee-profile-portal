@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -213,7 +215,7 @@ function AdvisorLeadInner() {
             { id: 'custom', label: 'Custom' },
           ] as const
         ).map((opt) => (
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             key={opt.id}
             onClick={() => {
               if (opt.id === 'custom' && (!customFrom || !customTo)) {
@@ -230,7 +232,7 @@ function AdvisorLeadInner() {
             }`}
           >
             {opt.label}
-          </button>
+          </UiSdkButton>
         ))}
         {range === 'custom' && (
           <span className="flex items-center gap-2">

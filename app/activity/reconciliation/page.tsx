@@ -5,9 +5,11 @@
 // times stay in the request + audit log); approving a missed activity
 // creates the completed session. Nothing changes silently.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
-import { Input, Select, Textarea } from '@/components/ui';
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, Input, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -101,20 +103,11 @@ export default function ReconciliationPage() {
   const [selected, setSelected] = useState<ReconciliationRequestDto | null>(null);
   const [reviewDecision, setReviewDecision] = useState<'approved' | 'rejected' | null>(null);
 
-  // Focus management: move focus into the drawer when it opens and hand
-  // it back to the row that opened it when it closes, so keyboard users
-  // are never stranded.
-  const drawerRef = useRef<HTMLDivElement>(null);
-  const drawerPrevFocus = useRef<Element | null>(null);
   const reviewRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!selected) return;
-    drawerPrevFocus.current = document.activeElement;
-    drawerRef.current?.focus();
-    return () => {
-      (drawerPrevFocus.current as HTMLElement | null)?.focus?.();
-    };
-  }, [selected]);
+  const closeDetail = () => {
+    setSelected(null);
+    setReviewDecision(null);
+  };
   // When the Approve/Reject panel opens, focus its remarks field.
   useEffect(() => {
     if (reviewDecision) reviewRef.current?.focus();
@@ -158,18 +151,6 @@ export default function ReconciliationPage() {
   useEffect(() => {
     if (sessionStatus === 'authenticated' && canView) loadRequests();
   }, [sessionStatus, canView, loadRequests]);
-
-  // Escape closes the drawer.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelected(null);
-        setReviewDecision(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   function openReview(decision: 'approved' | 'rejected') {
     setReviewDecision(decision);
@@ -243,12 +224,12 @@ export default function ReconciliationPage() {
             {pendingCount} pending
           </span>
         )}
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => loadRequests(true)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
     </div>
   );
@@ -390,23 +371,23 @@ export default function ReconciliationPage() {
               )} of ${pagination.total} requests`}
         </span>
         <span className="flex items-center gap-2">
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1 || loading}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Previous
-          </button>
+          </UiSdkButton>
           <span>
             Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
           </span>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
             disabled={page >= pagination.totalPages || loading}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Next
-          </button>
+          </UiSdkButton>
         </span>
       </div>
       <p className="mt-6 text-xs text-slate-400">
@@ -416,32 +397,22 @@ export default function ReconciliationPage() {
 
       {/* ---- Detail drawer ---- */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-label="Correction request details">
-          <div
-            className="absolute inset-0 bg-slate-900/40"
-            onClick={() => {
-              setSelected(null);
-              setReviewDecision(null);
-            }}
-          />
-          <div ref={drawerRef} tabIndex={-1} className="relative h-full w-full max-w-lg overflow-y-auto bg-white p-5 shadow-xl focus:outline-none">
+        <Drawer side="right" open onOpenChange={(open) => { if (!open) closeDetail(); }}>
+          <DrawerBackdrop />
+          <DrawerContent initialFocus="content" className="h-full w-full max-w-lg rounded-none border-l p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Correction request</h2>
-                <p className="mt-0.5 text-sm text-slate-500">
+                <DrawerTitle className="text-lg font-bold text-slate-900">Correction request</DrawerTitle>
+                <DrawerDescription className="mt-0.5 text-sm text-slate-500">
                   {selected.advisorName} · {selected.employeeId}
-                </p>
+                </DrawerDescription>
               </div>
-              <button
-                onClick={() => {
-                  setSelected(null);
-                  setReviewDecision(null);
-                }}
-                aria-label="Close"
+              <DrawerClose
+                aria-label="Close correction request details"
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 ✕
-              </button>
+              </DrawerClose>
             </div>
 
             <dl className="mt-4 space-y-3 text-sm">
@@ -513,18 +484,18 @@ export default function ReconciliationPage() {
 
             {isTeamLeader && selected.status === 'pending' && !reviewDecision && (
               <div className="mt-6 flex gap-2">
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => openReview('approved')}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
                   Approve
-                </button>
-                <button
+                </UiSdkButton>
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => openReview('rejected')}
                   className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
                 >
                   Reject
-                </button>
+                </UiSdkButton>
               </div>
             )}
             {isTeamLeader && selected.status === 'pending' && reviewDecision && (
@@ -563,7 +534,7 @@ export default function ReconciliationPage() {
                   </p>
                 )}
                 <div className="mt-3 flex gap-2">
-                  <button
+                  <UiSdkButton variant="unstyled" size="unstyled"
                     onClick={handleReview}
                     disabled={reviewSaving}
                     className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
@@ -573,13 +544,13 @@ export default function ReconciliationPage() {
                     }`}
                   >
                     {reviewSaving ? 'Saving…' : reviewDecision === 'approved' ? 'Confirm Approve' : 'Confirm Reject'}
-                  </button>
-                  <button
+                  </UiSdkButton>
+                  <UiSdkButton variant="unstyled" size="unstyled"
                     onClick={() => setReviewDecision(null)}
                     className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
                     Cancel
-                  </button>
+                  </UiSdkButton>
                 </div>
               </div>
             )}
@@ -588,8 +559,8 @@ export default function ReconciliationPage() {
                 Reviewers are read-only — only the Team Leader can approve or reject.
               </p>
             )}
-          </div>
-        </div>
+          </DrawerContent>
+        </Drawer>
       )}
     </div>
   );

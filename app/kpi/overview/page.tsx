@@ -15,9 +15,11 @@
 // roster compliance and performance status are NOT in Raw Data and
 // are not shown here (Ismail's decision 2026-12-10).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
-import { MonthPicker, Select } from '@/components/ui';
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, MonthPicker, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -429,23 +431,23 @@ export default function PerformanceOverviewPage() {
           Last synced: {data?.lastSyncedAt ? formatDhakaDateTime(data.lastSyncedAt) : '—'}
         </p>
         <div className="mt-2 flex gap-2">
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={() => load(true)}
             disabled={loading || refreshing}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </UiSdkButton>
           {isTeamLeader && (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               type="button"
               onClick={syncNow}
               disabled={loading || refreshing || syncing}
               className="rounded-lg border border-brand-600 bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-50"
             >
               {syncing ? 'Syncing…' : 'Sync Now'}
-            </button>
+            </UiSdkButton>
           )}
         </div>
       </div>
@@ -487,13 +489,13 @@ export default function PerformanceOverviewPage() {
         <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <p className="font-semibold">Performance Overview could not be loaded.</p>
           <p className="mt-1">{error}</p>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={() => load(false)}
             className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-brand-600"
           >
             Retry
-          </button>
+          </UiSdkButton>
         </div>
       )}
 
@@ -572,7 +574,7 @@ export default function PerformanceOverviewPage() {
               </>
             )}
             {isAdvisorScope && isTeamViewer && advisorSel && (
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 type="button"
                 onClick={() => {
                   setAdvisorSel('');
@@ -581,7 +583,7 @@ export default function PerformanceOverviewPage() {
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-600"
               >
                 ← Back to team summary
-              </button>
+              </UiSdkButton>
             )}
           </div>
 
@@ -761,14 +763,14 @@ export default function PerformanceOverviewPage() {
                             {col.key === null ? (
                               col.label
                             ) : (
-                              <button
+                              <UiSdkButton variant="unstyled" size="unstyled"
                                 type="button"
                                 onClick={() => toggleTeamSort(col.key)}
                                 className="font-semibold uppercase tracking-wide hover:text-slate-700"
                               >
                                 {col.label}
                                 {teamSortKey === col.key ? (teamSortDir === 'desc' ? ' ↓' : ' ↑') : ''}
-                              </button>
+                              </UiSdkButton>
                             )}
                           </th>
                         ))}
@@ -1119,7 +1121,7 @@ export default function PerformanceOverviewPage() {
                       const row = calendar.byDate.get(iso);
                       const att = row?.attendance ?? 'missing';
                       return (
-                        <button
+                        <UiSdkButton variant="unstyled" size="unstyled"
                           key={iso}
                           type="button"
                           onClick={() => {
@@ -1142,21 +1144,21 @@ export default function PerformanceOverviewPage() {
                               {formatDuration(row.workingSeconds)}
                             </span>
                           )}
-                        </button>
+                        </UiSdkButton>
                       );
                     })}
                   </div>
                   {missingNote && (
                     <div className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
                       <span>{missingNote}</span>
-                      <button
+                      <UiSdkButton variant="unstyled" size="unstyled"
                         type="button"
                         onClick={() => setMissingNote('')}
                         aria-label="Dismiss"
                         className="font-semibold text-slate-500 hover:text-slate-800"
                       >
                         ✕
-                      </button>
+                      </UiSdkButton>
                     </div>
                   )}
                   <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
@@ -1183,25 +1185,25 @@ export default function PerformanceOverviewPage() {
 
       {/* ---- Day-detail drawer ---- */}
       {selectedDay && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-label="Day details">
-          <button aria-label="Close day details" onClick={() => setSelectedDay(null)} className="absolute inset-0 bg-slate-900/40" />
-          <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-xl">
+        <Drawer side="right" open onOpenChange={(open) => { if (!open) setSelectedDay(null); }}>
+          <DrawerBackdrop />
+          <DrawerContent className="flex h-full w-full max-w-md flex-col rounded-none border-l p-0">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
+                <DrawerTitle className="text-lg font-bold text-slate-900">
                   {formatDateShort(selectedDay.workDate)}
                   {weekdayOf(selectedDay.workDate) ? ` · ${weekdayOf(selectedDay.workDate)}` : ''}
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                </DrawerTitle>
+                <DrawerDescription className="mt-0.5 text-xs text-slate-500">
                   {selectedDay.advisorName} · ID {selectedDay.iHelpId} · {selectedDay.uniqueId}
-                </p>
+                </DrawerDescription>
               </div>
-              <button
-                onClick={() => setSelectedDay(null)}
+              <DrawerClose
+                aria-label="Close day details"
                 className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 ✕
-              </button>
+              </DrawerClose>
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <span
@@ -1290,8 +1292,8 @@ export default function PerformanceOverviewPage() {
                 Raw Data row {selectedDay.sourceRow ?? '—'} · values exactly as in the sheet.
               </p>
             </div>
-          </aside>
-        </div>
+          </DrawerContent>
+        </Drawer>
       )}
     </div>
   );

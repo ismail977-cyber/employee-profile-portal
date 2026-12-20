@@ -1,4 +1,9 @@
 'use client';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+import { Input as UiSdkInput } from '@/components/ui/input';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 // Follow-Up Schedule — Expert/Executive set slots, advisors Start/Complete
 // (also drives Activity Tracker Follow-Up Call), Team Leader report.
@@ -94,7 +99,7 @@ export default function FollowUpSchedulePage() {
           <h1 className="text-xl font-bold text-slate-900">Follow-Up Schedule</h1>
           <p className="text-sm text-slate-500">Daily follow-up call slots · Slot Duration: 40 mins</p>
         </div>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+        <UiSdkDatePicker value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -115,21 +120,21 @@ export default function FollowUpSchedulePage() {
         <div className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-dashed border-slate-300 bg-white p-4 shadow-sm">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-500">Advisor</label>
-            <select value={formAdvisor} onChange={(e) => setFormAdvisor(e.target.value)} className={inputCls}>
+            <UiSdkSelect value={formAdvisor} onChange={(e) => setFormAdvisor(e.target.value)} className={inputCls}>
               <option value="">Select advisor</option>
               {advisors.map((a) => <option key={a.email || a.name} value={a.name}>{a.name}</option>)}
-            </select>
+            </UiSdkSelect>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-500">Roster</label>
-            <input value={formRoster} onChange={(e) => setFormRoster(e.target.value)}
+            <UiSdkInput value={formRoster} onChange={(e) => setFormRoster(e.target.value)}
               placeholder="14:00-23:00" className={inputCls} />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-500">Slot Start</label>
-            <input type="time" value={formTime} onChange={(e) => setFormTime(e.target.value)} className={inputCls} />
+            <UiSdkInput type="time" value={formTime} onChange={(e) => setFormTime(e.target.value)} className={inputCls} />
           </div>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => {
               const adv = advisors.find((a) => a.name === formAdvisor);
               act({
@@ -139,7 +144,7 @@ export default function FollowUpSchedulePage() {
             }}
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white">
             + Add Schedule
-          </button>
+          </UiSdkButton>
         </div>
       ) : null}
 
@@ -186,22 +191,22 @@ export default function FollowUpSchedulePage() {
                   <td className="px-3 py-2">{durationMins(r)}</td>
                   <td className="whitespace-nowrap px-3 py-2">
                     {mine && r.status === 'Scheduled' ? (
-                      <button onClick={() => act({ action: 'start', id: r.id })}
+                      <UiSdkButton variant="unstyled" size="unstyled" onClick={() => act({ action: 'start', id: r.id })}
                         className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white">
                         Start Follow-Up
-                      </button>
+                      </UiSdkButton>
                     ) : null}
                     {mine && r.status === 'In Progress' ? (
-                      <button onClick={() => act({ action: 'complete', id: r.id })}
+                      <UiSdkButton variant="unstyled" size="unstyled" onClick={() => act({ action: 'complete', id: r.id })}
                         className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
                         Complete
-                      </button>
+                      </UiSdkButton>
                     ) : null}
                     {canSchedule ? (
-                      <button onClick={() => act({ action: 'delete', id: r.id })}
+                      <UiSdkButton variant="unstyled" size="unstyled" onClick={() => act({ action: 'delete', id: r.id })}
                         className="ml-2 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600">
                         Delete
-                      </button>
+                      </UiSdkButton>
                     ) : null}
                   </td>
                 </tr>

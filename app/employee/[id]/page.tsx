@@ -48,8 +48,8 @@ function score(v: number | null, max: number): string {
   return v == null ? '—' : `${v} / ${max}`;
 }
 
-export default async function EmployeeDetailPage({ params }: { params: { id: string } }) {
-  const id = params.id;
+export default async function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   // Login gate: no session, no profile — back to the Welcome Page,
   // before any employee data is fetched.

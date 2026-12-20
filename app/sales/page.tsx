@@ -1,4 +1,6 @@
 'use client';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui';
+
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -56,38 +58,31 @@ export default function SalesPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Sales view">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">View</span>
-        {(
-          [
-            { id: 'transaction', label: 'Transaction Sales' },
-            { id: 'lead', label: 'Lead Conversion' },
-          ] as const
-        ).map((opt) => (
-          <button
-            key={opt.id}
-            role="tab"
-            aria-selected={view === opt.id}
-            onClick={() => choose(opt.id)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              view === opt.id
-                ? 'bg-brand-600 text-white shadow-sm'
-                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-        <span className="ml-auto hidden text-xs text-slate-400 sm:inline">
-          {view === 'transaction'
-            ? 'Actual transactions from the Raw Sales sheet'
-            : 'Leads that converted into purchases (cohort-based)'}
-        </span>
-      </div>
+      <Tabs value={view} onValueChange={(value) => choose(value as SalesView)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">View</span>
+          <TabsList aria-label="Sales view" className="flex flex-wrap items-center gap-2">
+            <TabsTab value="transaction" className="rounded-lg px-3 py-1.5 text-sm font-medium data-[selected]:bg-brand-600 data-[selected]:text-white data-[selected]:shadow-sm">
+              Transaction Sales
+            </TabsTab>
+            <TabsTab value="lead" className="rounded-lg px-3 py-1.5 text-sm font-medium data-[selected]:bg-brand-600 data-[selected]:text-white data-[selected]:shadow-sm">
+              Lead Conversion
+            </TabsTab>
+          </TabsList>
+          <span className="ml-auto hidden text-xs text-slate-400 sm:inline">
+            {view === 'transaction'
+              ? 'Actual transactions from the Raw Sales sheet'
+              : 'Leads that converted into purchases (cohort-based)'}
+          </span>
+        </div>
 
-      <div className="mt-6">
-        {view === 'transaction' ? <TransactionSalesView /> : <LeadConversionView />}
-      </div>
+        <TabsPanel value="transaction" className="mt-6">
+          <TransactionSalesView />
+        </TabsPanel>
+        <TabsPanel value="lead" className="mt-6">
+          <LeadConversionView />
+        </TabsPanel>
+      </Tabs>
     </div>
   );
 }

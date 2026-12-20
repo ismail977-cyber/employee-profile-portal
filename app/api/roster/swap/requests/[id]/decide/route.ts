@@ -21,7 +21,8 @@ export const dynamic = 'force-dynamic';
  *  TL decision and then IMMEDIATELY runs the sheet sync in this same
  *  request (via the shared runSwapSync): a failed sync leaves the
  *  request as sync_failed with a 200 — the UI reads status + syncError. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       throw new ActivityError(403, 'Only the Team Leader can decide swap requests.');
     }
     const supabase = requireSwapDb();
-    const swap = await getSwapRequest(supabase, params.id);
+    const swap = await getSwapRequest(supabase, id);
     if (!swap) throw new ActivityError(404, 'Swap request not found.');
     if (swap.status !== 'pending_tl') {
       throw new ActivityError(400, 'This swap request is not waiting for Team Leader approval.');

@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { useEffect } from 'react';
 import { signIn, useSession } from 'next-auth/react';
@@ -33,13 +35,13 @@ function LoginForm() {
         </div>
       )}
 
-      <button
+      <UiSdkButton variant="unstyled" size="unstyled"
         onClick={() => signIn('google', { callbackUrl: '/leads' })}
         disabled={status === 'loading'}
         className="mt-6 w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
       >
         {status === 'loading' ? 'Checking…' : 'Sign in with Google'}
-      </button>
+      </UiSdkButton>
 
       {session && (
         <p className="mt-4 text-sm text-slate-500">Signed in as {session.user?.email} — redirecting…</p>

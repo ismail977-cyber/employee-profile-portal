@@ -18,13 +18,14 @@ export const dynamic = 'force-dynamic';
  *  against a freshly loaded month grid, and the stored current shifts
  *  are refreshed from that grid so the later sheet sync compares
  *  against the roster as it stands at submit time. */
-export async function POST(_request: Request, { params }: { params: { id: string } }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
     assertSwapWritable(user);
     const supabase = requireSwapDb();
-    const request = await getSwapRequest(supabase, params.id);
+    const request = await getSwapRequest(supabase, id);
     if (!request) throw new ActivityError(404, 'Swap request not found.');
     if (user.role !== 'advisor' || user.iHelpId !== request.requesterIHelpId) {
       throw new ActivityError(404, 'Swap request not found.');

@@ -1,4 +1,8 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Chat Performance — Channel Analytics (Phase 5).
 import { useCallback, useEffect, useState } from 'react';
@@ -71,26 +75,26 @@ export default function ChannelAnalyticsPage() {
           <h1 className="text-xl font-bold text-slate-900">Channel Analytics</h1>
           <p className="text-sm text-slate-500">{from} to {to} (Asia/Dhaka)</p>
         </div>
-        <button onClick={exportCsv}
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={exportCsv}
           className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Export CSV
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 ${cardCls}`}>
-        <input type="date" value={from} min="2026-12-01" className={selectCls}
+        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
           onChange={(e) => setFrom(e.target.value)} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} className={selectCls}
+        <UiSdkDatePicker value={to} className={selectCls}
           onChange={(e) => setTo(e.target.value)} />
-        <select value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
+        <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(data?.options?.agents ?? []).map((a: string) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
           <option value="">All Departments</option>
           {(data?.options?.departments ?? []).map((d: string) => <option key={d} value={d}>{d}</option>)}
-        </select>
+        </UiSdkSelect>
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}

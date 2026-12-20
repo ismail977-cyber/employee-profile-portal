@@ -1,9 +1,12 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select, Textarea } from '@/components/ui';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Lead, SubmitLeadResponse } from '@/lib/types';
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 disabled:opacity-60';
@@ -46,15 +49,6 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
   const [submitting, setSubmitting] = useState(false);
 
   const channelsReady = channels.length > 0;
-
-  // Close on Escape.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
@@ -109,23 +103,23 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
   }
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-label="Submit new lead">
-      <button aria-label="Close submit new lead form" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-xl">
+    <Drawer side="right" open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DrawerBackdrop />
+      <DrawerContent className="flex h-full w-full max-w-md flex-col rounded-none border-l p-0">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Submit New Lead</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <DrawerTitle className="text-lg font-bold text-slate-900">Submit New Lead</DrawerTitle>
+            <DrawerDescription className="mt-0.5 text-xs text-slate-500">
               Saved to the same Google Sheet as the Google Form responses. It will appear in the portal straight
               away.
-            </p>
+            </DrawerDescription>
           </div>
-          <button
-            onClick={onClose}
+          <DrawerClose
+            aria-label="Close submit new lead form"
             className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ✕
-          </button>
+          </DrawerClose>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -237,22 +231,21 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
-          <button
-            onClick={onClose}
+          <DrawerClose
             disabled={submitting}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Cancel
-          </button>
-          <button
+          </DrawerClose>
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={submit}
             disabled={submitting || !channelsReady}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {submitting ? 'Submitting…' : 'Submit Lead'}
-          </button>
+          </UiSdkButton>
         </div>
-      </aside>
-    </div>
+      </DrawerContent>
+    </Drawer>
   );
 }

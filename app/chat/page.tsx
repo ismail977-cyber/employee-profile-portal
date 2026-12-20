@@ -1,4 +1,8 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Chat Performance — Overall Chat Overview (Phase 3).
 // Data: /api/chat-overview -> Supabase RPC over chat_sessions
@@ -183,9 +187,9 @@ export default function ChatOverviewPage() {
             )}
           </p>
         </div>
-        <button onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -194,40 +198,40 @@ export default function ChatOverviewPage() {
           ['30d', 'Last 30 Days'], ['month', 'This Month'],
           ['prevMonth', 'Previous Month'], ['custom', 'Custom'],
         ] as [Preset, string][]).map(([p, label]) => (
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             key={p}
             onClick={() => applyPreset(p)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}
           >
             {label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} min="2026-12-01"
+        <UiSdkDatePicker value={from} min="2026-12-01"
           onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to}
+        <UiSdkDatePicker value={to}
           onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
-        <select value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
+        <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(data?.options.agents ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
           <option value="">All Departments</option>
           {(data?.options.departments ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
           <option value="">All Channels</option>
           {(data?.options.channels ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select value={subChannel} onChange={(e) => setSubChannel(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={subChannel} onChange={(e) => setSubChannel(e.target.value)} className={selectCls}>
           <option value="">All Sub-Channels</option>
           {(data?.options.sub_channels ?? []).map((s) => (
             <option key={s} value={s}>{s.length > 40 ? s.slice(0, 40) + '…' : s}</option>
           ))}
-        </select>
-        <button onClick={reset} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700">
+        </UiSdkSelect>
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={reset} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700">
           Reset Filters
-        </button>
+        </UiSdkButton>
       </div>
 
       {error && (

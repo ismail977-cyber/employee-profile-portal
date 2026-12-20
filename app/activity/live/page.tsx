@@ -16,6 +16,8 @@
 //   today / No Activity.
 
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Input, Select } from '@/components/ui';
@@ -476,7 +478,7 @@ export default function LiveTeamDashboardPage() {
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800"
           />
         </label>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => {
             loadLive(false);
             loadRoster();
@@ -485,7 +487,7 @@ export default function LiveTeamDashboardPage() {
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           Refresh
-        </button>
+        </UiSdkButton>
         <span className="text-xs text-slate-400">
           {lastUpdated ? `Last updated ${lastUpdated.toLocaleTimeString('en-GB')}` : 'Loading…'}
           {liveRefreshing ? ' · Updating…' : ''}
@@ -675,7 +677,7 @@ export default function LiveTeamDashboardPage() {
             const st = cardStatus(a);
             const active = a.activeSession;
             return (
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 key={a.employeeId}
                 onClick={canOpenDetail(a) ? () => setSelected(a) : undefined}
                 aria-disabled={!canOpenDetail(a)}
@@ -734,7 +736,7 @@ export default function LiveTeamDashboardPage() {
                     <span className="font-semibold text-slate-800">{a.todayCompletedCount}</span> completed
                   </span>
                 </span>
-              </button>
+              </UiSdkButton>
             );
           })}
         </div>
@@ -758,7 +760,7 @@ export default function LiveTeamDashboardPage() {
               { id: 'custom', label: 'Custom' },
             ] as const
           ).map((opt) => (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               key={opt.id}
               onClick={() => {
                 if (opt.id === 'custom' && (!customFrom || !customTo)) {
@@ -775,7 +777,7 @@ export default function LiveTeamDashboardPage() {
               }`}
             >
               {opt.label}
-            </button>
+            </UiSdkButton>
           ))}
           {range === 'custom' && (
             <span className="flex items-center gap-2">

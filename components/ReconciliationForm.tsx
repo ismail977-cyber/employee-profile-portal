@@ -5,6 +5,8 @@
 // Client-side validation mirrors the server; the server re-checks
 // everything (range, 12h cap, future, overlap, duplicate pending).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { DateTimePicker, Select, Textarea } from '@/components/ui';
@@ -197,12 +199,12 @@ export default function ReconciliationForm({
         <p className="mt-1 text-sm text-emerald-800">
           You can follow its status in My Correction Requests below.
         </p>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={onClose}
           className="mt-4 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
         >
           Done
-        </button>
+        </UiSdkButton>
       </section>
     );
   }
@@ -326,19 +328,19 @@ export default function ReconciliationForm({
         </p>
       )}
       <div className="mt-4 flex gap-2">
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={handleSubmit}
           disabled={saving}
           className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {saving ? 'Sending…' : 'Send Correction Request'}
-        </button>
-        <button
+        </UiSdkButton>
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={onClose}
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Cancel
-        </button>
+        </UiSdkButton>
       </div>
     </section>
   );

@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  *  — Team Leader only. Approve applies the correction (updates the
  *  session in place, or creates it for a missed activity); reject leaves
  *  the session untouched. Remarks are required for a rejection. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       throw new ActivityError(400, 'Decision must be approved or rejected.');
     }
     const data = await reviewReconciliation(user, {
-      requestId: params.id,
+      requestId: id,
       decision: body.decision,
       reviewRemarks: typeof body.reviewRemarks === 'string' ? body.reviewRemarks : undefined,
     });

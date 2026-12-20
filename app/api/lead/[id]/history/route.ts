@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic';
  *  own leads). */
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
@@ -24,7 +25,7 @@ export async function GET(
   if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
   if (user.role === 'viewer') return Response.json({ ok: false, error: 'View-only access: viewers cannot view individual leads.' }, { status: 403 });
   try {
-    const result = await getLeadHistoryFromSupabase(user, params.id);
+    const result = await getLeadHistoryFromSupabase(user, id);
     return Response.json(result);
   } catch (err) {
     return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });

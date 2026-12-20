@@ -1,3 +1,4 @@
+import { Button as UiSdkButton } from '@/components/ui/button';
 // Premium KPI card for the Sales Analytics Dashboard.
 // Keeps the old behaviour: the whole card is a button that filters the
 // lead table (via onClick), and the active card gets the brand ring.
@@ -127,14 +128,14 @@ export default function KpiCard({
         ) : (
           // Display-only card: the "i" is the only way to reach the info
           // text, so it is a real focusable button with an accessible name.
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             title={info}
             aria-label={`About ${label}`}
             className="flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400"
           >
             i
-          </button>
+          </UiSdkButton>
         )}
       </span>
       <span className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</span>

@@ -7,6 +7,8 @@
 // or Submit Request. Original shifts are read-only — the user can never
 // edit them. Spelling note: the sheet value is "Regine".
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { DatePicker, Select, Textarea } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
@@ -271,7 +273,7 @@ export default function NewSwapRequestPage() {
             >
               View My Swap Requests
             </Link>
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => {
                 setCreated(null);
                 setStep('form');
@@ -282,7 +284,7 @@ export default function NewSwapRequestPage() {
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Submit another request
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       </div>
@@ -454,13 +456,13 @@ export default function NewSwapRequestPage() {
           )}
 
           <div className="flex gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={handleReview}
               disabled={ownLoading || gridLoading}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               Review
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       )}
@@ -548,27 +550,27 @@ export default function NewSwapRequestPage() {
           )}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => handleSubmit(true)}
               disabled={saving}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {saving ? 'Submitting…' : 'Submit Request'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => handleSubmit(false)}
               disabled={saving}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Draft'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setStep('form')}
               disabled={saving}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Back to edit
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       )}

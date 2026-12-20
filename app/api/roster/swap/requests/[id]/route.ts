@@ -7,12 +7,13 @@ export const dynamic = 'force-dynamic';
 /** GET /api/roster/swap/requests/[id] — detail + audit trail. Advisors
  *  must be the requester or the partner (anything else is a 404, so the
  *  request's existence is not leaked); Team Leader / QA may view any. */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
     const supabase = requireSwapDb();
-    const request = await getSwapRequest(supabase, params.id);
+    const request = await getSwapRequest(supabase, id);
     if (!request) throw new ActivityError(404, 'Swap request not found.');
     if (
       user.role === 'advisor' &&

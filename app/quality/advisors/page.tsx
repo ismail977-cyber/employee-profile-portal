@@ -1,4 +1,9 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+import { Input as UiSdkInput } from '@/components/ui/input';
+
 
 // Quality Performance — All Advisors Quality Performance (Phase 3).
 // Default: all-advisor table. Select an advisor for individual
@@ -136,28 +141,28 @@ export default function QualityAdvisorsPage() {
             Select an advisor for the individual quality dashboard
           </p>
         </div>
-        <button onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         {PRESETS.map((p) => (
-          <button key={p.key} onClick={() => applyPreset(p.key)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={p.key} onClick={() => applyPreset(p.key)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {p.label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
+        <UiSdkDatePicker value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
-        <select value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={selectCls}>
+        <UiSdkDatePicker value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <UiSdkSelect value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={selectCls}>
           <option value="">All Advisors (table)</option>
           {(data?.options.advisors || []).slice().sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
-        <input value={search} onChange={(e) => setSearch(e.target.value)}
+        </UiSdkSelect>
+        <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search advisor…" className={selectCls} />
       </div>
 
@@ -201,10 +206,10 @@ export default function QualityAdvisorsPage() {
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-bold text-slate-900">{advisor}</h2>
             {bandBadge(dk.avg_score)}
-            <button onClick={() => setAdvisor('')}
+            <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setAdvisor('')}
               className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
               ← All Advisors
-            </button>
+            </UiSdkButton>
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
             <KpiCard label="Evaluations" value={String(dk.total_evaluations)} />

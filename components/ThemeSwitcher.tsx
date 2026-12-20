@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { useEffect, useState } from 'react';
 
@@ -61,7 +63,7 @@ export default function ThemeSwitcher() {
       className="flex items-center rounded-lg border border-slate-300 bg-white p-0.5"
     >
       {THEMES.map((t) => (
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           key={t.id}
           type="button"
           aria-pressed={theme === t.id}
@@ -73,7 +75,7 @@ export default function ThemeSwitcher() {
           }
         >
           {t.label}
-        </button>
+        </UiSdkButton>
       ))}
     </div>
   );

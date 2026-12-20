@@ -14,13 +14,14 @@ export const dynamic = 'force-dynamic';
 /** POST /api/roster/swap/requests/[id]/cancel — the requester withdraws
  *  the request. Requester only; allowed from draft, pending_partner and
  *  pending_tl. */
-export async function POST(_request: Request, { params }: { params: { id: string } }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
     assertSwapWritable(user);
     const supabase = requireSwapDb();
-    const swap = await getSwapRequest(supabase, params.id);
+    const swap = await getSwapRequest(supabase, id);
     if (!swap) throw new ActivityError(404, 'Swap request not found.');
     if (user.role !== 'advisor' || user.iHelpId !== swap.requesterIHelpId) {
       throw new ActivityError(404, 'Swap request not found.');

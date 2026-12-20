@@ -6,6 +6,8 @@
 // Brand) via the remapped surface/text classes in globals.css. The
 // sidebar intentionally stays dark navy in all themes.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -51,14 +53,14 @@ export default function AppHeader({ onMenuClick }: { onMenuClick: () => void }) 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           type="button"
           onClick={onMenuClick}
           aria-label="Open navigation menu"
           className="rounded-lg p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900 lg:hidden"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
-        </button>
+        </UiSdkButton>
 
         {/* Breadcrumb / page title */}
         <div className="min-w-0">
@@ -91,7 +93,7 @@ export default function AppHeader({ onMenuClick }: { onMenuClick: () => void }) 
                   )}
                 </span>
               </span>
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 type="button"
                 onClick={() => signOut({ callbackUrl: '/' })}
                 aria-label="Sign out"
@@ -100,7 +102,7 @@ export default function AppHeader({ onMenuClick }: { onMenuClick: () => void }) 
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Sign out</span>
-              </button>
+              </UiSdkButton>
             </>
           ) : (
             status !== 'loading' && (

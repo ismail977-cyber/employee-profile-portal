@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  *  QA and advisors get 403. The session disappears from every report,
  *  summary and export; pending correction requests for it are auto-rejected
  *  and the deletion is written to the audit log. */
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
@@ -28,7 +29,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     if (!body || typeof body.reason !== 'string') {
       throw new ActivityError(400, 'A reason is required to delete an activity.');
     }
-    const deleted = await deleteActivitySession(user, params.id, body.reason);
+    const deleted = await deleteActivitySession(user, id, body.reason);
     return Response.json({ ok: true, data: deleted });
   } catch (e) {
     return activityErrorResponse(e);

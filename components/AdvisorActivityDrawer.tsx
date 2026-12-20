@@ -6,6 +6,8 @@
 // right-side panel, Escape to close).
 
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { Textarea } from '@/components/ui';
@@ -20,6 +22,8 @@ import {
   type AdvisorDetailDto,
   type TeamAdvisorDto,
 } from '@/lib/activity-format';
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 // Activity data fetches time out after 15s: a hung request shows a clear
 // on-screen message instead of spinning forever.
@@ -95,16 +99,7 @@ export default function AdvisorActivityDrawer({
   // Focus management: move focus into the drawer when it opens and hand
   // it back to the control that opened it when it closes, so keyboard
   // users are never stranded.
-  const panelRef = useRef<HTMLDivElement>(null);
-  const prevFocusRef = useRef<Element | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    prevFocusRef.current = document.activeElement;
-    panelRef.current?.focus();
-    return () => {
-      (prevFocusRef.current as HTMLElement | null)?.focus?.();
-    };
-  }, []);
   // When the Stop panel opens, focus its reason field.
   useEffect(() => {
     if (stopOpen) reasonRef.current?.focus();
@@ -129,22 +124,6 @@ export default function AdvisorActivityDrawer({
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // Escape closes the Stop panel first; only then the whole drawer.
-      if (stopOpen) {
-        setStopOpen(false);
-        setReason('');
-        setStopError('');
-        return;
-      }
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, stopOpen]);
 
   // The active session may have started before the viewed day, so it may
   // not be in the range fetch — merge it in from the live board data.
@@ -190,32 +169,27 @@ export default function AdvisorActivityDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-label={`${advisor.name} — activity details`}>
-      <button aria-label="Close advisor details" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col overflow-y-auto bg-white shadow-xl focus:outline-none"
-      >
+    <Drawer side="right" open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DrawerBackdrop />
+      <DrawerContent className="flex h-full w-full max-w-lg flex-col overflow-y-auto rounded-none border-l p-0">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
             <Avatar name={advisor.name} photoUrl={advisor.photoUrl} size="md" />
             <div>
-              <h2 className="text-base font-bold text-slate-900">{advisor.name}</h2>
-              <p className="text-sm text-slate-500">
+              <DrawerTitle className="text-base font-bold text-slate-900">{advisor.name}</DrawerTitle>
+              <DrawerDescription className="text-sm text-slate-500">
                 {advisor.employeeId} · {advisor.designation}
                 {advisor.team ? ` · ${advisor.team}` : ''}
-              </p>
+              </DrawerDescription>
               <p className="text-xs text-slate-400">{formatDhakaDate(date)}</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
+          <DrawerClose
             aria-label="Close"
             className="rounded-lg px-2 py-1 text-xl font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             ×
-          </button>
+          </DrawerClose>
         </div>
 
         <div className="space-y-5 px-5 py-5">
@@ -258,60 +232,14 @@ export default function AdvisorActivityDrawer({
                   </p>
                 </div>
                 {isTeamLeader && !stopOpen && (
-                  <button
+                  <UiSdkButton variant="unstyled" size="unstyled"
                     onClick={() => setStopOpen(true)}
                     className="shrink-0 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
                   >
                     Stop activity
-                  </button>
+                  </UiSdkButton>
                 )}
               </div>
-              {isTeamLeader && stopOpen && (
-                <div className="mt-4 rounded-lg border border-red-200 bg-white p-3">
-                  <label className="block text-xs font-semibold text-slate-700" htmlFor="stop-reason">
-                    Reason for stopping (required)
-                  </label>
-                  <Textarea
-                    id="stop-reason"
-                    ref={reasonRef}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    rows={3}
-                    maxLength={500}
-                    placeholder="e.g. Shift ended — advisor forgot to stop the timer"
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-red-500 focus:outline-none"
-                  />
-                  <p className="mt-1 text-right text-xs text-slate-400">{reason.length}/500</p>
-                  {stopError && (
-                    <p role="alert" className="mt-1 text-sm text-red-700">
-                      {stopError}
-                    </p>
-                  )}
-                  <div className="mt-2 flex gap-2">
-                    <button
-                      onClick={doStop}
-                      disabled={stopping || reason.trim().length === 0}
-                      className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {stopping ? 'Stopping…' : 'Confirm stop'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setStopOpen(false);
-                        setReason('');
-                        setStopError('');
-                      }}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-500">
-                    The original start time is preserved. This stop is recorded in the audit log with your name and
-                    this reason.
-                  </p>
-                </div>
-              )}
             </div>
           )}
 
@@ -375,7 +303,52 @@ export default function AdvisorActivityDrawer({
             )}
           </div>
         </div>
-      </div>
-    </div>
+        <Dialog
+          open={stopOpen}
+          onOpenChange={(open) => {
+            setStopOpen(open);
+            if (!open) {
+              setReason('');
+              setStopError('');
+            }
+          }}
+        >
+          <DialogBackdrop />
+          <DialogContent className="max-w-md">
+            <DialogTitle>Stop activity</DialogTitle>
+            <DialogDescription className="mt-1">
+              The original start time is preserved. This stop is recorded in the audit log with your name and reason.
+            </DialogDescription>
+            <label className="mt-4 block text-xs font-semibold text-slate-700" htmlFor="stop-reason">
+              Reason for stopping (required)
+            </label>
+            <Textarea
+              id="stop-reason"
+              ref={reasonRef}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="e.g. Shift ended — advisor forgot to stop the timer"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-red-500 focus:outline-none"
+            />
+            <p className="mt-1 text-right text-xs text-slate-400">{reason.length}/500</p>
+            {stopError && <p role="alert" className="mt-1 text-sm text-red-700">{stopError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <DialogClose disabled={stopping}>Cancel</DialogClose>
+              <UiSdkButton
+                variant="unstyled"
+                size="unstyled"
+                onClick={doStop}
+                disabled={stopping || reason.trim().length === 0}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {stopping ? 'Stopping…' : 'Confirm stop'}
+              </UiSdkButton>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

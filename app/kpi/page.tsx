@@ -11,6 +11,8 @@
 // them is hardcoded here. TL Feedback checkboxes (sheet columns P–X)
 // are ignored at Ismail's request and never shown.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
@@ -191,14 +193,14 @@ export default function KpiPage() {
         <p className="text-xs text-slate-400">
           Last synced: {data?.fetchedAt ? formatDhakaDateTime(data.fetchedAt) : '—'}
         </p>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           type="button"
           onClick={() => load(true)}
           disabled={loading || refreshing}
           className="mt-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-50"
         >
           {refreshing ? 'Refreshing…' : 'Refresh'}
-        </button>
+        </UiSdkButton>
       </div>
     </div>
   );
@@ -261,13 +263,13 @@ export default function KpiPage() {
         <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <p className="font-semibold">KPI could not be loaded.</p>
           <p className="mt-1">{error}</p>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={() => load(false)}
             className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-brand-600"
           >
             Retry
-          </button>
+          </UiSdkButton>
         </div>
       )}
 

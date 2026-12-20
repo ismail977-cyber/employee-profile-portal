@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker } from '@/components/ui';
@@ -220,21 +222,21 @@ export default function TransactionSalesView() {
             </span>
           )}
           {isTeamLeader && (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={syncNow}
               disabled={syncing}
               className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
             >
               {syncing ? 'Syncing…' : 'Sync Now'}
-            </button>
+            </UiSdkButton>
           )}
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => load(true)}
             disabled={refreshing}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </UiSdkButton>
         </div>
       </div>
 
@@ -266,7 +268,7 @@ export default function TransactionSalesView() {
                 { id: 'custom', label: 'Custom' },
               ] as const
             ).map((opt) => (
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 key={opt.id}
                 onClick={() => {
                   if (opt.id === 'custom' && (!customFrom || !customTo)) {
@@ -283,7 +285,7 @@ export default function TransactionSalesView() {
                 }`}
               >
                 {opt.label}
-              </button>
+              </UiSdkButton>
             ))}
             {range === 'custom' && (
               <span className="flex items-center gap-2">
@@ -497,13 +499,13 @@ export default function TransactionSalesView() {
                             {col.key === 'target' || col.key === 'zone' ? (
                               col.label
                             ) : (
-                              <button
+                              <UiSdkButton variant="unstyled" size="unstyled"
                                 onClick={() => toggleSort(col.key as 'rank' | 'name' | 'units' | 'revenue')}
                                 className="font-medium uppercase tracking-wide hover:text-slate-800"
                               >
                                 {col.label}
                                 {sortKey === col.key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
-                              </button>
+                              </UiSdkButton>
                             )}
                           </th>
                         ))}

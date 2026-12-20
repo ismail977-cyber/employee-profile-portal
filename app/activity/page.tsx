@@ -4,6 +4,8 @@
 // their own records; Team Leader / reviewers see a link to the Live Team
 // Dashboard; viewers see a role notice. No fake controls anywhere.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, DateTimePicker, Input, Select } from '@/components/ui';
@@ -744,19 +746,19 @@ export default function ActivityPage() {
             </p>
           )}
           <div className="mt-4 flex gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={handleManualSubmit}
               disabled={manualSaving}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {manualSaving ? 'Saving…' : 'Save Manual Entry'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setManualOpen(false)}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Cancel
-            </button>
+            </UiSdkButton>
           </div>
         </section>
       )}
@@ -925,7 +927,7 @@ export default function ActivityPage() {
               { id: 'custom', label: 'Custom' },
             ] as const
           ).map((opt) => (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               key={opt.id}
               onClick={() => {
                 if (opt.id === 'custom' && (!customFrom || !customTo)) {
@@ -942,7 +944,7 @@ export default function ActivityPage() {
               }`}
             >
               {opt.label}
-            </button>
+            </UiSdkButton>
           ))}
           {range === 'custom' && (
             <span className="flex items-center gap-2">
@@ -1189,23 +1191,23 @@ export default function ActivityPage() {
                     )} of ${histPagination.total} activities`}
               </span>
               <span className="flex items-center gap-2">
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => setHistPage((p) => Math.max(1, p - 1))}
                   disabled={histPage <= 1 || histLoading}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Previous
-                </button>
+                </UiSdkButton>
                 <span>
                   Page {histPagination.page} of {Math.max(histPagination.totalPages, 1)}
                 </span>
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => setHistPage((p) => Math.min(histPagination.totalPages, p + 1))}
                   disabled={histPage >= histPagination.totalPages || histLoading}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Next
-                </button>
+                </UiSdkButton>
               </span>
             </div>
           </>
@@ -1337,23 +1339,23 @@ export default function ActivityPage() {
                     )} of ${reconPagination.total} requests`}
               </span>
               <span className="flex items-center gap-2">
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => setReconPage((p) => Math.max(1, p - 1))}
                   disabled={reconPage <= 1 || reconLoading}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Previous
-                </button>
+                </UiSdkButton>
                 <span>
                   Page {reconPagination.page} of {Math.max(reconPagination.totalPages, 1)}
                 </span>
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   onClick={() => setReconPage((p) => Math.min(reconPagination.totalPages, p + 1))}
                   disabled={reconPage >= reconPagination.totalPages || reconLoading}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Next
-                </button>
+                </UiSdkButton>
               </span>
             </div>
           </>

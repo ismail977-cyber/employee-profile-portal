@@ -1,23 +1,32 @@
 'use client';
 
-import * as PopoverPrimitive from '@radix-ui/react-popover';
+import * as React from 'react';
+import {
+  Popover as SdkPopover,
+  PopoverClose,
+  PopoverContent as SdkPopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@ui-sdk/react/popover';
+import { cn } from '@/components/ui/utils';
 
-export const Popover = PopoverPrimitive.Root;
-export const PopoverTrigger = PopoverPrimitive.Trigger;
-export const PopoverAnchor = PopoverPrimitive.Anchor;
+export const Popover = SdkPopover;
+export { PopoverClose, PopoverDescription, PopoverTitle, PopoverTrigger };
 
-export const PopoverContent = ({
+export function PopoverContent({
   className,
-  align = 'center',
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) => (
-  <PopoverPrimitive.Portal>
-    <PopoverPrimitive.Content
-      align={align}
+}: React.ComponentProps<typeof SdkPopoverContent>) {
+  return (
+    <SdkPopoverContent
       sideOffset={sideOffset}
-      className={`z-50 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-lg outline-none ${className ?? ''}`}
+      className={cn(
+        'z-50 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-lg outline-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+        className,
+      )}
       {...props}
     />
-  </PopoverPrimitive.Portal>
-);
+  );
+}

@@ -11,15 +11,16 @@ import {
 export const dynamic = 'force-dynamic';
 
 /** GET /api/employees/TE225 — login-only, reads Supabase. */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) {
     return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
   }
   try {
-    const employee = await getEmployeeById(params.id);
+    const employee = await getEmployeeById(id);
     if (!employee) {
-      return Response.json({ ok: false, error: `Employee not found: ${params.id}` }, { status: 404 });
+      return Response.json({ ok: false, error: `Employee not found: ${id}` }, { status: 404 });
     }
     return Response.json({ ok: true, data: employee });
   } catch (e) {
@@ -32,7 +33,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
 /** PUT /api/employees/TE225 — update a profile. Team Leader only,
  *  re-derived server-side. The Employee ID itself cannot change. */
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
@@ -51,11 +53,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   } catch {
     return Response.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
   }
-  const validated = validateEmployeeInput({ ...body, employeeId: params.id }, false);
+  const validated = validateEmployeeInput({ ...body, employeeId: id }, false);
   if ('error' in validated) {
     return Response.json({ ok: false, error: validated.error }, { status: 400 });
   }
-  const result = await updateEmployee(params.id, validated.input);
+  const result = await updateEmployee(id, validated.input);
   if ('error' in result) {
     return Response.json({ ok: false, error: result.error }, { status: 400 });
   }

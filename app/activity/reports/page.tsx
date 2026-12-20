@@ -3,9 +3,11 @@
 // Team Leader / reviewers see all advisors. Viewers see a role notice.
 // No shift filter exists (no roster/shift data in the portal).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
-import { DatePicker, Select, Textarea } from '@/components/ui';
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, DatePicker, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -388,30 +390,16 @@ export default function ActivityReportsPage() {
     if (deleteTarget) deleteReasonRef.current?.focus();
   }, [deleteTarget]);
 
-  // Escape closes the delete dialog first.
-  useEffect(() => {
-    if (!deleteTarget) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDeleteTarget(null);
-        setDeleteReason('');
-        setDeleteError('');
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [deleteTarget]);
-
   const doDelete = useCallback(async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget) return false;
     const clean = deleteReason.trim();
     if (!clean) {
       setDeleteError('A reason is required to delete an activity.');
-      return;
+      return false;
     }
     if (clean.length > 500) {
       setDeleteError('The reason must be 500 characters or fewer.');
-      return;
+      return false;
     }
     setDeleting(true);
     setDeleteError('');
@@ -435,8 +423,10 @@ export default function ActivityReportsPage() {
       setDeleteReason('');
       // The deleted session leaves every total, chart and export at once.
       await loadReport();
+      return true;
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'Could not delete the activity.');
+      return false;
     } finally {
       setDeleting(false);
     }
@@ -572,7 +562,7 @@ export default function ActivityReportsPage() {
               { id: 'custom', label: 'Custom' },
             ] as const
           ).map((r) => (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               key={r.id}
               onClick={() => {
                 setRange(r.id);
@@ -590,7 +580,7 @@ export default function ActivityReportsPage() {
               }
             >
               {r.label}
-            </button>
+            </UiSdkButton>
           ))}
         </div>
 
@@ -721,19 +711,19 @@ export default function ActivityReportsPage() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={exportCsv}
             disabled={exporting || loading}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {exporting ? 'Exporting…' : 'Export CSV'}
-          </button>
-          <button
+          </UiSdkButton>
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => window.print()}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Print
-          </button>
+          </UiSdkButton>
           <span className="text-sm text-slate-500">{rangeLabel}</span>
         </div>
         {exportError && (
@@ -916,7 +906,7 @@ export default function ActivityReportsPage() {
                   <td className="whitespace-nowrap px-4 py-3">{reconPill(r.reconciliationStatus)}</td>
                   {isTeamLeader && (
                     <td className="no-print whitespace-nowrap px-4 py-3">
-                      <button
+                      <UiSdkButton variant="unstyled" size="unstyled"
                         onClick={() => {
                           setDeleteTarget(r);
                           setDeleteReason('');
@@ -926,7 +916,7 @@ export default function ActivityReportsPage() {
                         aria-label={`Delete ${r.activityName} for ${r.advisorName} on ${formatDhakaDate(r.date)}`}
                       >
                         Delete
-                      </button>
+                      </UiSdkButton>
                     </td>
                   )}
                 </tr>
@@ -943,41 +933,42 @@ export default function ActivityReportsPage() {
             Showing {fromRow}–{toRow} of {total} activities · Page {pagination.page} of {pagination.totalPages}
           </p>
           <div className="flex gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={pagination.page <= 1 || loading}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Previous
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
               disabled={pagination.page >= pagination.totalPages || loading}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Next
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       )}
 
       {/* Team Leader delete confirmation */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-label="Delete activity">
-          <button
-            aria-label="Close delete dialog"
-            onClick={() => {
-              setDeleteTarget(null);
-              setDeleteReason('');
-              setDeleteError('');
-            }}
-            className="absolute inset-0 bg-slate-900/40"
-          />
-          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h2 className="text-base font-bold text-slate-900">Delete this activity?</h2>
-            <p className="mt-2 text-sm text-slate-600">
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteReason('');
+            setDeleteError('');
+          }
+        }}
+      >
+        <AlertDialogBackdrop />
+        {deleteTarget && (
+          <AlertDialogContent>
+            <AlertDialogTitle>Delete this activity?</AlertDialogTitle>
+            <AlertDialogDescription className="mt-2">
               This permanently removes the activity from every report, summary and export. It cannot be undone.
-            </p>
+            </AlertDialogDescription>
             <dl className="mt-3 space-y-1 rounded-xl bg-slate-50 px-3 py-2 text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500">Advisor</dt>
@@ -1027,28 +1018,23 @@ export default function ActivityReportsPage() {
               </p>
             )}
             <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setDeleteTarget(null);
-                  setDeleteReason('');
-                  setDeleteError('');
-                }}
-                disabled={deleting}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-              >
+              <AlertDialogClose disabled={deleting}>
                 Cancel
-              </button>
-              <button
-                onClick={doDelete}
+              </AlertDialogClose>
+              <AlertDialogClose
+                value="confirm"
                 disabled={deleting}
+                action={async () => {
+                  if (!(await doDelete())) throw new Error('Delete did not complete. Review the reason and try again.');
+                }}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
               >
                 {deleting ? 'Deleting…' : 'Delete activity'}
-              </button>
+              </AlertDialogClose>
             </div>
-          </div>
-        </div>
-      )}
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
     </div>
   );
 }

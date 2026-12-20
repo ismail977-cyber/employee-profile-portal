@@ -1,4 +1,4 @@
-# Digital Team Employee Portal — production image (Next.js 14)
+# Digital Team Employee Portal — production image (Next.js 15)
 # Build:  docker build -t cx-digital-team-portal .
 # Run:    docker run --env-file .env -p 3000:3000 cx-digital-team-portal
 # Or simply: docker compose up -d --build   (see README-DOCKER.md)

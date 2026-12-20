@@ -1,6 +1,6 @@
 # Hosting the portal on Docker
 
-The portal is a Next.js 14 app. It talks to three outside services, all
+The portal is a Next.js 15 app. It talks to three outside services, all
 reached over HTTPS from the server — nothing else needs to move:
 
 - **Apps Script bridge** (`API_BASE_URL` + `API_KEY`) — Google Sheets

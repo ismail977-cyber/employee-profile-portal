@@ -1,4 +1,7 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+
 
 // Chat Performance — Executive Dashboard (Phase 7).
 // Summary KPIs vs previous period, top advisors, channel mix,
@@ -114,22 +117,22 @@ export default function ExecutiveDashboardPage() {
           </p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <button onClick={exportCsv}
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={exportCsv}
             className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
             Export CSV
-          </button>
-          <button onClick={() => window.print()}
+          </UiSdkButton>
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={() => window.print()}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800">
             Print / PDF
-          </button>
+          </UiSdkButton>
         </div>
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 print:hidden ${cardCls}`}>
-        <input type="date" value={from} min="2026-12-01" className={selectCls}
+        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
           onChange={(e) => setFrom(e.target.value)} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} className={selectCls}
+        <UiSdkDatePicker value={to} className={selectCls}
           onChange={(e) => setTo(e.target.value)} />
       </div>
 

@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker } from '@/components/ui';
@@ -326,7 +328,7 @@ export default function AnalyticsPage() {
               Last synced: {new Date(stats.lastSyncedAt).toLocaleString('en-GB')}
             </span>
           )}
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => {
               load(true);
               loadDashboard();
@@ -335,7 +337,7 @@ export default function AnalyticsPage() {
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </UiSdkButton>
         </div>
       </div>
 
@@ -359,7 +361,7 @@ export default function AnalyticsPage() {
                 { id: 'custom', label: 'Custom' },
               ] as const
             ).map((opt) => (
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 key={opt.id}
                 onClick={() => {
                   // Picking Custom with empty dates used to silently fall back
@@ -379,7 +381,7 @@ export default function AnalyticsPage() {
                 }`}
               >
                 {opt.label}
-              </button>
+              </UiSdkButton>
             ))}
             {range === 'custom' && (
               <span className="flex items-center gap-2">
@@ -636,13 +638,13 @@ export default function AnalyticsPage() {
                       {col.key === 'advisorName' ? (
                         col.label
                       ) : (
-                        <button
+                        <UiSdkButton variant="unstyled" size="unstyled"
                           onClick={() => toggleSort(col.key as SortKey)}
                           className="font-medium uppercase tracking-wide hover:text-slate-800"
                         >
                           {col.label}
                           {sortKey === col.key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
-                        </button>
+                        </UiSdkButton>
                       )}
                     </th>
                   ))}

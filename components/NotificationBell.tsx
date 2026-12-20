@@ -1,7 +1,10 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { formatDhakaDate } from '@/lib/activity-format';
@@ -69,7 +72,6 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -122,27 +124,9 @@ export default function NotificationBell() {
     };
   }, [canView, load]);
 
-  // Close on outside click / Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open ]);
-
   if (!canView) return null;
 
-  const toggle = () => {
-    const next = !open;
+  const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (next) load();
   };
@@ -172,13 +156,9 @@ export default function NotificationBell() {
   };
 
   return (
-    <div className="relative" ref={panelRef}>
-      <button
-        type="button"
-        onClick={toggle}
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-        aria-expanded={open}
-        aria-haspopup="true"
         className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
       >
         <svg
@@ -200,20 +180,19 @@ export default function NotificationBell() {
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
-      </button>
+      </PopoverTrigger>
 
-      {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(92vw,22rem)] rounded-2xl border border-slate-200 bg-white shadow-lg">
+      <PopoverContent side="bottom" align="end" className="w-[min(92vw,22rem)] overflow-hidden rounded-2xl p-0">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
+            <PopoverTitle className="text-sm font-semibold text-slate-900">Notifications</PopoverTitle>
             {unreadCount > 0 && (
-              <button
+              <UiSdkButton variant="unstyled" size="unstyled"
                 type="button"
                 onClick={markAllRead}
                 className="text-xs font-semibold text-brand-700 hover:text-brand-800"
               >
                 Mark all read
-              </button>
+              </UiSdkButton>
             )}
           </div>
           <div className="max-h-96 overflow-y-auto">
@@ -223,7 +202,7 @@ export default function NotificationBell() {
               <p className="px-4 py-6 text-center text-sm text-slate-500">No notifications yet.</p>
             ) : (
               items.map((n) => (
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   key={n.id}
                   type="button"
                   onClick={() => openNotification(n)}
@@ -247,7 +226,7 @@ export default function NotificationBell() {
                     <span className="mt-0.5 block text-sm leading-snug text-slate-600">{n.message}</span>
                     <span className="mt-1 block text-xs text-slate-400">{timeAgo(n.createdAt)}</span>
                   </span>
-                </button>
+                </UiSdkButton>
               ))
             )}
             {error && items.length > 0 && (
@@ -256,8 +235,7 @@ export default function NotificationBell() {
               </p>
             )}
           </div>
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -4,6 +4,8 @@
 // Settings for the roles that may manage it. No fake controls, no
 // placeholder toggles.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
@@ -82,14 +84,14 @@ export default function SettingsPage() {
             </div>
           )}
         </dl>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           type="button"
           onClick={() => signOut({ callbackUrl: '/' })}
           className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           Sign out
-        </button>
+        </UiSdkButton>
       </section>
 
       {/* Manage */}

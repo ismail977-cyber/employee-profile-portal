@@ -8,6 +8,8 @@
 // starting outside the shift slots warns (two-step "Start anyway") but
 // never blocks. A missing roster never invents a shift.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { Select } from '@/components/ui';
 import { useState } from 'react';
@@ -166,31 +168,31 @@ export default function ActivityTimerCard({
             Counted from the server start time — refreshing, logging out or losing connection does not reset it.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onStop}
               disabled={stopping}
               className="rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               {stopping ? 'Ending…' : 'End Activity'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onManualEntry}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Manual Time Entry
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onRequestCorrection}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Request Time Correction
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onViewHistory}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               View Activity History
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       ) : (
@@ -218,7 +220,7 @@ export default function ActivityTimerCard({
             </span>
           </label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={handleStartClick}
               disabled={!selectedActivityId || starting || categories.length === 0 || isRegine}
               className={`rounded-lg px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 ${
@@ -232,25 +234,25 @@ export default function ActivityTimerCard({
                 : confirmOutsideShift && outsideShift
                   ? 'Start anyway — outside shift'
                   : 'Start Activity'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onManualEntry}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Manual Time Entry
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onRequestCorrection}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Request Time Correction
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={onViewHistory}
               className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               View Activity History
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       )}

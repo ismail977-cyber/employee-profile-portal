@@ -6,6 +6,8 @@
 // roster role notice. Spelling note: the sheet value is "Regine",
 // 
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { Select } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
@@ -205,13 +207,13 @@ export default function MyRosterPage() {
 
       {/* ---- Month navigation + advisor picker ---- */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => goToMonth(year, month - 1)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           aria-label="Previous month"
         >
           ‹ Previous
-        </button>
+        </UiSdkButton>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Month
           <Select
@@ -242,14 +244,14 @@ export default function MyRosterPage() {
             ))}
           </Select>
         </label>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => goToMonth(year, month + 1)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           aria-label="Next month"
         >
           Next ›
-        </button>
-        <button
+        </UiSdkButton>
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => {
             setYear(currentYear);
             setMonth(currentMonth);
@@ -258,7 +260,7 @@ export default function MyRosterPage() {
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           Current Month
-        </button>
+        </UiSdkButton>
         {(isTeamLeader || isReviewer) && (
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
             Advisor

@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  *  isActive?, displayOrder?} — Team Leader only. Renaming, icon/description
  *  changes and deactivation never delete history (sessions join by id).
  *  A displayOrder that collides with another category swaps the two. */
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const user = await requireActivityUser();
     assertActivityAccess(user);
@@ -34,7 +35,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       throw new ActivityError(400, 'Nothing to update.');
     }
     const data = await updateCategory(user, {
-      id: params.id,
+      id,
       name: typeof body.name === 'string' ? body.name : undefined,
       icon: typeof body.icon === 'string' ? body.icon : undefined,
       description: typeof body.description === 'string' ? body.description : undefined,

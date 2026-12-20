@@ -10,6 +10,9 @@
 // (date '') are skipped entirely.
 // Spelling note: the sheet value is "Regine" — never "Regime".
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { Checkbox as UiSdkCheckbox } from '@/components/ui/checkbox';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
@@ -389,13 +392,13 @@ export default function TeamRosterPage() {
 
       {/* ---- Month / year navigation + sync ---- */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => goToMonth(year, month - 1)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           aria-label="Previous month"
         >
           ‹ Previous
-        </button>
+        </UiSdkButton>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Month
           <Select
@@ -426,14 +429,14 @@ export default function TeamRosterPage() {
             ))}
           </Select>
         </label>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => goToMonth(year, month + 1)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           aria-label="Next month"
         >
           Next ›
-        </button>
-        <button
+        </UiSdkButton>
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => {
             setYear(currentYear);
             setMonth(currentMonth);
@@ -442,15 +445,15 @@ export default function TeamRosterPage() {
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           Current Month
-        </button>
+        </UiSdkButton>
         {isTeamLeader && (
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => loadRoster({ refresh: true })}
             disabled={syncing || loading}
             className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {syncing ? 'Syncing…' : 'Sync Now'}
-          </button>
+          </UiSdkButton>
         )}
         <span className="text-xs text-slate-400">
           Last synced: {roster?.fetchedAt ? formatDhakaDateTime(roster.fetchedAt) : '—'}
@@ -461,12 +464,12 @@ export default function TeamRosterPage() {
       {error && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <span className="flex-1">{error}</span>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => loadRoster()}
             className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100"
           >
             Retry
-          </button>
+          </UiSdkButton>
         </div>
       )}
 
@@ -577,8 +580,7 @@ export default function TeamRosterPage() {
               </Select>
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-              <input
-                type="checkbox"
+              <UiSdkCheckbox
                 checked={offOnly}
                 onChange={(e) => setOffOnly(e.target.checked)}
                 aria-label="Show only advisors with at least one OFF day"
@@ -602,12 +604,12 @@ export default function TeamRosterPage() {
                 ))}
               </Select>
             </label>
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={clearFilters}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Clear filters
-            </button>
+            </UiSdkButton>
             <span className="text-sm text-slate-500">
               {filteredAdvisors.length} of {summary.totalMembers} advisors
             </span>

@@ -1,4 +1,10 @@
 'use client';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Input as UiSdkInput } from '@/components/ui/input';
+import { Textarea as UiSdkTextarea } from '@/components/ui/textarea';
+
 
 // Chat Performance — Advisor Performance (Phase 4).
 // Default: All Advisors comparison table ONLY (no individual KPI
@@ -256,42 +262,42 @@ export default function AdvisorPerformancePage() {
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 ${cardCls}`}>
-        <select value={agent} onChange={(e) => setAgent(e.target.value)}
+        <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)}
           className="min-w-56 rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm font-semibold text-slate-900">
           <option value="">All Advisors</option>
           {(options?.agents ?? agents.map((a) => a.agent)).map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
+        </UiSdkSelect>
         {agent && (
-          <button onClick={() => setAgent('')}
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setAgent('')}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700">
             Reset Selection
-          </button>
+          </UiSdkButton>
         )}
         {([
           ['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 Days'],
           ['30d', 'Last 30 Days'], ['month', 'This Month'],
           ['prevMonth', 'Previous Month'], ['custom', 'Custom'],
         ] as [Preset, string][]).map(([p, label]) => (
-          <button key={p} onClick={() => applyPreset(p)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={p} onClick={() => applyPreset(p)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} min="2026-12-01" className={selectCls}
+        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
           onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} className={selectCls}
+        <UiSdkDatePicker value={to} className={selectCls}
           onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} />
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
+        <UiSdkSelect value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
           <option value="">All Channels</option>
           {(options?.channels ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={department} onChange={(e) => setDepartment(e.target.value)} className={selectCls}>
           <option value="">All Departments</option>
           {(options?.departments ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
+        </UiSdkSelect>
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
@@ -304,12 +310,12 @@ export default function AdvisorPerformancePage() {
               All Advisor Chat Performance ({visibleAgents.length} advisors)
             </h2>
             <div className="flex gap-2">
-              <input value={search} onChange={(e) => setSearch(e.target.value)}
+              <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search advisor…" className={selectCls} />
-              <button onClick={exportAll}
+              <UiSdkButton variant="unstyled" size="unstyled" onClick={exportAll}
                 className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
                 Export CSV
-              </button>
+              </UiSdkButton>
             </div>
           </div>
           <p className="mb-2 text-xs text-slate-500">
@@ -373,10 +379,10 @@ export default function AdvisorPerformancePage() {
           <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
             <span>Page {page} of {totalPages}</span>
             <div className="flex gap-2">
-              <button disabled={page <= 1} onClick={() => setPage(page - 1)}
-                className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Previous</button>
-              <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}
-                className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Next</button>
+              <UiSdkButton variant="unstyled" size="unstyled" disabled={page <= 1} onClick={() => setPage(page - 1)}
+                className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Previous</UiSdkButton>
+              <UiSdkButton variant="unstyled" size="unstyled" disabled={page >= totalPages} onClick={() => setPage(page + 1)}
+                className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Next</UiSdkButton>
             </div>
           </div>
         </section>
@@ -487,7 +493,7 @@ export default function AdvisorPerformancePage() {
               <h2 className="text-sm font-semibold text-slate-800">
                 Detailed Chat Report ({fmt(sessionsTotal)} sessions)
               </h2>
-              <input value={sessionSearch}
+              <UiSdkInput value={sessionSearch}
                 onChange={(e) => { setSessionSearch(e.target.value); setSessionPage(1); }}
                 placeholder="Search visitor / session ID…" className={selectCls} />
             </div>
@@ -539,11 +545,11 @@ export default function AdvisorPerformancePage() {
             <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
               <span>Page {sessionPage} of {Math.max(1, Math.ceil(sessionsTotal / 25))}</span>
               <div className="flex gap-2">
-                <button disabled={sessionPage <= 1} onClick={() => setSessionPage(sessionPage - 1)}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Previous</button>
-                <button disabled={sessionPage * 25 >= sessionsTotal}
+                <UiSdkButton variant="unstyled" size="unstyled" disabled={sessionPage <= 1} onClick={() => setSessionPage(sessionPage - 1)}
+                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Previous</UiSdkButton>
+                <UiSdkButton variant="unstyled" size="unstyled" disabled={sessionPage * 25 >= sessionsTotal}
                   onClick={() => setSessionPage(sessionPage + 1)}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Next</button>
+                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40">Next</UiSdkButton>
               </div>
             </div>
           </section>
@@ -555,37 +561,37 @@ export default function AdvisorPerformancePage() {
               </h2>
               <div className="grid gap-3 md:grid-cols-2">
                 <label className="text-sm text-slate-600">Performance Strengths
-                  <textarea value={fb.strengths} rows={3}
+                  <UiSdkTextarea value={fb.strengths} rows={3}
                     onChange={(e) => setFb({ ...fb, strengths: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <label className="text-sm text-slate-600">Improvement Areas
-                  <textarea value={fb.improvementAreas} rows={3}
+                  <UiSdkTextarea value={fb.improvementAreas} rows={3}
                     onChange={(e) => setFb({ ...fb, improvementAreas: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <label className="text-sm text-slate-600 md:col-span-2">Coaching Notes
-                  <textarea value={fb.coachingNotes} rows={3}
+                  <UiSdkTextarea value={fb.coachingNotes} rows={3}
                     onChange={(e) => setFb({ ...fb, coachingNotes: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <label className="text-sm text-slate-600">Follow-up Date
-                  <input type="date" value={fb.followUpDate}
+                  <UiSdkDatePicker value={fb.followUpDate}
                     onChange={(e) => setFb({ ...fb, followUpDate: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <label className="text-sm text-slate-600">Review Status
-                  <select value={fb.reviewStatus}
+                  <UiSdkSelect value={fb.reviewStatus}
                     onChange={(e) => setFb({ ...fb, reviewStatus: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 p-2">
                     <option>Open</option><option>In Progress</option><option>Completed</option>
-                  </select>
+                  </UiSdkSelect>
                 </label>
               </div>
-              <button onClick={saveFeedback}
+              <UiSdkButton variant="unstyled" size="unstyled" onClick={saveFeedback}
                 className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white">
                 Save Feedback
-              </button>
+              </UiSdkButton>
               {fbMsg && <span className="ml-3 text-sm text-slate-600">{fbMsg}</span>}
               {feedback.length > 0 && (
                 <div className="mt-4 space-y-2">

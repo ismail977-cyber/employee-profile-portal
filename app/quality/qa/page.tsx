@@ -1,4 +1,8 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Quality Performance — QA Wise Quality Performance (Phase 4).
 // Evaluator activity (evaluations done, coverage, avg score given),
@@ -120,27 +124,27 @@ export default function QualityQaPage() {
             Evaluator activity — evaluations done, advisor coverage, average score given
           </p>
         </div>
-        <button onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         {PRESETS.map((p) => (
-          <button key={p.key} onClick={() => applyPreset(p.key)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={p.key} onClick={() => applyPreset(p.key)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {p.label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
+        <UiSdkDatePicker value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
-        <select value={evaluator} onChange={(e) => setEvaluator(e.target.value)} className={selectCls}>
+        <UiSdkDatePicker value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <UiSdkSelect value={evaluator} onChange={(e) => setEvaluator(e.target.value)} className={selectCls}>
           <option value="">All QA Evaluators</option>
           {(report?.options || []).filter(Boolean).sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
+        </UiSdkSelect>
       </div>
 
       {error ? (
@@ -152,7 +156,7 @@ export default function QualityQaPage() {
         <>
           <div className="grid gap-3 md:grid-cols-3">
             {report.evaluators.map((e, i) => (
-              <button key={e.evaluator_name || 'blank'}
+              <UiSdkButton variant="unstyled" size="unstyled" key={e.evaluator_name || 'blank'}
                 onClick={() => setEvaluator(evaluator === e.evaluator_name ? '' : (e.evaluator_name || ''))}
                 className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${evaluator === e.evaluator_name ? 'border-slate-900' : 'border-slate-200'}`}>
                 <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -175,7 +179,7 @@ export default function QualityQaPage() {
                 <p className="mt-1 text-xs text-slate-400">
                   {e.first_date || '—'} → {e.last_date || '—'}
                 </p>
-              </button>
+              </UiSdkButton>
             ))}
           </div>
 

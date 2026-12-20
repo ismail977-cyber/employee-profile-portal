@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
@@ -214,7 +216,7 @@ export default function RoleManagementPage() {
       {pendingConfirm && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span className="flex-1">{pendingConfirm.message}</span>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={() => {
               const action = pendingConfirm.action;
@@ -224,14 +226,14 @@ export default function RoleManagementPage() {
             className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
           >
             Confirm
-          </button>
-          <button
+          </UiSdkButton>
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={() => setPendingConfirm(null)}
             className="rounded-lg border border-amber-300 px-3 py-1.5 font-medium hover:bg-amber-100"
           >
             Cancel
-          </button>
+          </UiSdkButton>
         </div>
       )}
       {notice && (
@@ -283,14 +285,14 @@ export default function RoleManagementPage() {
               ))}
             </Select>
           </label>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={addPerson}
             disabled={adding || !newEmail.trim()}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {adding ? 'Adding…' : 'Add'}
-          </button>
+          </UiSdkButton>
         </div>
       </section>
 
@@ -337,16 +339,16 @@ export default function RoleManagementPage() {
                     </option>
                   ))}
                 </Select>
-                <button
+                <UiSdkButton variant="unstyled" size="unstyled"
                   type="button"
                   onClick={() => saveRole(p)}
                   disabled={isSelf || !dirty || savingEmail === p.email}
                   className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
                 >
                   {savingEmail === p.email ? 'Saving…' : 'Save'}
-                </button>
+                </UiSdkButton>
                 {p.assignedRole && !isSelf && (
-                  <button
+                  <UiSdkButton variant="unstyled" size="unstyled"
                     type="button"
                     onClick={() => removeRole(p)}
                     disabled={savingEmail === p.email}
@@ -354,7 +356,7 @@ export default function RoleManagementPage() {
                     className="rounded-lg border border-slate-300 px-2 py-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  </UiSdkButton>
                 )}
               </li>
             );

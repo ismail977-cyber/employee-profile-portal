@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { useCallback, useEffect, useState } from 'react';
@@ -152,20 +154,20 @@ export default function TrashPage() {
             {leads.length} trashed lead{leads.length === 1 ? '' : 's'}
           </span>
           {leads.length > 0 && (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setConfirmDeleteAll(true)}
               disabled={deletingAll}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               {deletingAll ? 'Deleting…' : 'Delete All'}
-            </button>
+            </UiSdkButton>
           )}
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => loadTrash(true)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Refresh
-          </button>
+          </UiSdkButton>
         </div>
       </div>
 
@@ -188,20 +190,20 @@ export default function TrashPage() {
             rows below them will be renumbered. This cannot be undone.
           </p>
           <div className="mt-3 flex gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => deleteAll()}
               disabled={deletingAll}
               className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               {deletingAll ? 'Deleting…' : 'Delete all'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setConfirmDeleteAll(false)}
               disabled={deletingAll}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
-            </button>
+            </UiSdkButton>
           </div>
         </div>
       )}
@@ -240,28 +242,28 @@ export default function TrashPage() {
                   <td className="whitespace-nowrap px-4 py-3">
                     {confirmDeleteId === lead.leadId ? (
                       <span className="inline-flex items-center gap-2">
-                        <button
+                        <UiSdkButton variant="unstyled" size="unstyled"
                           onClick={() => deleteOne(lead)}
                           disabled={deletingId === lead.leadId}
                           className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                         >
                           {deletingId === lead.leadId ? 'Deleting…' : 'Confirm delete'}
-                        </button>
-                        <button
+                        </UiSdkButton>
+                        <UiSdkButton variant="unstyled" size="unstyled"
                           onClick={() => setConfirmDeleteId('')}
                           disabled={deletingId === lead.leadId}
                           className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Cancel
-                        </button>
+                        </UiSdkButton>
                       </span>
                     ) : (
-                      <button
+                      <UiSdkButton variant="unstyled" size="unstyled"
                         onClick={() => setConfirmDeleteId(lead.leadId)}
                         className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                       >
                         Delete
-                      </button>
+                      </UiSdkButton>
                     )}
                   </td>
                 </tr>

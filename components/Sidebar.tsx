@@ -15,6 +15,8 @@
 // utilities and arbitrary hex values), never the remapped surface/text
 // classes.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -196,7 +198,7 @@ export default function Sidebar({
     const activeParent = isItemActive(item, pathname);
     return (
       <div key={item.label}>
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           type="button"
           aria-expanded={open}
           title={collapsed ? item.label : undefined}
@@ -218,7 +220,7 @@ export default function Sidebar({
               />
             </>
           )}
-        </button>
+        </UiSdkButton>
         {/* Smooth expand/collapse via the grid-rows animation trick. */}
         <div
           className={`grid transition-all duration-300 ease-in-out ${
@@ -242,7 +244,7 @@ export default function Sidebar({
     <>
       {/* Mobile overlay */}
       {mobileOpen && (
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           type="button"
           aria-label="Close navigation menu"
           onClick={onCloseMobile}
@@ -271,14 +273,14 @@ export default function Sidebar({
               </span>
             )}
           </Link>
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
             className="ml-auto rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </UiSdkButton>
         </div>
 
         {/* Nav items */}
@@ -288,7 +290,7 @@ export default function Sidebar({
 
         {/* Collapse toggle (desktop only) */}
         <div className="hidden shrink-0 border-t border-white/10 p-3 lg:block">
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -304,7 +306,7 @@ export default function Sidebar({
                 <span className="truncate">Collapse</span>
               </>
             )}
-          </button>
+          </UiSdkButton>
         </div>
       </aside>
     </>

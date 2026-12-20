@@ -1,4 +1,8 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Quality Performance — Team Wise Quality Performance (Phase 2).
 // Data: /api/quality-overview -> Supabase RPC over quality_evaluations
@@ -147,48 +151,48 @@ export default function QualityTeamPage() {
             QA evaluation scores · 95–100% = 40 KPI marks · 90–95% = 20 · below 90% = 0
           </p>
         </div>
-        <button onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         {PRESETS.map((p) => (
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             key={p.key}
             onClick={() => applyPreset(p.key)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}
           >
             {p.label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
+        <UiSdkDatePicker value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
-        <select value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={selectCls}>
+        <UiSdkDatePicker value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <UiSdkSelect value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(opts?.advisors || []).slice().sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
-        <select value={evaluator} onChange={(e) => setEvaluator(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={evaluator} onChange={(e) => setEvaluator(e.target.value)} className={selectCls}>
           <option value="">All QA Evaluators</option>
           {(opts?.evaluators || []).filter(Boolean).sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
           <option value="">All Channels</option>
           {(opts?.channels || []).filter(Boolean).sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
-        <select value={wing} onChange={(e) => setWing(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={wing} onChange={(e) => setWing(e.target.value)} className={selectCls}>
           <option value="">All Wings</option>
           {(opts?.wings || []).filter(Boolean).sort().map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
-        </select>
+        </UiSdkSelect>
       </div>
 
       {error ? (

@@ -1,4 +1,9 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Input as UiSdkInput } from '@/components/ui/input';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Individual Advisor Sales dashboard (shared by /sales/advisor for
 // TL/reviewers and /sales/my for the advisor's own report).
@@ -185,21 +190,21 @@ export default function IndividualSalesDashboard({
             {data?.agentEmail || email} · Raw Sales transactions
           </p>
         </div>
-        <button onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         {PRESETS.map((p) => (
-          <button key={p.key} onClick={() => applyPreset(p.key)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={p.key} onClick={() => applyPreset(p.key)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${preset === p.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {p.label}
-          </button>
+          </UiSdkButton>
         ))}
-        <input type="date" value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
+        <UiSdkDatePicker value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <UiSdkDatePicker value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
       </div>
 
       {error ? (
@@ -289,29 +294,29 @@ export default function IndividualSalesDashboard({
 
           <Section title="Date-wise Raw Sales Report">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              <UiSdkInput value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder="Search Transaction ID / Reference ID / Item…"
                 className={`${selectCls} min-w-[260px]`} />
-              <select value={renewFilter}
+              <UiSdkSelect value={renewFilter}
                 onChange={(e) => { setRenewFilter(e.target.value); setPage(1); }}
                 className={selectCls}>
                 <option value="">All Renew_type</option>
                 {data.byRenewType.map((x) => (
                   <option key={x.label} value={x.label === '—' ? '' : x.label}>{x.label}</option>
                 ))}
-              </select>
-              <select value={discountFilter}
+              </UiSdkSelect>
+              <UiSdkSelect value={discountFilter}
                 onChange={(e) => { setDiscountFilter(e.target.value); setPage(1); }}
                 className={selectCls}>
                 <option value="">All discount_code</option>
                 {data.byDiscount.filter((x) => x.label !== 'No code').map((x) => (
                   <option key={x.label} value={x.label}>{x.label}</option>
                 ))}
-              </select>
-              <button onClick={exportCsv}
+              </UiSdkSelect>
+              <UiSdkButton variant="unstyled" size="unstyled" onClick={exportCsv}
                 className="ml-auto rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
                 Export CSV
-              </button>
+              </UiSdkButton>
             </div>
             <p className="mb-2 text-sm text-slate-500">
               {filteredTx.length} transactions · Total revenue {fmtBDT(filteredRevenue)}
@@ -321,9 +326,9 @@ export default function IndividualSalesDashboard({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <th className="px-3 py-2 font-medium">
-                      <button onClick={() => toggleSort('date')} className="uppercase tracking-wide">
+                      <UiSdkButton variant="unstyled" size="unstyled" onClick={() => toggleSort('date')} className="uppercase tracking-wide">
                         Date {sortKey === 'date' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-                      </button>
+                      </UiSdkButton>
                     </th>
                     <th className="px-3 py-2 font-medium">Item Name</th>
                     <th className="px-3 py-2 font-medium">Transaction ID</th>
@@ -335,9 +340,9 @@ export default function IndividualSalesDashboard({
                     <th className="px-3 py-2 font-medium">discount_code</th>
                     <th className="px-3 py-2 font-medium">Agent Name</th>
                     <th className="px-3 py-2 text-right font-medium">
-                      <button onClick={() => toggleSort('price')} className="uppercase tracking-wide">
+                      <UiSdkButton variant="unstyled" size="unstyled" onClick={() => toggleSort('price')} className="uppercase tracking-wide">
                         Price {sortKey === 'price' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-                      </button>
+                      </UiSdkButton>
                     </th>
                   </tr>
                 </thead>
@@ -368,14 +373,14 @@ export default function IndividualSalesDashboard({
             <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
               <span>Page {page} of {totalPages}</span>
               <div className="flex gap-2">
-                <button disabled={page <= 1} onClick={() => setPage(page - 1)}
+                <UiSdkButton variant="unstyled" size="unstyled" disabled={page <= 1} onClick={() => setPage(page - 1)}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1 disabled:opacity-50">
                   Previous
-                </button>
-                <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}
+                </UiSdkButton>
+                <UiSdkButton variant="unstyled" size="unstyled" disabled={page >= totalPages} onClick={() => setPage(page + 1)}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1 disabled:opacity-50">
                   Next
-                </button>
+                </UiSdkButton>
               </div>
             </div>
           </Section>

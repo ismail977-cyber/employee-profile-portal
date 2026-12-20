@@ -27,7 +27,8 @@ export const dynamic = 'force-dynamic';
  *  compatibility. Employee + viewer identity are fetched in parallel
  *  (they are independent), and KPI + sales run in parallel inside
  *  getEmployeePerformance. */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase() || '';
 
@@ -35,11 +36,11 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   // their email / employee ID / I-help ID. Employee + viewer identity
   // are independent, so fetch them in parallel.
   const [employeeRes, portalUser] = await Promise.all([
-    fetchEmployeeById(params.id).catch(() => ({ employee: null, lastSyncedAt: '' })),
+    fetchEmployeeById(id).catch(() => ({ employee: null, lastSyncedAt: '' })),
     email ? getPortalUser(email).catch(() => null) : Promise.resolve(null),
   ]);
   if (!employeeRes.employee) {
-    return Response.json({ ok: false, error: `Employee not found: ${params.id}` }, { status: 404 });
+    return Response.json({ ok: false, error: `Employee not found: ${id}` }, { status: 404 });
   }
 
   const perf = await getEmployeePerformance(employeeRes.employee, portalUser);

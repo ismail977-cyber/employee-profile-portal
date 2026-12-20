@@ -1,4 +1,8 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { Input as UiSdkInput } from '@/components/ui/input';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+
 
 // Call Back Request — helpline form requests synced instant to portal.
 // Advisor: own requests only. TL/reviewers: all. Status updates save
@@ -115,10 +119,10 @@ export default function CallbackRequestPage() {
             {role === 'advisor' ? ' Shudhu apnar name asha request dekhacche.' : ''}
           </p>
         </div>
-        <button onClick={load}
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={load}
           className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Refresh
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -141,7 +145,7 @@ export default function CallbackRequestPage() {
           ['Today', 0, 0], ['Yesterday', 1, 1],
           ['Last 7 Days', 6, 0], ['Last 30 Days', 29, 0],
         ].map(([label, fromAgo, toAgo]) => (
-          <button key={String(label)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={String(label)}
             onClick={() => {
               const fmt = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
               const now = new Date();
@@ -151,10 +155,10 @@ export default function CallbackRequestPage() {
             }}
             className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
             {label}
-          </button>
+          </UiSdkButton>
         ))}
         {['This Month', 'Previous Month'].map((label) => (
-          <button key={label}
+          <UiSdkButton variant="unstyled" size="unstyled" key={label}
             onClick={() => {
               const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }));
               const offset = label === 'This Month' ? 0 : 1;
@@ -165,12 +169,12 @@ export default function CallbackRequestPage() {
             }}
             className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
             {label}
-          </button>
+          </UiSdkButton>
         ))}
-        <button onClick={() => setDatePreset('Custom')}
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setDatePreset('Custom')}
           className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
           Custom
-        </button>
+        </UiSdkButton>
         <DatePicker value={dateFrom}
           onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
           className={selectCls} />
@@ -179,21 +183,21 @@ export default function CallbackRequestPage() {
           onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
           className={selectCls} />
         {dateFrom || dateTo ? (
-          <button onClick={() => { setDateFrom(''); setDateTo(''); setDatePreset(''); }}
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={() => { setDateFrom(''); setDateTo(''); setDatePreset(''); }}
             className="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100">
             Clear
-          </button>
+          </UiSdkButton>
         ) : null}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2">
         {['All', ...CALL_STATUSES].map((f) => (
-          <button key={f} onClick={() => setFilter(f)}
+          <UiSdkButton variant="unstyled" size="unstyled" key={f} onClick={() => setFilter(f)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${filter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {f}
-          </button>
+          </UiSdkButton>
         ))}
-        <input value={search} onChange={(e) => setSearch(e.target.value)}
+        <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name / phone / advisor…"
           className={`${selectCls} min-w-[240px]`} />
       </div>
@@ -243,19 +247,19 @@ export default function CallbackRequestPage() {
                   {r.remark || '—'}
                 </td>
                 <td className="px-3 py-2">
-                  <select value={effectiveCall(r)} className={selectCls}
+                  <UiSdkSelect value={effectiveCall(r)} className={selectCls}
                     onChange={(e) => update(r, { portal_call_status: e.target.value })}>
                     {CALL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  </UiSdkSelect>
                 </td>
                 <td className="px-3 py-2">
-                  <select value={effectiveSales(r)} className={selectCls}
+                  <UiSdkSelect value={effectiveSales(r)} className={selectCls}
                     onChange={(e) => update(r, { portal_sales_status: e.target.value })}>
                     {SALES_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                     {!SALES_STATUSES.includes(effectiveSales(r)) ? (
                       <option value={effectiveSales(r)}>{effectiveSales(r)}</option>
                     ) : null}
-                  </select>
+                  </UiSdkSelect>
                 </td>
               </tr>
             ))}

@@ -5,9 +5,10 @@ Internal operations portal for the Customer Experience Digital Team at
 tracking, team roster and shift swaps, KPI performance, and sales
 performance — one login for the whole team.
 
-_Last updated: 13 December 2026._
+_Last updated: 20 December 2026._
 
-- Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS 3
+- Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 3
+- `@ui-sdk/react` components for the portal's shared controls and interactions
 - Supabase (Postgres + Storage) for portal data
 - Google Apps Script bridge for the Google Sheets that still feed the
   portal (roster, KPI, sales) and the daily backup export

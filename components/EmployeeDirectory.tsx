@@ -8,6 +8,8 @@
 // Profiles live in Supabase since 2026-12-13; the Team Leader creates
 // them here (+ Add Employee) and edits them on the profile page.
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
@@ -126,15 +128,15 @@ export default function EmployeeDirectory({
               Last updated: {new Date(lastSyncedAt).toLocaleString('en-GB')}
             </span>
           )}
-          <button
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={() => load(true)}
             disabled={refreshing}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </UiSdkButton>
           {isTeamLeader && (
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => {
                 setSavedNote('');
                 setAddOpen(true);
@@ -142,7 +144,7 @@ export default function EmployeeDirectory({
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
             >
               + Add Employee
-            </button>
+            </UiSdkButton>
           )}
         </div>
       </div>

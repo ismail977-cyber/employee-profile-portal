@@ -1,4 +1,6 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { DatePicker, Input, Select } from '@/components/ui';
@@ -7,9 +9,11 @@ import { DatePicker, Input, Select } from '@/components/ui';
 // Employee Profile moved into the portal 2026-12-13: profiles live in
 // Supabase, photos upload from here to Supabase Storage. On failure the
 // entered values stay in the form.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Avatar from '@/components/Avatar';
 import { DESIGNATIONS, type Employee } from '@/lib/types';
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { FileInput, FileInputTrigger } from '@ui-sdk/react/file-input';
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 disabled:opacity-60';
@@ -48,19 +52,10 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
   const [photoUrl, setPhotoUrl] = useState(employee?.photoUrl || '');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   useEffect(() => {
     if (!photoFile) {
@@ -174,28 +169,24 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
   );
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-label={isCreate ? 'Add employee' : 'Edit employee'}>
-      <button
-        aria-label="Close employee form"
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-900/40"
-      />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-xl">
+    <Drawer side="right" open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DrawerBackdrop />
+      <DrawerContent className="flex h-full w-full max-w-md flex-col rounded-none border-l p-0">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <DrawerTitle className="text-lg font-bold text-slate-900">
               {isCreate ? 'Add Employee' : `Edit Profile — ${employee!.employeeName}`}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            </DrawerTitle>
+            <DrawerDescription className="mt-0.5 text-xs text-slate-500">
               Saved in the portal (Supabase). No Google Sheet editing needed.
-            </p>
+            </DrawerDescription>
           </div>
-          <button
-            onClick={onClose}
+          <DrawerClose
+            aria-label="Close employee form"
             className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ✕
-          </button>
+          </DrawerClose>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -224,37 +215,37 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
               <div>
                 <span className={LABEL_CLASS}>Photo</span>
                 <div className="mt-1 flex flex-wrap gap-2">
-                  <button
-                    type="button"
+                  <FileInput
+                    className="contents"
+                    accept={['image/jpeg', 'image/png', 'image/webp']}
+                    maxFiles={1}
+                    maxSize={MAX_PHOTO_BYTES}
+                    value={photoFile ? [photoFile] : []}
                     disabled={submitting}
-                    onClick={() => fileInputRef.current?.click()}
+                    onValueChange={(files) => pickPhoto(files[0] ?? null)}
+                  >
+                  <FileInputTrigger
+                    disabled={submitting}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
                     {photoFile || photoUrl ? 'Change photo' : 'Upload photo'}
-                  </button>
+                  </FileInputTrigger>
+                  </FileInput>
                   {(photoFile || photoUrl) && (
-                    <button
+                    <UiSdkButton variant="unstyled" size="unstyled"
                       type="button"
                       disabled={submitting}
                       onClick={() => {
                         setPhotoFile(null);
                         setPhotoUrl('');
-                        if (fileInputRef.current) fileInputRef.current.value = '';
                       }}
                       className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50"
                     >
                       Remove
-                    </button>
+                    </UiSdkButton>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-slate-400">JPG, PNG or WebP, up to 5 MB.</p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => pickPhoto(e.target.files?.[0] || null)}
-                />
               </div>
             </div>
 
@@ -432,22 +423,21 @@ export default function EmployeeForm({ employee, teams, onClose, onSaved }: Prop
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
-          <button
-            onClick={onClose}
+          <DrawerClose
             disabled={submitting}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Cancel
-          </button>
-          <button
+          </DrawerClose>
+          <UiSdkButton variant="unstyled" size="unstyled"
             onClick={submit}
             disabled={submitting}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {submitting ? 'Saving…' : isCreate ? 'Create Employee' : 'Save Changes'}
-          </button>
+          </UiSdkButton>
         </div>
-      </aside>
-    </div>
+      </DrawerContent>
+    </Drawer>
   );
 }

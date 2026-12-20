@@ -5,6 +5,9 @@
 // records, and renaming shows the new name on past sessions by design
 // (sessions join by category id).
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
+
 
 import { clientFetch } from '@/lib/client-fetch-cache';
 import { Input, Select } from '@/components/ui';
@@ -200,7 +203,7 @@ export default function ActivitySettingsPage() {
         </p>
       </div>
       {isTeamLeader && (
-        <button
+        <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => {
             setAddOpen((o) => !o);
             setAddError('');
@@ -208,7 +211,7 @@ export default function ActivitySettingsPage() {
           className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {addOpen ? 'Close' : 'Add Activity'}
-        </button>
+        </UiSdkButton>
       )}
     </div>
   );
@@ -278,24 +281,25 @@ export default function ActivitySettingsPage() {
             </label>
             <div className="sm:col-span-2">
               <span className="text-xs font-medium text-slate-500">Icon</span>
-              <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-label="New activity icon">
+              <RadioGroup
+                value={addIcon}
+                onValueChange={(value) => setAddIcon(value as typeof addIcon)}
+                aria-label="New activity icon"
+                className="mt-1 flex flex-wrap gap-2"
+              >
                 {ACTIVITY_ICON_KEYS.map((key) => (
-                  <button
+                  <Radio
                     key={key}
-                    type="button"
-                    onClick={() => setAddIcon(key)}
-                    aria-pressed={addIcon === key}
+                    value={key}
+                    aria-label={key}
                     title={key}
-                    className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
-                      addIcon === key
-                        ? 'border-brand-600 bg-brand-50 text-brand-600'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
+                    className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 data-[checked]:border-brand-600 data-[checked]:bg-brand-50 data-[checked]:text-brand-600"
                   >
                     <ActivityIcon icon={key} size={20} />
-                  </button>
+                    <RadioIndicator className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-brand-600 ring-2 ring-white" />
+                  </Radio>
                 ))}
-              </div>
+              </RadioGroup>
             </div>
           </div>
           {addError && (
@@ -304,19 +308,19 @@ export default function ActivitySettingsPage() {
             </p>
           )}
           <div className="mt-4 flex gap-2">
-            <button
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={handleAdd}
               disabled={addSaving}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {addSaving ? 'Adding…' : 'Add Activity'}
-            </button>
-            <button
+            </UiSdkButton>
+            <UiSdkButton variant="unstyled" size="unstyled"
               onClick={() => setAddOpen(false)}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Cancel
-            </button>
+            </UiSdkButton>
           </div>
         </section>
       )}
@@ -419,24 +423,24 @@ export default function ActivitySettingsPage() {
                                 </option>
                               ))}
                             </Select>
-                            <button
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() => handleEditSave(c)}
                               disabled={editSaving}
                               className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                             >
                               {editSaving ? 'Saving…' : 'Save'}
-                            </button>
-                            <button
+                            </UiSdkButton>
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() => setEditingId(null)}
                               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             >
                               Cancel
-                            </button>
+                            </UiSdkButton>
                             {editError && <span className="w-full text-xs text-red-600">{editError}</span>}
                           </span>
                         ) : (
                           <span className="flex flex-wrap items-center gap-1">
-                            <button
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() => move(c, -1)}
                               disabled={idx === 0 || busy}
                               title="Move up"
@@ -444,8 +448,8 @@ export default function ActivitySettingsPage() {
                               className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                             >
                               ↑
-                            </button>
-                            <button
+                            </UiSdkButton>
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() => move(c, 1)}
                               disabled={idx === sorted.length - 1 || busy}
                               title="Move down"
@@ -453,14 +457,14 @@ export default function ActivitySettingsPage() {
                               className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                             >
                               ↓
-                            </button>
-                            <button
+                            </UiSdkButton>
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() => startEdit(c)}
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             >
                               Edit
-                            </button>
-                            <button
+                            </UiSdkButton>
+                            <UiSdkButton variant="unstyled" size="unstyled"
                               onClick={() =>
                                 patchCategory(
                                   c.id,
@@ -472,7 +476,7 @@ export default function ActivitySettingsPage() {
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                             >
                               {c.isActive ? 'Deactivate' : 'Activate'}
-                            </button>
+                            </UiSdkButton>
                           </span>
                         )}
                       </td>

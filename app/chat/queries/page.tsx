@@ -1,4 +1,9 @@
 'use client';
+import { Button as UiSdkButton } from '@/components/ui/button';
+import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { Select as UiSdkSelect } from '@/components/ui/select';
+import { Input as UiSdkInput } from '@/components/ui/input';
+
 
 // Chat Performance — Query Analytics (Phase 6): chat tags.
 import { useCallback, useEffect, useState } from 'react';
@@ -71,27 +76,27 @@ export default function QueryAnalyticsPage() {
             {from} to {to} (Asia/Dhaka) · based on chat tags
           </p>
         </div>
-        <button onClick={exportCsv}
+        <UiSdkButton variant="unstyled" size="unstyled" onClick={exportCsv}
           className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
           Export CSV
-        </button>
+        </UiSdkButton>
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 ${cardCls}`}>
-        <input type="date" value={from} min="2026-12-01" className={selectCls}
+        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
           onChange={(e) => setFrom(e.target.value)} />
         <span className="text-slate-400">→</span>
-        <input type="date" value={to} className={selectCls}
+        <UiSdkDatePicker value={to} className={selectCls}
           onChange={(e) => setTo(e.target.value)} />
-        <select value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
+        <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(data?.options?.agents ?? []).map((a: string) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
+        </UiSdkSelect>
+        <UiSdkSelect value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
           <option value="">All Channels</option>
           {(data?.options?.channels ?? []).map((c: string) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <input value={search} onChange={(e) => setSearch(e.target.value)}
+        </UiSdkSelect>
+        <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search tag…" className={selectCls} />
       </div>
 
@@ -164,12 +169,12 @@ export default function QueryAnalyticsPage() {
       <section className={cardCls}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-800">Category-wise Reports</h2>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}
+          <UiSdkSelect value={category} onChange={(e) => setCategory(e.target.value)}
             className={selectCls} aria-label="Category Search">
             {['All Categories', 'QAP', 'QBP', 'COM', 'Others'].map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </UiSdkSelect>
         </div>
         {(data?.category_report?.categories ?? [])
           .filter((c: any) => category === 'All Categories' || c.category === category)

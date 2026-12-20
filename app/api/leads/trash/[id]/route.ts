@@ -29,10 +29,11 @@ async function requireTeamLeader(): Promise<PortalUser | Response> {
  *  migration Phase 2, 2026-12-13; the sheet is no longer written and
  *  lead numbers never renumber). An id that is not trashed is refused —
  *  a live lead can never be deleted through this route. */
-export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const routeParams = await params;
   const userOrDenied = await requireTeamLeader();
   if (userOrDenied instanceof Response) return userOrDenied;
-  const id = String(params.id || '').trim();
+  const id = String(routeParams.id || '').trim();
   if (!/^LEAD-\d+$/.test(id)) {
     return Response.json({ ok: false, error: 'Invalid lead id: ' + id }, { status: 400 });
   }
