@@ -178,7 +178,7 @@ export function DateRangePicker({
       months={2}
       monthFormat="short"
       pageBy="page"
-      presentation="auto"
+      presentation="popover"
       value={selectedValue}
       onValueChange={(next) => {
         if (Array.isArray(next)) onChange({ from: next[0], to: next[1] });
