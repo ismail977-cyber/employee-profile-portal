@@ -114,12 +114,12 @@ export function Select({
         title={title}
         aria-required={required}
         className={cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1 text-left text-sm text-[var(--text)] shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50',
+          'inline-flex h-9 w-auto max-w-full items-center justify-between gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1 text-left text-sm text-[var(--text)] shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
         {...triggerProps}
       >
-        <SelectValue placeholder={label} />
+        <SelectValue placeholder={label} className="max-w-full truncate" />
         <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
       </SelectTrigger>
       <SelectContent
