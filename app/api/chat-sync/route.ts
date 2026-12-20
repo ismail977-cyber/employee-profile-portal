@@ -9,7 +9,7 @@ export const maxDuration = 300;
 /** POST /api/chat-sync[?full=1] — Team Leader only. Pulls Chat data
  *  from revechat_chats_breakdown (supabase.indiehive.xyz) into
  *  chat_sessions. Replaces the old Google Sheet sync (2026-12-20). */
-export async function POST(request: Request) {
+async function handle(request: Request) {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return Response.json({ ok: false, error: 'Sign-in required.' }, { status: 401 });
@@ -27,3 +27,7 @@ export async function POST(request: Request) {
   const result = await syncChatFromReveTable(full);
   return Response.json(result, { status: result.ok ? 200 : 500 });
 }
+
+export async function POST(request: Request) { return handle(request); }
+// GET allowed so Team Leader can trigger from browser address bar.
+export async function GET(request: Request) { return handle(request); }
