@@ -1,6 +1,6 @@
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
-import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { DateRangePicker } from '@/components/ui/date-picker';
 import { Select as UiSdkSelect } from '@/components/ui/select';
 
 
@@ -82,11 +82,8 @@ export default function ChannelAnalyticsPage() {
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 ${cardCls}`}>
-        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
-          onChange={(e) => setFrom(e.target.value)} />
-        <span className="text-slate-400">→</span>
-        <UiSdkDatePicker value={to} className={selectCls}
-          onChange={(e) => setTo(e.target.value)} />
+        <DateRangePicker from={from} to={to} min="2026-12-01" allTimeStart="2026-12-01"
+          onChange={(range) => { setFrom(range.from); setTo(range.to); }} />
         <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(data?.options?.agents ?? []).map((a: string) => <option key={a} value={a}>{a}</option>)}

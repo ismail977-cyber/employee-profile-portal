@@ -7,7 +7,7 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 
 
 import { clientFetch } from '@/lib/client-fetch-cache';
-import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, DatePicker, Select, Textarea } from '@/components/ui';
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, DateRangePicker, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -586,30 +586,9 @@ export default function ActivityReportsPage() {
 
         {range === 'custom' && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              From
-              <DatePicker
-                value={customFrom}
-                onChange={(e) => {
-                  setCustomFrom(e.target.value);
-                  onFilterChange();
-                }}
-                aria-label="Custom range start date"
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              To
-              <DatePicker
-                value={customTo}
-                onChange={(e) => {
-                  setCustomTo(e.target.value);
-                  onFilterChange();
-                }}
-                aria-label="Custom range end date"
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              />
-            </label>
+            <DateRangePicker from={customFrom} to={customTo} showAllTime={false}
+              fromLabel="Custom range start date" toLabel="Custom range end date"
+              onChange={(next) => { setCustomFrom(next.from); setCustomTo(next.to); onFilterChange(); }} />
             {customFrom && customTo && customFrom > customTo && (
               <span className="text-sm font-medium text-red-700">From date must be on or before To date.</span>
             )}

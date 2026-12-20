@@ -3,7 +3,7 @@ export { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent,
 export { Calendar } from '@/components/ui/calendar';
 export { Checkbox } from '@/components/ui/checkbox';
 export { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-export { DatePicker, DateTimePicker, MonthPicker } from '@/components/ui/date-picker';
+export { DatePicker, DateRangePicker, DateTimePicker, MonthPicker } from '@/components/ui/date-picker';
 export { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 export { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field';
 export { Input } from '@/components/ui/input';

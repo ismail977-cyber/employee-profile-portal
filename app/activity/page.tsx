@@ -8,7 +8,7 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 
 
 import { clientFetch } from '@/lib/client-fetch-cache';
-import { DatePicker, DateTimePicker, Input, Select } from '@/components/ui';
+import { DatePicker, DateRangePicker, DateTimePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -947,22 +947,10 @@ export default function ActivityPage() {
             </UiSdkButton>
           ))}
           {range === 'custom' && (
-            <span className="flex items-center gap-2">
-              <DatePicker
-                value={customFrom}
-                max={dhakaTodayIso()}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                aria-label="Custom range start date"
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
-              />
-              <span className="text-sm text-slate-400">to</span>
-              <DatePicker
-                value={customTo}
-                max={dhakaTodayIso()}
-                onChange={(e) => setCustomTo(e.target.value)}
-                aria-label="Custom range end date"
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
-              />
+            <span className="flex flex-wrap items-center gap-2">
+              <DateRangePicker from={customFrom} to={customTo} max={dhakaTodayIso()} showAllTime={false}
+                fromLabel="Custom range start date" toLabel="Custom range end date"
+                onChange={(next) => { setCustomFrom(next.from); setCustomTo(next.to); }} />
               {customFrom && customTo && customFrom > customTo && (
                 <span className="text-xs font-medium text-red-600">From date is after To date.</span>
               )}
@@ -1096,27 +1084,9 @@ export default function ActivityPage() {
               </option>
             ))}
           </Select>
-          <DatePicker
-            value={histFrom}
-            max={dhakaTodayIso()}
-            onChange={(e) => {
-              setHistFrom(e.target.value);
-              setHistPage(1);
-            }}
-            aria-label="History from date"
-            className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
-          />
-          <span className="text-sm text-slate-400">to</span>
-          <DatePicker
-            value={histTo}
-            max={dhakaTodayIso()}
-            onChange={(e) => {
-              setHistTo(e.target.value);
-              setHistPage(1);
-            }}
-            aria-label="History to date"
-            className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
-          />
+          <DateRangePicker from={histFrom} to={histTo} max={dhakaTodayIso()} allTimeStart="2000-01-01"
+            fromLabel="History from date" toLabel="History to date"
+            onChange={(next) => { setHistFrom(next.from); setHistTo(next.to); setHistPage(1); }} />
           {histFrom > histTo && (
             <span className="text-xs font-medium text-red-600">From date is after To date.</span>
           )}

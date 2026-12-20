@@ -3,7 +3,7 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
-import { DatePicker } from '@/components/ui';
+import { DateRangePicker } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -355,22 +355,10 @@ export default function LeadConversionView() {
               </UiSdkButton>
             ))}
             {range === 'custom' && (
-              <span className="flex items-center gap-2">
-                <DatePicker
-                  value={customFrom}
-                  max={isoLocal(new Date())}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  aria-label="Custom range start date"
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
-                />
-                <span className="text-sm text-slate-400">to</span>
-                <DatePicker
-                  value={customTo}
-                  max={isoLocal(new Date())}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  aria-label="Custom range end date"
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
-                />
+              <span className="flex flex-wrap items-center gap-2">
+                <DateRangePicker from={customFrom} to={customTo} max={isoLocal(new Date())} showAllTime={false}
+                  fromLabel="Custom range start date" toLabel="Custom range end date"
+                  onChange={(next) => { setCustomFrom(next.from); setCustomTo(next.to); }} />
                 {customFrom && customTo && customFrom > customTo && (
                   <span className="text-xs font-medium text-red-600">
                     From date is after To date — no data can match. Please swap the dates.

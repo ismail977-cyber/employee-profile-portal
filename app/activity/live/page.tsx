@@ -20,7 +20,7 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 
 
 import { clientFetch } from '@/lib/client-fetch-cache';
-import { DatePicker, Input, Select } from '@/components/ui';
+import { DatePicker, DateRangePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -780,22 +780,10 @@ export default function LiveTeamDashboardPage() {
             </UiSdkButton>
           ))}
           {range === 'custom' && (
-            <span className="flex items-center gap-2">
-              <DatePicker
-                value={customFrom}
-                max={todayIso}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                aria-label="Custom range start date"
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
-              />
-              <span className="text-slate-400">to</span>
-              <DatePicker
-                value={customTo}
-                max={todayIso}
-                onChange={(e) => setCustomTo(e.target.value)}
-                aria-label="Custom range end date"
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
-              />
+            <span className="flex flex-wrap items-center gap-2">
+              <DateRangePicker from={customFrom} to={customTo} max={todayIso} showAllTime={false}
+                fromLabel="Custom range start date" toLabel="Custom range end date"
+                onChange={(next) => { setCustomFrom(next.from); setCustomTo(next.to); }} />
             </span>
           )}
           {range === 'custom' && customFrom && customTo && customFrom > customTo && (

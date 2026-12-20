@@ -8,7 +8,7 @@
 import { Button as UiSdkButton } from '@/components/ui/button';
 
 
-import { DatePicker, Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, Input, Select, Textarea } from '@/components/ui';
+import { DateRangePicker, Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, Input, Select, Textarea } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -343,14 +343,11 @@ export default function SwapApprovalsPage() {
 
       {/* ---- Filters ---- */}
       <div className="mt-8 flex flex-wrap items-end gap-2">
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">From</span>
-          <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">To</span>
-          <DatePicker value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />
-        </label>
+        <div>
+          <span className="text-xs font-medium text-slate-500">Date range</span>
+          <DateRangePicker from={from} to={to} className="mt-1"
+            onChange={(range) => { setFrom(range.from); setTo(range.to); }} />
+        </div>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Advisor name</span>
           <Input type="search" value={advisorQ} onChange={(e) => setAdvisorQ(e.target.value)} placeholder="Search advisor…" aria-label="Filter by advisor name" className="mt-1 w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800" />

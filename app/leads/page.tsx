@@ -4,7 +4,7 @@ import { Checkbox as UiSdkCheckbox } from '@/components/ui/checkbox';
 
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
-import { DatePicker, Input, Select } from '@/components/ui';
+import { DateRangePicker, Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -512,24 +512,17 @@ export default function LeadsPage() {
             ))}
           </Select>
         </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">From date</span>
-          <DatePicker
-            value={dateFrom}
-            onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
-            title="Filter by submission date, from this day"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+        <div className="lg:col-span-2">
+          <span className="text-xs font-medium text-slate-500">Submission date range</span>
+          <DateRangePicker
+            from={dateFrom}
+            to={dateTo}
+            fromLabel="Submission start date"
+            toLabel="Submission end date"
+            className="mt-1"
+            onChange={(range) => { setDateFrom(range.from); setDateTo(range.to); setDatePreset(range.from || range.to ? 'Custom' : ''); }}
           />
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-500">To date</span>
-          <DatePicker
-            value={dateTo}
-            onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
-            title="Filter by submission date, up to this day"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-          />
-        </label>
+        </div>
         <label className="block">
           <span className="text-xs font-medium text-slate-500">Sort</span>
           <Select

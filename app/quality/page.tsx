@@ -1,6 +1,6 @@
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
-import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { DateRangePicker } from '@/components/ui/date-picker';
 import { Select as UiSdkSelect } from '@/components/ui/select';
 
 
@@ -166,9 +166,8 @@ export default function QualityTeamPage() {
             {p.label}
           </UiSdkButton>
         ))}
-        <UiSdkDatePicker value={from} onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
-        <span className="text-slate-400">→</span>
-        <UiSdkDatePicker value={to} onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <DateRangePicker from={from} to={to} min="2026-12-01" allTimeStart="2026-12-01"
+          onChange={(range) => { setPreset('custom'); setFrom(range.from); setTo(range.to); }} />
         <UiSdkSelect value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(opts?.advisors || []).slice().sort().map((a) => (

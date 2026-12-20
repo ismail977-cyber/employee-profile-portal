@@ -1,7 +1,7 @@
 'use client';
 import { Select as UiSdkSelect } from '@/components/ui/select';
 import { Button as UiSdkButton } from '@/components/ui/button';
-import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { DatePicker as UiSdkDatePicker, DateRangePicker } from '@/components/ui/date-picker';
 import { Input as UiSdkInput } from '@/components/ui/input';
 import { Textarea as UiSdkTextarea } from '@/components/ui/textarea';
 
@@ -285,11 +285,8 @@ export default function AdvisorPerformancePage() {
             {label}
           </UiSdkButton>
         ))}
-        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
-          onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} />
-        <span className="text-slate-400">→</span>
-        <UiSdkDatePicker value={to} className={selectCls}
-          onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} />
+        <DateRangePicker from={from} to={to} min="2026-12-01" allTimeStart="2026-12-01"
+          onChange={(range) => { setPreset('custom'); setFrom(range.from); setTo(range.to); }} />
         <UiSdkSelect value={channel} onChange={(e) => setChannel(e.target.value)} className={selectCls}>
           <option value="">All Channels</option>
           {(options?.channels ?? []).map((c) => <option key={c} value={c}>{c}</option>)}

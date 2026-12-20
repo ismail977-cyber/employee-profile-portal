@@ -2,10 +2,20 @@
 
 import * as React from 'react';
 import {
+  CalendarDay,
+  CalendarGrid,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarWeekday,
+  CalendarWeekdays,
+  CalendarWeeks,
   DatePicker as SdkDatePicker,
   DatePickerContent,
   DatePickerInput,
+  DatePickerPreset,
   DatePickerTrigger,
+  type DatePickerValue,
 } from '@ui-sdk/react/date-picker';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -94,6 +104,151 @@ export function DatePicker({
         sideOffset={4}
         className="z-50 w-max rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-lg outline-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
       />
+    </SdkDatePicker>
+  );
+}
+
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+export interface DateRangePickerProps {
+  from: string;
+  to: string;
+  onChange: (range: DateRange) => void;
+  fromLabel?: string;
+  toLabel?: string;
+  min?: string;
+  max?: string;
+  allTimeStart?: string;
+  timeZone?: string;
+  showPresets?: boolean;
+  showAllTime?: boolean;
+  className?: string;
+  disabled?: boolean;
+}
+
+function todayInTimeZone(timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function addDays(iso: string, days: number) {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function DateRangePicker({
+  from,
+  to,
+  onChange,
+  fromLabel = 'Start date',
+  toLabel = 'End date',
+  min,
+  max,
+  allTimeStart,
+  timeZone = 'Asia/Dhaka',
+  showPresets = true,
+  showAllTime = true,
+  className,
+  disabled,
+}: DateRangePickerProps) {
+  const [field, setField] = React.useState<HTMLDivElement | null>(null);
+  const today = max ?? todayInTimeZone(timeZone);
+  const startFor = (days: number) => {
+    const start = addDays(today, -(days - 1));
+    return min && start < min ? min : start;
+  };
+  const allStart = allTimeStart ?? min;
+  const selectedValue: DatePickerValue = from && to ? [from, to] : null;
+  const presetClass =
+    'rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--text-2)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] data-[selected]:border-[var(--accent-border)] data-[selected]:bg-[var(--accent-soft)] data-[selected]:text-[var(--accent-text)]';
+
+  return (
+    <SdkDatePicker
+      mode="range"
+      months={2}
+      monthFormat="short"
+      pageBy="page"
+      presentation="auto"
+      value={selectedValue}
+      onValueChange={(next) => {
+        if (Array.isArray(next)) onChange({ from: next[0], to: next[1] });
+        else if (next === null) onChange({ from: '', to: '' });
+      }}
+      min={min}
+      max={max}
+      timeZone={timeZone}
+      disabled={disabled}
+    >
+      <div ref={setField} className={cn('flex w-fit max-w-full flex-wrap items-center gap-2', className)}>
+        <DatePickerInput
+          aria-label={fromLabel}
+          placeholder={fromLabel}
+          className="h-9 w-36 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] shadow-sm placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] disabled:opacity-50"
+        />
+        <span aria-hidden="true" className="text-sm text-[var(--text-3)]">–</span>
+        <DatePickerInput
+          end
+          aria-label={toLabel}
+          placeholder={toLabel}
+          className="h-9 w-36 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] shadow-sm placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] disabled:opacity-50"
+        />
+        <DatePickerTrigger
+          type="button"
+          aria-label="Open date range calendar"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text-2)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)] disabled:opacity-50"
+        >
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
+        </DatePickerTrigger>
+      </div>
+      <DatePickerContent
+        anchor={field}
+        align="center"
+        sideOffset={4}
+        className="z-50 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)] shadow-xl outline-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
+      >
+        <div className="flex items-center justify-center gap-3">
+          <CalendarPrevious className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-2)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)]">
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+          </CalendarPrevious>
+          <CalendarHeading className="min-w-48 text-center text-sm font-semibold text-[var(--text)]" />
+          <CalendarNext className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-2)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-border)]">
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+          </CalendarNext>
+        </div>
+        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {[0, 1].map((offset) => (
+            <CalendarGrid key={offset} offset={offset}>
+              <CalendarWeekdays>
+                {(index) => <CalendarWeekday index={index} />}
+              </CalendarWeekdays>
+              <CalendarWeeks>
+                {(cell) => <CalendarDay value={cell.date} />}
+              </CalendarWeeks>
+            </CalendarGrid>
+          ))}
+        </div>
+        {showPresets && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+            <DatePickerPreset value={[startFor(7), today]} className={presetClass}>Last 7 Days</DatePickerPreset>
+            <DatePickerPreset value={[startFor(30), today]} className={presetClass}>Last 30 Days</DatePickerPreset>
+            {showAllTime && (
+              <DatePickerPreset value={allStart ? [allStart, today] : null} className={presetClass}>
+                All Time
+              </DatePickerPreset>
+            )}
+          </div>
+        )}
+      </DatePickerContent>
     </SdkDatePicker>
   );
 }

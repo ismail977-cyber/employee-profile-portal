@@ -1,6 +1,6 @@
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
-import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { DateRangePicker } from '@/components/ui/date-picker';
 
 
 // Chat Performance — Executive Dashboard (Phase 7).
@@ -129,11 +129,8 @@ export default function ExecutiveDashboardPage() {
       </div>
 
       <div className={`flex flex-wrap items-center gap-2 print:hidden ${cardCls}`}>
-        <UiSdkDatePicker value={from} min="2026-12-01" className={selectCls}
-          onChange={(e) => setFrom(e.target.value)} />
-        <span className="text-slate-400">→</span>
-        <UiSdkDatePicker value={to} className={selectCls}
-          onChange={(e) => setTo(e.target.value)} />
+        <DateRangePicker from={from} to={to} min="2026-12-01" allTimeStart="2026-12-01"
+          onChange={(range) => { setFrom(range.from); setTo(range.to); }} />
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}

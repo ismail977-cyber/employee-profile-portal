@@ -1,6 +1,6 @@
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
-import { DatePicker as UiSdkDatePicker } from '@/components/ui/date-picker';
+import { DateRangePicker } from '@/components/ui/date-picker';
 import { Select as UiSdkSelect } from '@/components/ui/select';
 
 
@@ -206,11 +206,8 @@ export default function ChatOverviewPage() {
             {label}
           </UiSdkButton>
         ))}
-        <UiSdkDatePicker value={from} min="2026-12-01"
-          onChange={(e) => { setPreset('custom'); setFrom(e.target.value); }} className={selectCls} />
-        <span className="text-slate-400">→</span>
-        <UiSdkDatePicker value={to}
-          onChange={(e) => { setPreset('custom'); setTo(e.target.value); }} className={selectCls} />
+        <DateRangePicker from={from} to={to} min="2026-12-01" allTimeStart="2026-12-01"
+          onChange={(range) => { setPreset('custom'); setFrom(range.from); setTo(range.to); }} />
         <UiSdkSelect value={agent} onChange={(e) => setAgent(e.target.value)} className={selectCls}>
           <option value="">All Advisors</option>
           {(data?.options.agents ?? []).map((a) => <option key={a} value={a}>{a}</option>)}

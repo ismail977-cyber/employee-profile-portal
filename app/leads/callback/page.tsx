@@ -9,7 +9,7 @@ import { Select as UiSdkSelect } from '@/components/ui/select';
 // to Supabase (portal_* columns, never overwritten by sheet sync).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DatePicker } from '@/components/ui';
+import { DateRangePicker } from '@/components/ui';
 
 interface CallbackRow {
   source_row: number;
@@ -175,13 +175,9 @@ export default function CallbackRequestPage() {
           className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
           Custom
         </UiSdkButton>
-        <DatePicker value={dateFrom}
-          onChange={(e) => { setDateFrom(e.target.value); setDatePreset('Custom'); }}
-          className={selectCls} />
-        <span className="text-slate-400">→</span>
-        <DatePicker value={dateTo}
-          onChange={(e) => { setDateTo(e.target.value); setDatePreset('Custom'); }}
-          className={selectCls} />
+        <DateRangePicker from={dateFrom} to={dateTo}
+          fromLabel="Submission start date" toLabel="Submission end date"
+          onChange={(range) => { setDateFrom(range.from); setDateTo(range.to); setDatePreset(range.from || range.to ? 'Custom' : ''); }} />
         {dateFrom || dateTo ? (
           <UiSdkButton variant="unstyled" size="unstyled" onClick={() => { setDateFrom(''); setDateTo(''); setDatePreset(''); }}
             className="rounded-full bg-red-50 px-4 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100">
