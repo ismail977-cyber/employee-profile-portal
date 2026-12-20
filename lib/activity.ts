@@ -1205,6 +1205,18 @@ export async function submitReconciliation(
     ? await getCategoryOrThrow(input.activityId, false)
     : await getCategoryOrThrow(input.activityId);
 
+  // Overlap check at request time (Ismail 2026-12-20): the advisor sees
+  // this error when submitting, not the Team Leader at approval.
+  const overlap = await hasOverlap(
+    employeeId,
+    start.toISOString(),
+    end.toISOString(),
+    session ? session.id : null,
+  );
+  if (overlap) {
+    throw new ActivityError(409, 'The requested time overlaps another activity.');
+  }
+
   const { data, error } = await db()
     .from('reconciliation_requests')
     .insert({
