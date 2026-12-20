@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { getPortalUser } from '@/lib/leads-supabase';
+import { maybeSyncChat } from '@/lib/chat-source-sync';
 import {
   getChatOverview,
   getChatFilterOptions,
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
   if (!isSupabaseConfigured()) {
     return Response.json({ ok: false, error: 'Supabase is not configured.' }, { status: 503 });
   }
+  void maybeSyncChat();
   const user = await getPortalUser(email);
   if (!user) return Response.json({ ok: false, error: 'Unauthorized: sign-in required.' }, { status: 401 });
   if (user.role === 'viewer') {
