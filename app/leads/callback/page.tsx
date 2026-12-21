@@ -71,7 +71,10 @@ export default function CallbackRequestPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const update = async (row: CallbackRow, patch: Partial<CallbackRow>) => {
+  const update = async (row: CallbackRow, patchIn: Partial<CallbackRow>) => {
+    const patch = { ...patchIn };
+    if (patch.portal_call_status === 'Purchased') patch.portal_sales_status = 'Purchased';
+    if (patch.portal_sales_status === 'Purchased') patch.portal_call_status = 'Purchased';
     setRows((prev) => prev.map((r) =>
       r.source_row === row.source_row ? { ...r, ...patch } : r));
     await fetch('/api/callback-requests', {
