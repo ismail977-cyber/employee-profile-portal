@@ -48,7 +48,7 @@ export default function EditEmployeeButton({
         ) : (
           <>
             <span className="text-sm font-medium text-red-700">
-              Remove {employee.name} permanently?
+              Remove {employee.employeeName} permanently?
             </span>
             <UiSdkButton variant="unstyled" size="unstyled"
               disabled={removing}
