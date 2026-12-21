@@ -312,7 +312,7 @@ export default function LeadsPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Potential Lead Management</h1>
+          <h1 className="text-lg font-bold text-slate-900">Potential Lead Management</h1>
           <p className="mt-1 text-sm text-slate-500">
             {stats ? `${stats.total.toLocaleString('en-GB')} leads` : 'Customer Experience Digital Team'} · Live
             data from Supabase
@@ -367,7 +367,7 @@ export default function LeadsPage() {
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-sm text-red-800">
           Sync error: {error} Please try Refresh again.
         </div>
       )}
@@ -375,7 +375,7 @@ export default function LeadsPage() {
       {notice && (
         <div
           role="status"
-          className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-sm text-emerald-800"
         >
           <span>{notice}</span>
           <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setNotice('')} aria-label="Dismiss" className="font-semibold">
@@ -384,22 +384,86 @@ export default function LeadsPage() {
         </div>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+      <div className="mt-3 grid grid-cols-4 gap-2 lg:grid-cols-7">
         {kpis.map((kpi) => (
           <UiSdkButton variant="unstyled" size="unstyled"
             key={kpi.key}
             onClick={() => applyKpi(kpi.key)}
-            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-500 ${
+            className={`rounded-xl border bg-white p-2 text-left shadow-sm transition hover:border-brand-500 ${
               activeKpi === kpi.key ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200'
             }`}
           >
             <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{kpi.label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{kpi.value}</p>
+            <p className="text-lg font-bold text-slate-900">{kpi.value}</p>
           </UiSdkButton>
         ))}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+
+      {stats && (
+        <div className="mt-3 grid gap-2 lg:grid-cols-4">
+          {[
+            {
+              title: 'Lead Status',
+              items: Object.entries(stats.byStatus || {}).sort((a, b) => b[1] - a[1]).slice(0, 7),
+              color: 'bg-sky-500',
+            },
+            {
+              title: 'Calling Funnel',
+              items: [
+                ['Not Called', stats.notCalled],
+                ['1st Call Done', stats.firstCallDone || 0],
+                ['2nd Call Done', stats.secondCallDone || 0],
+                ['Not Reachable', stats.notReachable || 0],
+                ['Purchased', stats.purchased],
+              ] as [string, number][],
+              color: 'bg-violet-500',
+            },
+            {
+              title: 'Channel-wise Leads',
+              items: Object.entries(stats.byChannel || {}).sort((a, b) => b[1] - a[1]).slice(0, 7),
+              color: 'bg-emerald-500',
+            },
+            {
+              title: 'Follow-up Health',
+              items: [
+                ['Overdue', stats.overdue],
+                ['Due Today', stats.dueToday],
+                ['Pending', stats.pending],
+                ['Unassigned', stats.unassigned],
+                ['Highly Interested', stats.highlyInterested],
+              ] as [string, number][],
+              color: 'bg-amber-500',
+            },
+          ].map((chart) => {
+            const max = Math.max(1, ...chart.items.map(([, v]) => Number(v) || 0));
+            return (
+              <div key={chart.title} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{chart.title}</p>
+                <div className="space-y-1.5">
+                  {chart.items.map(([label, value]) => (
+                    <div key={label} className="flex items-center gap-2 text-xs">
+                      <span className="w-28 shrink-0 truncate text-slate-600" title={label}>{label}</span>
+                      <div className="h-3 flex-1 rounded bg-slate-100">
+                        <div className={`h-3 rounded ${chart.color}`} style={{ width: `${((Number(value) || 0) / max) * 100}%` }} />
+                      </div>
+                      <span className="w-12 shrink-0 text-right font-semibold text-slate-800">{Number(value).toLocaleString('en-GB')}</span>
+                    </div>
+                  ))}
+                </div>
+                {chart.title === 'Follow-up Health' && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Conversion: <span className="font-semibold text-slate-800">{stats.conversionRate}%</span>
+                    {' '}({stats.purchased.toLocaleString('en-GB')}/{stats.total.toLocaleString('en-GB')})
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {[
           ['Today', 0, 0],
           ['Yesterday', 1, 1],
@@ -415,7 +479,7 @@ export default function LeadsPage() {
               const to = new Date(now); to.setDate(now.getDate() - Number(toAgo));
               setDateFrom(fmt(from)); setDateTo(fmt(to)); setDatePreset(String(label));
             }}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
             {label}
           </UiSdkButton>
@@ -431,14 +495,14 @@ export default function LeadsPage() {
               const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
               setDateFrom(fmt(first)); setDateTo(fmt(last)); setDatePreset(label);
             }}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
             {label}
           </UiSdkButton>
         ))}
         <UiSdkButton variant="unstyled" size="unstyled"
           onClick={() => setDatePreset('Custom')}
-          className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
         >
           Custom
         </UiSdkButton>
@@ -452,7 +516,7 @@ export default function LeadsPage() {
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mt-3 grid gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
         <label className="block lg:col-span-2">
           <span className="text-xs font-medium text-slate-500">Search by name / phone / course</span>
           <Input
@@ -558,24 +622,24 @@ export default function LeadsPage() {
         <p className="mt-8 text-center text-sm text-slate-500">No leads match these filters.</p>
       ) : (
         <>
-          <p className="mt-6 text-sm text-slate-500">
+          <p className="mt-3 text-xs text-slate-500">
             Showing {leads.length} of {total.toLocaleString('en-GB')} leads · Page {page} of {totalPages}
             {loading && <span className="ml-2 text-slate-400">Updating…</span>}
           </p>
-          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[1080px] text-left text-sm">
+          <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <th className="px-4 py-3 font-medium">Lead ID</th>
-                  <th className="px-4 py-3 font-medium">Student Name</th>
-                  <th className="px-4 py-3 font-medium">Submission Date</th>
-                  <th className="px-4 py-3 font-medium">Advisor</th>
-                  <th className="px-4 py-3 font-medium">Course</th>
-                  <th className="px-4 py-3 font-medium">Phone</th>
-                  <th className="px-4 py-3 font-medium">Channel</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Calling Status</th>
-                  <th className="px-4 py-3 font-medium">Follow-up Deadline</th>
+                  <th className="w-[8%] px-2 py-1.5 font-medium">Lead ID</th>
+                  <th className="w-[14%] px-2 py-1.5 font-medium">Student Name</th>
+                  <th className="w-[9%] px-2 py-1.5 font-medium">Submission Date</th>
+                  <th className="w-[13%] px-2 py-1.5 font-medium">Advisor</th>
+                  <th className="w-[16%] px-2 py-1.5 font-medium">Course</th>
+                  <th className="w-[10%] px-2 py-1.5 font-medium">Phone</th>
+                  <th className="w-[8%] px-2 py-1.5 font-medium">Channel</th>
+                  <th className="w-[9%] px-2 py-1.5 font-medium">Status</th>
+                  <th className="w-[8%] px-2 py-1.5 font-medium">Calling Status</th>
+                  <th className="w-[9%] px-2 py-1.5 font-medium">Follow-up Deadline</th>
                 </tr>
               </thead>
               <tbody>
@@ -588,20 +652,20 @@ export default function LeadsPage() {
                     onMouseLeave={() => setHoveredLead(null)}
                     className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
                   >
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId}</td>
-                    <td className="max-w-[180px] truncate px-4 py-3 font-medium text-slate-800" title={lead.userName}>{lead.userName || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                    <td className="break-words px-2 py-1.5 font-medium text-slate-900">{lead.leadId}</td>
+                    <td className="break-words px-2 py-1.5 font-medium text-slate-800" title={lead.userName}>{lead.userName || '—'}</td>
+                    <td className="break-words px-2 py-1.5 text-slate-700">
                       {lead.submittedDate ? formatDate(lead.submittedDate) : '—'}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{lead.advisorName || '—'}</td>
-                    <td className="max-w-[220px] truncate px-4 py-3 text-slate-700" title={lead.courseName}>
+                    <td className="px-2 py-1.5 text-slate-700">{lead.advisorName || '—'}</td>
+                    <td className="break-words px-2 py-1.5 text-slate-700" title={lead.courseName}>
                       {lead.courseName || '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.phoneNumber || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.channel || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{statusBadge(lead.status)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.callingStatus}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{deadlineCell(lead)}</td>
+                    <td className="break-words px-2 py-1.5 text-slate-700">{lead.phoneNumber || '—'}</td>
+                    <td className="break-words px-2 py-1.5 text-slate-700">{lead.channel || '—'}</td>
+                    <td className="break-words px-2 py-1.5">{statusBadge(lead.status)}</td>
+                    <td className="break-words px-2 py-1.5 text-slate-700">{lead.callingStatus}</td>
+                    <td className="break-words px-2 py-1.5">{deadlineCell(lead)}</td>
                   </tr>
                 ))}
               </tbody>
