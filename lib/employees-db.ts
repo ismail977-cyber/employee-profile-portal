@@ -310,3 +310,20 @@ export async function updateEmployee(
   if (!data) return { error: `Employee not found: ${id}` };
   return { employee: rowToEmployee(data as EmployeeRow) };
 }
+
+/** Permanently remove an employee profile (resigned advisors).
+ *  Team Leader only — enforced in the API route. */
+export async function deleteEmployee(
+  id: string,
+): Promise<{ ok: true } | { error: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { error: 'Supabase is not configured.' };
+  const { data, error } = await supabase
+    .from('employees')
+    .delete()
+    .eq('employee_id', id)
+    .select('employee_id');
+  if (error) return { error: `Could not remove employee: ${error.message}` };
+  if (!data || data.length === 0) return { error: `Employee not found: ${id}` };
+  return { ok: true };
+}
