@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import AppHeader from '@/components/AppHeader';
+import PerformanceAlertBanner from '@/components/PerformanceAlertBanner';
 
 const COLLAPSED_KEY = 'portal-sidebar-collapsed';
 
@@ -78,7 +79,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         }`}
       >
         <AppHeader onMenuClick={() => setMobileOpen(true)} />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"><PerformanceAlertBanner />{children}</main>
         <footer className="px-4 pb-8 pt-2 text-center text-xs text-slate-400 sm:px-6">
           Employee Profile · Customer Experience Digital Team · 10 Minute School
         </footer>
