@@ -185,7 +185,7 @@ export default function CallbackRequestPage() {
           {daily.length === 0 ? <p className="text-xs text-slate-400">No data</p> : (
             <div className="flex h-28 items-end gap-1">
               {daily.map((d) => (
-                <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.value}`}>
+                <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.value}`}>
                   <span className="text-[10px] font-medium text-slate-600">{d.value}</span>
                   <div className="w-full rounded-t bg-brand-500 bg-sky-500" style={{ height: `${Math.max(6, (d.value / maxDaily) * 72)}px` }} />
                   <span className="text-[9px] text-slate-400">{d.date.slice(8)}/{d.date.slice(5, 7)}</span>
