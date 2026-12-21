@@ -32,7 +32,7 @@ interface CallbackRow {
 const CALL_STATUSES = ['Pending', 'Received', 'Purchased', 'No Answer', 'Not Reachable', 'Others'];
 const SALES_STATUSES = ['Pending', 'Purchased', 'Follow-up Required', 'Not Interested'];
 const selectCls =
-  'rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700';
+  'w-full rounded-md border border-slate-300 bg-white px-1 py-0.5 text-xs text-slate-700';
 
 function effectiveCall(r: CallbackRow): string {
   return r.portal_call_status || r.call_status || 'Pending';
@@ -109,12 +109,50 @@ export default function CallbackRequestPage() {
     return out;
   }, [rows, filter, search, dateFrom, dateTo]);
 
+  // ---- Charts (from date-filtered rows) ----
+  const callCounts = CALL_STATUSES.map((st) => ({
+    label: st,
+    value: dateFiltered.filter((r) => effectiveCall(r) === st).length,
+  }));
+  const salesCounts = SALES_STATUSES.map((st) => ({
+    label: st,
+    value: dateFiltered.filter((r) => effectiveSales(r) === st).length,
+  }));
+  const dailyMap = new Map<string, number>();
+  dateFiltered.forEach((r) => {
+    if (!r.submitted_at) return;
+    const d = new Date(r.submitted_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    dailyMap.set(d, (dailyMap.get(d) || 0) + 1);
+  });
+  const daily = Array.from(dailyMap.entries()).sort().slice(-14)
+    .map(([date, value]) => ({ date, value }));
+  const advisorMap = new Map<string, { total: number; pending: number; done: number; purchased: number }>();
+  dateFiltered.forEach((r) => {
+    const name = (r.digital_advisor || 'Unknown').trim();
+    const cur = advisorMap.get(name) || { total: 0, pending: 0, done: 0, purchased: 0 };
+    cur.total += 1;
+    if (effectiveCall(r) === 'Pending') cur.pending += 1; else cur.done += 1;
+    if (effectiveSales(r) === 'Purchased' || effectiveCall(r) === 'Purchased') cur.purchased += 1;
+    advisorMap.set(name, cur);
+  });
+  const advisorRows = Array.from(advisorMap.entries())
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.total - a.total);
+  const maxDaily = Math.max(1, ...daily.map((d) => d.value));
+  const maxCall = Math.max(1, ...callCounts.map((c) => c.value));
+  const maxSales = Math.max(1, ...salesCounts.map((c) => c.value));
+  const barColors: Record<string, string> = {
+    Pending: 'bg-amber-500', Received: 'bg-sky-500', Purchased: 'bg-emerald-500',
+    'No Answer': 'bg-rose-500', 'Not Reachable': 'bg-orange-500', Others: 'bg-slate-400',
+    'Follow-up Required': 'bg-violet-500', 'Not Interested': 'bg-slate-400',
+  };
+
   return (
-    <div className="mx-auto max-w-7xl p-4">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+    <div className="mx-auto max-w-full p-3">
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Call Back Request</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-lg font-bold text-slate-900">Call Back Request</h1>
+          <p className="text-xs text-slate-500">
             Helpline theke asha call back request — form submit holei portal e ashe.
             {role === 'advisor' ? ' Shudhu apnar name asha request dekhacche.' : ''}
           </p>
@@ -125,7 +163,7 @@ export default function CallbackRequestPage() {
         </UiSdkButton>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-2 grid grid-cols-4 gap-2">
         {[
           ['Total Requests', dateFiltered.length],
           ['Pending', pending],
@@ -133,14 +171,80 @@ export default function CallbackRequestPage() {
           ['Purchased', purchased],
         ].map(([label, value]) => (
           <div key={String(label)}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+            <p className="text-lg font-bold text-slate-900">{value}</p>
           </div>
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+
+      <div className="mb-2 grid gap-2 lg:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Daily Requests (last 14 days)</p>
+          {daily.length === 0 ? <p className="text-xs text-slate-400">No data</p> : (
+            <div className="flex h-28 items-end gap-1">
+              {daily.map((d) => (
+                <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.value}`}>
+                  <span className="text-[10px] font-medium text-slate-600">{d.value}</span>
+                  <div className="w-full rounded-t bg-brand-500 bg-sky-500" style={{ height: `${Math.max(6, (d.value / maxDaily) * 72)}px` }} />
+                  <span className="text-[9px] text-slate-400">{d.date.slice(8)}/{d.date.slice(5, 7)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Call Status</p>
+          <div className="space-y-1.5">
+            {callCounts.map((c) => (
+              <div key={c.label} className="flex items-center gap-2 text-xs">
+                <span className="w-24 shrink-0 text-slate-600">{c.label}</span>
+                <div className="h-3 flex-1 rounded bg-slate-100">
+                  <div className={`h-3 rounded ${barColors[c.label] || 'bg-slate-400'}`} style={{ width: `${(c.value / maxCall) * 100}%` }} />
+                </div>
+                <span className="w-8 text-right font-semibold text-slate-800">{c.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Sales Status</p>
+          <div className="space-y-1.5">
+            {salesCounts.map((c) => (
+              <div key={c.label} className="flex items-center gap-2 text-xs">
+                <span className="w-28 shrink-0 text-slate-600">{c.label}</span>
+                <div className="h-3 flex-1 rounded bg-slate-100">
+                  <div className={`h-3 rounded ${barColors[c.label] || 'bg-slate-400'}`} style={{ width: `${(c.value / maxSales) * 100}%` }} />
+                </div>
+                <span className="w-8 text-right font-semibold text-slate-800">{c.value}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            Response rate: <span className="font-semibold text-slate-800">{dateFiltered.length ? Math.round(((dateFiltered.length - pending) / dateFiltered.length) * 100) : 0}%</span>
+            {' '}({dateFiltered.length - pending}/{dateFiltered.length} handled)
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Advisor-wise Call Back Performance</p>
+        <div className="grid gap-x-6 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
+          {advisorRows.map((a) => (
+            <div key={a.name} className="flex items-center gap-2 text-xs">
+              <span className="w-36 shrink-0 truncate text-slate-700" title={a.name}>{a.name}</span>
+              <div className="flex h-3 flex-1 overflow-hidden rounded bg-slate-100" title={`Total ${a.total}, Done ${a.done}, Pending ${a.pending}`}>
+                <div className="h-3 bg-emerald-500" style={{ width: `${a.total ? (a.done / a.total) * 100 : 0}%` }} />
+                <div className="h-3 bg-amber-500" style={{ width: `${a.total ? (a.pending / a.total) * 100 : 0}%` }} />
+              </div>
+              <span className="w-24 shrink-0 text-right text-slate-600">{a.done}/{a.total} done{a.pending ? ` · ${a.pending} pend` : ''}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {[
           ['Today', 0, 0], ['Yesterday', 1, 1],
           ['Last 7 Days', 6, 0], ['Last 30 Days', 29, 0],
@@ -153,7 +257,7 @@ export default function CallbackRequestPage() {
               const to = new Date(now); to.setDate(now.getDate() - Number(toAgo));
               setDateFrom(fmt(from)); setDateTo(fmt(to)); setDatePreset(String(label));
             }}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+            className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
             {label}
           </UiSdkButton>
         ))}
@@ -167,12 +271,12 @@ export default function CallbackRequestPage() {
               const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
               setDateFrom(fmt(first)); setDateTo(fmt(last)); setDatePreset(label);
             }}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+            className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === label ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
             {label}
           </UiSdkButton>
         ))}
         <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setDatePreset('Custom')}
-          className={`rounded-full px-4 py-1.5 text-sm font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+          className={`rounded-full px-3 py-1 text-xs font-medium ${datePreset === 'Custom' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
           Custom
         </UiSdkButton>
         <DateRangePicker from={dateFrom} to={dateTo}
@@ -186,72 +290,72 @@ export default function CallbackRequestPage() {
         ) : null}
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-2 flex flex-wrap gap-1.5">
         {['All', ...CALL_STATUSES].map((f) => (
           <UiSdkButton variant="unstyled" size="unstyled" key={f} onClick={() => setFilter(f)}
-            className={`rounded-full px-3 py-1 text-sm font-medium ${filter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${filter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>
             {f}
           </UiSdkButton>
         ))}
         <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name / phone / advisor…"
-          className={`${selectCls} min-w-[240px]`} />
+          className={`${selectCls} min-w-[200px]`} />
       </div>
 
       {error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
       ) : null}
-      {loading ? <p className="text-sm text-slate-500">Loading call back requests…</p> : null}
+      {loading ? <p className="text-xs text-slate-500">Loading call back requests…</p> : null}
       {!loading && visible.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
           Kono call back request nai ekhane.
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1080px] text-left text-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full table-fixed text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2 font-medium">Time</th>
-              <th className="px-3 py-2 font-medium">Student</th>
-              <th className="px-3 py-2 font-medium">Phone</th>
-              <th className="px-3 py-2 font-medium">Digital Advisor</th>
-              <th className="px-3 py-2 font-medium">Inbound Advisor</th>
-              <th className="px-3 py-2 font-medium">Reason</th>
-              <th className="px-3 py-2 font-medium">Preferred</th>
-              <th className="px-3 py-2 font-medium">Remark</th>
-              <th className="px-3 py-2 font-medium">Call Status</th>
-              <th className="px-3 py-2 font-medium">Sales Status</th>
+            <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <th className="w-[9%] px-2 py-1.5 font-medium">Time</th>
+              <th className="w-[15%] px-2 py-1.5 font-medium">Student</th>
+              <th className="w-[15%] px-2 py-1.5 font-medium">Advisor</th>
+              <th className="w-[27%] px-2 py-1.5 font-medium">Reason / Preferred / Remark</th>
+              <th className="w-[17%] px-2 py-1.5 font-medium">Call Status</th>
+              <th className="w-[17%] px-2 py-1.5 font-medium">Sales Status</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((r) => (
               <tr key={r.source_row}
-                className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 ${effectiveCall(r) === 'Pending' ? 'bg-amber-50/60' : ''}`}>
-                <td className="whitespace-nowrap px-3 py-2">
+                className={`border-b border-slate-100 align-top last:border-0 hover:bg-slate-50 ${effectiveCall(r) === 'Pending' ? 'bg-amber-50/60' : ''}`}>
+                <td className="px-2 py-1.5 text-slate-600">
                   {r.submitted_at
-                    ? new Date(r.submitted_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })
+                    ? new Date(r.submitted_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
                     : '—'}
                 </td>
-                <td className="px-3 py-2 font-medium">{r.student_name || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-2">{r.student_phone || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-2">{r.digital_advisor || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-2">{r.inbound_advisor || '—'}</td>
-                <td className="px-3 py-2">{r.reason || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-2">{r.preferred_time || '—'}</td>
-                <td className="max-w-[200px] truncate px-3 py-2" title={r.remark || ''}>
-                  {r.remark || '—'}
+                <td className="break-words px-2 py-1.5">
+                  <span className="font-medium text-slate-900">{r.student_name || '—'}</span>
+                  <span className="block text-slate-500">{r.student_phone || ''}</span>
                 </td>
-                <td className="px-3 py-2">
+                <td className="break-words px-2 py-1.5">
+                  <span className="font-medium text-slate-800">{r.digital_advisor || '—'}</span>
+                  <span className="block text-slate-500">via {r.inbound_advisor || '—'}</span>
+                </td>
+                <td className="break-words px-2 py-1.5 text-slate-600">
+                  {r.reason || '—'}
+                  {r.preferred_time ? <span className="block text-slate-500">Preferred: {r.preferred_time}</span> : null}
+                  {r.remark ? <span className="block text-slate-500">{r.remark}</span> : null}
+                </td>
+                <td className="px-2 py-1.5">
                   <UiSdkSelect value={effectiveCall(r)} className={selectCls}
                     onChange={(e) => update(r, { portal_call_status: e.target.value })}>
-                    {CALL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                   </UiSdkSelect>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-1.5">
                   <UiSdkSelect value={effectiveSales(r)} className={selectCls}
                     onChange={(e) => update(r, { portal_sales_status: e.target.value })}>
-                    {SALES_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {SALES_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                     {!SALES_STATUSES.includes(effectiveSales(r)) ? (
                       <option value={effectiveSales(r)}>{effectiveSales(r)}</option>
                     ) : null}
