@@ -53,8 +53,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!studentName.trim()) errs.studentName = 'Student name is required.';
-    if (!phone.trim()) errs.phone = 'Mobile number is required.';
-    else if (!normalizeBdPhone(phone)) errs.phone = 'Enter a valid Bangladeshi mobile number (01XXXXXXXXX).';
+    if (phone.trim() && !normalizeBdPhone(phone)) errs.phone = 'Enter a valid Bangladeshi mobile number (01XXXXXXXXX).';
     if (!course.trim()) errs.course = 'Course name is required.';
     if (!channel) errs.channel = 'Please choose the lead source channel.';
     setFieldErrors(errs);
@@ -159,7 +158,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
 
             <div>
               <label htmlFor="new-lead-phone" className={LABEL_CLASS}>
-                Mobile Number <span className="text-red-600">*</span>
+                Mobile Number (optional)
               </label>
               <Input
                 id="new-lead-phone"
