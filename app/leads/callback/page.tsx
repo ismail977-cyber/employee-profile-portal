@@ -29,7 +29,7 @@ interface CallbackRow {
   updated_by: string | null;
 }
 
-const CALL_STATUSES = ['Pending', 'Received', 'No Answer', 'Not Reachable', 'Others'];
+const CALL_STATUSES = ['Pending', 'Received', 'Purchased', 'No Answer', 'Not Reachable', 'Others'];
 const SALES_STATUSES = ['Pending', 'Purchased', 'Follow-up Required', 'Not Interested'];
 const selectCls =
   'rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700';
