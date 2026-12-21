@@ -38,6 +38,20 @@ export async function GET() {
     .limit(500);
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
   let rows = data || [];
+  // Heal pre-sync rows: Sales Purchased but Call not Purchased (and the
+  // reverse) get aligned once, then stay aligned via POST sync above.
+  const heal = rows.filter((r) => {
+    const call = r.portal_call_status || r.call_status || 'Pending';
+    const sales = r.portal_sales_status || r.sales_status || 'Pending';
+    return (sales === 'Purchased') !== (call === 'Purchased');
+  });
+  for (const r of heal) {
+    await sb.from('callback_requests')
+      .update({ portal_call_status: 'Purchased', portal_sales_status: 'Purchased' })
+      .eq('source_row', r.source_row);
+    r.portal_call_status = 'Purchased';
+    r.portal_sales_status = 'Purchased';
+  }
   if (user.role === 'advisor') {
     const mine = norm(user.advisorName || '');
     rows = rows.filter((r) => norm(String(r.digital_advisor || '')) === mine);
@@ -74,6 +88,10 @@ export async function POST(req: Request) {
   };
   if (typeof body.portal_call_status === 'string') patch.portal_call_status = body.portal_call_status;
   if (typeof body.portal_sales_status === 'string') patch.portal_sales_status = body.portal_sales_status;
+  // Purchased sync (Ismail 2026-12-21): Call Purchased => Sales Purchased
+  // and vice versa, so cards/charts never split.
+  if (patch.portal_call_status === 'Purchased') patch.portal_sales_status = 'Purchased';
+  if (patch.portal_sales_status === 'Purchased') patch.portal_call_status = 'Purchased';
   if (typeof body.portal_remark === 'string') patch.portal_remark = body.portal_remark.slice(0, 1000);
   const { error } = await sb
     .from('callback_requests')
