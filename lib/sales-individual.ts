@@ -8,6 +8,7 @@
  */
 
 import { getSupabase } from '@/lib/supabase';
+import { canonicalSalesEmail, salesEmailsFor } from '@/lib/sales-email-alias';
 import { targetFromUnits } from '@/lib/sales-dashboard';
 
 export interface SalesTxDetail {
@@ -88,14 +89,15 @@ export async function getIndividualSales(
 ): Promise<IndividualSales> {
   const sb = getSupabase();
   if (!sb) throw new Error('Supabase is not configured.');
-  const email = agentEmail.trim().toLowerCase();
+  const email = canonicalSalesEmail(agentEmail);
+  const emails = salesEmailsFor(email);
 
   const [rows, teamRows] = await Promise.all([
     fetchAll<SalesTxDetail & { price: number | string }>(async (f, t) => {
       const { data, error } = await sb
         .from('sales_transactions')
         .select(COLUMNS)
-        .eq('agent_email', email)
+        .in('agent_email', emails)
         .gte('sale_date', from)
         .lte('sale_date', to)
         .order('sale_date', { ascending: false })
@@ -127,7 +129,7 @@ export async function getIndividualSales(
 
   const unitsByAgent = new Map<string, number>();
   for (const r of teamRows) {
-    const k = String(r.agent_email || '').trim().toLowerCase();
+    const k = canonicalSalesEmail(r.agent_email);
     if (k) unitsByAgent.set(k, (unitsByAgent.get(k) || 0) + 1);
   }
   const target = targetFromUnits(Array.from(unitsByAgent.values()));

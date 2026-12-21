@@ -31,6 +31,7 @@
  */
 
 import { getSupabase } from '@/lib/supabase';
+import { canonicalSalesEmail } from '@/lib/sales-email-alias';
 import { callAppsScript } from '@/lib/appscript';
 import { getRosterMonth } from '@/lib/roster';
 import {
@@ -146,7 +147,7 @@ async function fetchEmployees(): Promise<EmployeeRow[]> {
 }
 
 function emailKey(v: string | null | undefined): string {
-  return String(v || '').trim().toLowerCase();
+  return canonicalSalesEmail(v);
 }
 
 export async function salesDashboardFromSupabase(
