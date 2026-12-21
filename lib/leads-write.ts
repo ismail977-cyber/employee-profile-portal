@@ -274,9 +274,10 @@ export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadF
   const remarks = String(fields.remarks || '').trim();
   if (!studentName) return { ok: false, error: 'Student name is required.' };
   if (studentName.length > 200) return { ok: false, error: 'Student name must be 200 characters or fewer.' };
+  // Mobile number is optional (Ismail 2026-12-21); validate only if given.
   let digits = phoneRaw.replace(/\D/g, '');
   if (/^1[3-9]\d{8}$/.test(digits)) digits = '0' + digits;
-  if (!/^01[3-9]\d{8}$/.test(digits)) {
+  if (digits && !/^01[3-9]\d{8}$/.test(digits)) {
     return { ok: false, error: 'Enter a valid Bangladeshi mobile number (01XXXXXXXXX).' };
   }
   const phone = digits;
@@ -303,13 +304,13 @@ export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadF
   // submitted_at is Dhaka wall-clock stored as +00, so the cutoff is
   // rendered the same way (Dhaka = UTC+6, no DST).
   const cutoffWall = new Date(Date.now() - 24 * 60 * 60 * 1000 + 6 * 60 * 60 * 1000).toISOString();
-  const { data: dupes, error: dupeError } = await sb
+  const { data: dupes, error: dupeError } = phone ? await sb
     .from('leads')
     .select('sheet_row')
     .eq('phone_digits', phone)
     .eq('course_name', course)
     .gte('submitted_at', cutoffWall)
-    .limit(1);
+    .limit(1) : { data: null, error: null };
   if (dupeError) return { ok: false, error: 'Could not check for duplicates: ' + dupeError.message };
   if (dupes && dupes.length > 0) {
     return {
