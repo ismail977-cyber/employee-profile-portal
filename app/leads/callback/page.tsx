@@ -47,6 +47,7 @@ export default function CallbackRequestPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
+  const [advisorFilter, setAdvisorFilter] = useState('');
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -92,6 +93,7 @@ export default function CallbackRequestPage() {
 
   const visible = useMemo(() => {
     let out = rows;
+    if (advisorFilter) out = out.filter((r) => (r.digital_advisor || '').trim() === advisorFilter);
     if (filter !== 'All') out = out.filter((r) => effectiveCall(r) === filter);
     if (dateFrom || dateTo) {
       out = out.filter((r) => {
@@ -107,7 +109,7 @@ export default function CallbackRequestPage() {
           .some((v) => String(v || '').toLowerCase().includes(s)));
     }
     return out;
-  }, [rows, filter, search, dateFrom, dateTo]);
+  }, [rows, filter, search, dateFrom, dateTo, advisorFilter]);
 
   // ---- Charts (from date-filtered rows) ----
   const callCounts = CALL_STATUSES.map((st) => ({
@@ -233,7 +235,10 @@ export default function CallbackRequestPage() {
         <div className="grid gap-x-6 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
           {advisorRows.map((a) => (
             <div key={a.name} className="flex items-center gap-2 text-xs">
-              <span className="w-36 shrink-0 truncate text-slate-700" title={a.name}>{a.name}</span>
+              <UiSdkButton variant="unstyled" size="unstyled"
+                onClick={() => setAdvisorFilter(advisorFilter === a.name ? '' : a.name)}
+                className={`w-36 shrink-0 truncate text-left hover:underline ${advisorFilter === a.name ? 'font-bold text-sky-700' : 'text-slate-700'}`}
+                title={`Show ${a.name} call back data`}>{a.name}</UiSdkButton>
               <div className="flex h-3 flex-1 overflow-hidden rounded bg-slate-100" title={`Total ${a.total}, Done ${a.done}, Pending ${a.pending}`}>
                 <div className="h-3 bg-emerald-500" style={{ width: `${a.total ? (a.done / a.total) * 100 : 0}%` }} />
                 <div className="h-3 bg-amber-500" style={{ width: `${a.total ? (a.pending / a.total) * 100 : 0}%` }} />
@@ -297,6 +302,12 @@ export default function CallbackRequestPage() {
             {f}
           </UiSdkButton>
         ))}
+        {advisorFilter ? (
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={() => setAdvisorFilter('')}
+            className="rounded-full bg-sky-600 px-2.5 py-0.5 text-xs font-medium text-white">
+            {advisorFilter} ✕
+          </UiSdkButton>
+        ) : null}
         <UiSdkInput value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name / phone / advisor…"
           className={`${selectCls} min-w-[200px]`} />
