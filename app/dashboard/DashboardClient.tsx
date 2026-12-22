@@ -297,9 +297,8 @@ export default function DashboardClient() {
               spark={data.performanceTrend.map((t) => t.achievement)} />
             <PastelCard href={isAdvisor ? '/sales/my' : '/sales'} label="Sales Achievement" bg="bg-amber-50"
               icon={<IconCheck />}
-              value={!data.sales ? DNA : mode === 'today' ? `${num(data.sales.units)} units`
-                : data.sales.achievementPct == null ? DNA : `${data.sales.achievementPct}%`}
-              sub={data.sales ? `${num(data.sales.units)} units · ${taka(data.sales.revenue)}`
+              value={!data.sales ? DNA : taka(data.sales.revenue)}
+              sub={data.sales ? `${num(data.sales.units)} units${data.sales.achievementPct != null ? ` · ${data.sales.achievementPct}% of target` : ''}`
                 : mode === 'today' ? 'No sales recorded today yet' : 'Sales data unavailable'}
               spark={salesSpark} />
             <PastelCard href="/kpi/overview" label="Total Lag Hours" bg="bg-rose-50"
