@@ -31,11 +31,27 @@ export async function GET() {
   }
   const sb = getSupabase();
   if (!sb) return Response.json({ ok: false, error: 'Supabase not configured.' }, { status: 503 });
-  const { data, error } = await sb
+  // Egress fix 2026-12-22: prune to the columns the page uses (was
+  // select('*')), and for advisors pre-filter in the query by name
+  // tokens so only a handful of rows leave Supabase instead of 500.
+  // The exact normalized-name filter below still runs on the result,
+  // so who sees what is unchanged.
+  let query = sb
     .from('callback_requests')
-    .select('*')
+    .select(
+      'source_row,submitted_at,inbound_advisor,digital_advisor,student_name,student_phone,reason,preferred_time,remark,call_status,sales_status,portal_call_status,portal_sales_status,portal_remark,updated_by',
+    )
     .order('submitted_at', { ascending: false })
     .limit(500);
+  if (user.role === 'advisor') {
+    const tokens = norm(user.advisorName || '')
+      .split(' ')
+      .filter((t) => t.length >= 3);
+    if (tokens.length > 0) {
+      query = query.or(tokens.map((t) => `digital_advisor.ilike.%${t}%`).join(','));
+    }
+  }
+  const { data, error } = await query;
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
   let rows = data || [];
   // Heal pre-sync rows: Sales Purchased but Call not Purchased (and the
