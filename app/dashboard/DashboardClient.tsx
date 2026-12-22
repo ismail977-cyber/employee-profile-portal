@@ -51,8 +51,7 @@ const SEVERITY_LABEL: Record<string, string> = {
 function Section({ title, children, href, className = '' }:
   { title: string; children: React.ReactNode; href?: string; className?: string }) {
   return (
-    <section style={{ backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.10)' }}
-      className={`rounded-2xl border p-4 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur ${className}`}>
+    <section className={`dash-card rounded-2xl border p-4 backdrop-blur ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-100">{title}</h2>
         {href && <Link href={href} className="shrink-0 text-xs font-semibold text-teal-300 hover:underline">View All →</Link>}
@@ -69,8 +68,8 @@ function PastelCard({ href, label, value, sub, bg, icon, spark }:
   { href: string; label: string; value: string; sub: string; bg: string;
     icon: React.ReactNode; spark?: (number | null)[] }) {
   return (
-    <Link href={href} style={{ backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.10)' }}
-      className="block rounded-2xl border p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur transition hover:-translate-y-0.5 hover:border-teal-400/40">
+    <Link href={href}
+      className="dash-card block rounded-2xl border p-3.5 backdrop-blur transition hover:-translate-y-0.5">
       <span className="flex items-center gap-1.5 text-[12px] font-bold text-slate-300">
         <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
         <span className="truncate">{label}</span>
@@ -175,45 +174,89 @@ export default function DashboardClient() {
   const chatSpark = data?.chat?.daily.map((d) => d.sessions);
 
   return (
-    <div className="dash-premium mx-auto w-full max-w-full space-y-4 overflow-x-hidden rounded-3xl border p-4 sm:p-5"
-      style={{
-        // Force the dark premium panel regardless of portal theme
-        // (Light/Dark/Blue/Brand). Inline styles + the scoped
-        // .dash-premium rules below beat the unlayered theme-mapping
-        // rules in globals.css, which otherwise recolor mapped
-        // Tailwind classes (bg-white, text-slate-500/700/900, ...)
-        // to the active light theme while text-white stays white.
-        backgroundColor: '#070d1f',
-        backgroundImage:
-          'radial-gradient(600px 300px at 15% 0%, rgba(19,78,74,0.55), transparent 60%), radial-gradient(600px 300px at 90% 0%, rgba(30,58,138,0.5), transparent 55%)',
-        borderColor: '#1e293b',
-        color: '#e2e8f0',
-        // Dark values for the theme variables, so shared components
-        // (KpiCard, charts, selects) render dark inside this panel.
-        ['--page-bg' as string]: '#070d1f',
-        ['--surface' as string]: '#0d1526',
-        ['--surface-2' as string]: '#16213a',
-        ['--surface-3' as string]: '#1e2c4a',
-        ['--border' as string]: 'rgba(255,255,255,0.12)',
-        ['--border-strong' as string]: 'rgba(255,255,255,0.22)',
-        ['--text' as string]: '#f1f5f9',
-        ['--text-2' as string]: '#cbd5e1',
-        ['--text-3' as string]: '#94a3b8',
-        ['--text-muted' as string]: '#94a3b8',
-        colorScheme: 'dark',
-      } as React.CSSProperties}>
+    <div className="dash-premium mx-auto w-full max-w-full space-y-4 overflow-x-hidden rounded-3xl border p-4 sm:p-5">
       <style>{`
-        .dash-premium { background-color: #070d1f !important; color: #e2e8f0 !important; }
-        .dash-premium .bg-white { background-color: rgba(255,255,255,0.05) !important; }
-        .dash-premium .bg-slate-50 { background-color: #070d1f !important; }
-        .dash-premium .bg-slate-100 { background-color: rgba(255,255,255,0.08) !important; }
-        .dash-premium .bg-slate-200 { background-color: rgba(255,255,255,0.14) !important; }
-        .dash-premium .text-slate-900, .dash-premium .text-slate-800 { color: #ffffff !important; }
-        .dash-premium .text-slate-700, .dash-premium .text-slate-600 { color: #cbd5e1 !important; }
-        .dash-premium .text-slate-500, .dash-premium .text-slate-400 { color: #94a3b8 !important; }
-        .dash-premium .border-slate-200, .dash-premium .border-slate-100 { border-color: rgba(255,255,255,0.10) !important; }
-        .dash-premium .border-slate-300 { border-color: rgba(255,255,255,0.22) !important; }
-        .dash-premium select, .dash-premium input { background-color: #0d1526 !important; color: #e2e8f0 !important; border-color: rgba(255,255,255,0.18) !important; }
+        /* Theme-aware premium dashboard (Ismail 2026-12-22): colours
+           follow the portal theme (data-theme on <html>). Light =
+           white glass + navy text, Blue = pale-blue glass + navy,
+           Dark = dark glass (previous look), Brand = 10MS red tint. */
+        .dash-premium {
+          --dash-bg: #f4f7fb; --dash-glow1: rgba(13,148,136,0.14); --dash-glow2: rgba(37,99,235,0.12);
+          --dash-card: rgba(255,255,255,0.82); --dash-border: rgba(15,23,42,0.09);
+          --dash-text: #0f1e3d; --dash-text2: #334155; --dash-muted: #64748b;
+          --dash-accent: #0f766e; --dash-danger: #e11d48; --dash-success: #059669;
+          --dash-track: rgba(15,23,42,0.10); --dash-shadow: 0 8px 30px rgba(15,23,42,0.08);
+          --dash-input: #ffffff;
+          background-color: var(--dash-bg) !important;
+          background-image: radial-gradient(600px 300px at 15% 0%, var(--dash-glow1), transparent 60%),
+            radial-gradient(600px 300px at 90% 0%, var(--dash-glow2), transparent 55%) !important;
+          border-color: var(--dash-border) !important;
+          color: var(--dash-text) !important;
+        }
+        [data-theme='blue'] .dash-premium {
+          --dash-bg: #eaf3ff; --dash-glow1: rgba(37,99,235,0.16); --dash-glow2: rgba(14,165,233,0.14);
+          --dash-card: rgba(255,255,255,0.78); --dash-border: rgba(37,99,235,0.18);
+          --dash-text: #172554; --dash-text2: #1e3a8a; --dash-muted: #4a6b8a;
+          --dash-accent: #1d4ed8; --dash-track: rgba(37,99,235,0.14);
+          --dash-shadow: 0 8px 30px rgba(37,99,235,0.12); --dash-input: #ffffff;
+        }
+        [data-theme='brand'] .dash-premium {
+          --dash-bg: #fdf3f3; --dash-glow1: rgba(235,32,38,0.10); --dash-glow2: rgba(249,115,22,0.10);
+          --dash-card: rgba(255,255,255,0.85); --dash-border: rgba(235,32,38,0.16);
+          --dash-text: #221f20; --dash-text2: #453e3f; --dash-muted: #7a6e6f;
+          --dash-accent: #c81a20; --dash-track: rgba(34,31,32,0.10);
+          --dash-shadow: 0 8px 30px rgba(235,32,38,0.10); --dash-input: #ffffff;
+        }
+        [data-theme='dark'] .dash-premium {
+          --dash-bg: #070d1f; --dash-glow1: rgba(19,78,74,0.55); --dash-glow2: rgba(30,58,138,0.5);
+          --dash-card: rgba(255,255,255,0.05); --dash-border: rgba(255,255,255,0.10);
+          --dash-text: #ffffff; --dash-text2: #cbd5e1; --dash-muted: #94a3b8;
+          --dash-accent: #5eead4; --dash-danger: #fda4af; --dash-success: #34d399;
+          --dash-track: rgba(255,255,255,0.10); --dash-shadow: 0 8px 30px rgba(0,0,0,0.35);
+          --dash-input: #0d1526;
+        }
+        .dash-premium .dash-card {
+          background-color: var(--dash-card) !important;
+          border-color: var(--dash-border) !important;
+          box-shadow: var(--dash-shadow);
+        }
+        .dash-premium .dash-card:hover { border-color: var(--dash-accent) !important; }
+        /* Text colours follow the theme */
+        .dash-premium .text-white, .dash-premium .text-slate-100, .dash-premium .text-slate-200,
+        .dash-premium .text-slate-900, .dash-premium .text-slate-800 { color: var(--dash-text) !important; }
+        .dash-premium .text-slate-300, .dash-premium .text-slate-700, .dash-premium .text-slate-600 { color: var(--dash-text2) !important; }
+        .dash-premium .text-slate-400, .dash-premium .text-slate-500 { color: var(--dash-muted) !important; }
+        .dash-premium .text-teal-300, .dash-premium .hover\:text-teal-300:hover { color: var(--dash-accent) !important; }
+        .dash-premium .text-rose-300 { color: var(--dash-danger) !important; }
+        .dash-premium .text-emerald-400 { color: var(--dash-success) !important; }
+        .dash-premium .text-sky-300 { color: var(--dash-accent) !important; }
+        /* Surfaces / borders (incl. shared KpiCard + skeleton + pills) */
+        .dash-premium .bg-white, .dash-premium .bg-white\/\[0\.05\], .dash-premium .bg-white\/\[0\.06\] { background-color: var(--dash-card) !important; }
+        .dash-premium .bg-slate-50 { background-color: var(--dash-bg) !important; }
+        .dash-premium .bg-slate-100 { background-color: var(--dash-track) !important; }
+        .dash-premium .bg-slate-200, .dash-premium .bg-white\/10 { background-color: var(--dash-track) !important; }
+        .dash-premium .border-slate-200, .dash-premium .border-slate-100,
+        .dash-premium .border-white\/10, .dash-premium .border-white\/15 { border-color: var(--dash-border) !important; }
+        .dash-premium .border-slate-300 { border-color: var(--dash-border) !important; }
+        .dash-premium .border-white\/5 { border-color: var(--dash-border) !important; }
+        .dash-premium .hover\:border-teal-400\/40:hover, .dash-premium .hover\:border-teal-400\/50:hover { border-color: var(--dash-accent) !important; }
+        .dash-premium .border-teal-400\/60 { border-color: var(--dash-accent) !important; }
+        .dash-premium select, .dash-premium input {
+          background-color: var(--dash-input) !important; color: var(--dash-text) !important;
+          border-color: var(--dash-border) !important;
+        }
+        /* Dark-theme status pills not covered by globals.css mapping */
+        [data-theme='dark'] .dash-premium .bg-rose-100 { background-color: #4c0519 !important; }
+        [data-theme='dark'] .dash-premium .text-rose-700 { color: #fda4af !important; }
+        [data-theme='dark'] .dash-premium .bg-rose-50 { background-color: #4c0519 !important; }
+        [data-theme='dark'] .dash-premium .text-rose-800 { color: #fecdd3 !important; }
+        [data-theme='dark'] .dash-premium .border-rose-200 { border-color: #881337 !important; }
+        [data-theme='dark'] .dash-premium .bg-sky-100 { background-color: #082f49 !important; }
+        [data-theme='dark'] .dash-premium .text-sky-700 { color: #7dd3fc !important; }
+        [data-theme='dark'] .dash-premium .bg-cyan-100 { background-color: #164e63 !important; }
+        [data-theme='dark'] .dash-premium .text-cyan-700 { color: #67e8f9 !important; }
+        [data-theme='dark'] .dash-premium .bg-violet-100 { background-color: #4c1d95 !important; }
+        [data-theme='dark'] .dash-premium .text-violet-700 { color: #c4b5fd !important; }
         /* Card subtext/labels wrap instead of truncating */
         .dash-premium .truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
       `}</style>
@@ -308,7 +351,7 @@ export default function DashboardClient() {
           </div>
 
           {/* Additional KPI cards */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&_.bg-white]:bg-white/[0.05] [&_.text-slate-900]:text-white [&_.border-slate-200]:border-white/10">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <Link href={isAdvisor ? '/leads' : '/analytics'} className="block">
               <KpiCard compact label={isAdvisor ? 'My Leads (Overall)' : 'Leads (Overall)'} icon={<IconPhone />}
                 iconClass="bg-violet-100 text-violet-700"
