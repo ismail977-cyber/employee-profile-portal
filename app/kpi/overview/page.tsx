@@ -225,6 +225,44 @@ function workingTone(workingSeconds: number, targetSeconds: number): Tone {
   return 'bad';
 }
 
+// ---- Compact KPI card helpers (2026-12-22, Ismail approved demo) ----
+/** Seconds -> "10:26" (h:mm, no seconds) for compact card values. */
+function shortDuration(seconds: number | null): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
+}
+
+/** Plain-word status chip for a tone; badLabel differs per KPI
+ *  (HIGH lag, LOW %). Neutral cards get no fake status. */
+function toneChip(tone: Tone, badLabel = 'HIGH'): string | undefined {
+  if (tone === 'good') return 'GOOD';
+  if (tone === 'warn') return 'WATCH';
+  if (tone === 'bad') return badLabel;
+  return undefined;
+}
+
+/** Ratio 0–1 -> bar fill pct; null -> null (empty bar). */
+function ratioBarPct(ratio: number | null): number | null {
+  return ratio === null || !Number.isFinite(ratio) ? null : ratio * 100;
+}
+
+/** Avg lag/day bar: 0–60+ min scale, black tick at the 30 min limit. */
+function lagBar(lagSecondsPerDay: number | null): { pct: number | null; tickPct: number } {
+  return { pct: lagSecondsPerDay === null ? null : (lagSecondsPerDay / 3600) * 100, tickPct: 50 };
+}
+
+/** Present/absent/OFF segmented attendance bar. */
+function attendanceSegments(present: number, absent: number, off: number) {
+  const total = present + absent + off;
+  if (total <= 0) return [{ pct: 100, className: 'bg-slate-200' }];
+  return [
+    { pct: (present / total) * 100, className: 'bg-emerald-600' },
+    { pct: (absent / total) * 100, className: 'bg-rose-600' },
+    { pct: (off / total) * 100, className: 'bg-slate-300' },
+  ];
+}
+
 function ToneBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${TONE_BADGE[tone]}`}>
@@ -769,75 +807,81 @@ export default function PerformanceOverviewPage() {
                 {advisor.team ? ` · ${advisor.team}` : ''} · {data.period}
                 {advisorRoster ? ` · Roster ${advisorRoster}` : ''}
               </p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <KpiCard
-                  label="Present / Scheduled"
-                  value={`${summary.presentDays} / ${summary.scheduledDays}`}
+                  compact
+                  label="Present"
+                  value={String(summary.presentDays)}
+                  unit={`/ ${summary.scheduledDays} days`}
                   icon={<IconCheck />}
                   iconClass={TONE_ICON[absentTone(summary.absentDays)]}
-                  rows={[
-                    { label: 'Absent', value: String(summary.absentDays) },
-                    { label: 'OFF days', value: String(summary.offDays) },
-                  ]}
-                  info="Present days out of scheduled days (Raw Data roster is not OFF). Colour follows absent days: 0 green, 1 amber, 2 or more red."
+                  tone={absentTone(summary.absentDays)}
+                  chip={summary.absentDays > 0 ? `${summary.absentDays} ABSENT` : 'GOOD'}
+                  subtext={`OFF ${summary.offDays} days`}
+                  segments={attendanceSegments(summary.presentDays, summary.absentDays, summary.offDays)}
+                  info="Present days out of scheduled days (Raw Data roster is not OFF). Colour follows absent days: 0 green, 1 amber, 2 or more red. Bar: present (green) / absent (red) / OFF (grey)."
                 />
                 <KpiCard
+                  compact
                   label="Total Lag"
-                  value={formatDuration(summary.totalLagSeconds)}
+                  value={shortDuration(summary.totalLagSeconds)}
+                  unit="hrs"
                   icon={<IconClock />}
                   iconClass={TONE_ICON[lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))]}
-                  rows={[
-                    {
-                      label: 'Avg lag / present day',
-                      value: formatDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)),
-                    },
-                    { label: 'Present days', value: String(summary.presentDays) },
-                  ]}
-                  info="Sum of Raw Data Lag Hour (column P). Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red."
+                  tone={lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))}
+                  chip={toneChip(lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)))}
+                  subtext={`Avg ${shortDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))} / present day`}
+                  bar={lagBar(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))}
+                  info="Sum of Raw Data Lag Hour (column P). Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red. Black tick = 30 min/day limit."
                 />
                 <KpiCard
+                  compact
                   label="Lag Count"
                   value={String(summary.totalLagCount)}
+                  unit="times"
                   icon={<IconAlert />}
                   iconClass={TONE_ICON[lagCountTone(summary.totalLagCount)]}
-                  rows={[
-                    { label: 'Total lag', value: formatDuration(summary.totalLagSeconds) },
-                    { label: 'Present days', value: String(summary.presentDays) },
-                  ]}
-                  info="Sum of Raw Data Lag Count for the month. Colour: 0–2 green, 3–5 amber, 6 or more red."
+                  tone={lagCountTone(summary.totalLagCount)}
+                  chip={toneChip(lagCountTone(summary.totalLagCount))}
+                  subtext="Target ≤ 2 / month"
+                  bar={{ pct: (summary.totalLagCount / 8) * 100, tickPct: 25 }}
+                  info="Sum of Raw Data Lag Count for the month. Colour: 0–2 green, 3–5 amber, 6 or more red. Black tick = 2."
                 />
                 <KpiCard
-                  label="Achievement % (avg)"
+                  compact
+                  label="Achievement"
                   value={formatRatio(summary.avgAchievement)}
                   icon={<IconPercent />}
                   iconClass={TONE_ICON[achievementTone(summary.avgAchievement)]}
-                  rows={[
-                    { label: 'Working hours', value: formatDuration(summary.totalWorkingSeconds) },
-                    { label: 'Target hours', value: formatDuration(summary.totalTargetSeconds) },
-                  ]}
-                  info="Average of Raw Data Achievement (column Q). Colour: 95% or more green, 85–94% amber, below 85% red."
+                  tone={achievementTone(summary.avgAchievement)}
+                  chip={toneChip(achievementTone(summary.avgAchievement), 'LOW')}
+                  subtext={`Working ${shortDuration(summary.totalWorkingSeconds)}h / Target ${shortDuration(summary.totalTargetSeconds)}h`}
+                  bar={{ pct: ratioBarPct(summary.avgAchievement), tickPct: 95 }}
+                  info="Average of Raw Data Achievement (column Q). Colour: 95% or more green, 85–94% amber, below 85% red. Black tick = 95% target."
                 />
                 <KpiCard
-                  label="Login % (avg)"
+                  compact
+                  label="Login %"
                   value={formatRatio(summary.avgLoginRatio)}
                   icon={<IconPercent />}
                   iconClass={TONE_ICON[loginTone(summary.avgLoginRatio)]}
-                  rows={[
-                    { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
-                    { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
-                  ]}
-                  info="Average of Raw Data Login ratio (column H). Colour: 95% or more green, 90–94% amber, below 90% red."
+                  tone={loginTone(summary.avgLoginRatio)}
+                  chip={toneChip(loginTone(summary.avgLoginRatio), 'LOW')}
+                  subtext="Target 95%"
+                  bar={{ pct: ratioBarPct(summary.avgLoginRatio), tickPct: 95 }}
+                  info="Average of Raw Data Login ratio (column H). Colour: 95% or more green, 90–94% amber, below 90% red. Black tick = 95% target."
                 />
                 <KpiCard
-                  label="Logout % (avg)"
+                  compact
+                  label="Logout %"
                   value={formatRatio(summary.avgLogoutRatio)}
                   icon={<IconPercent />}
                   iconClass={TONE_ICON[loginTone(summary.avgLogoutRatio)]}
-                  rows={[
-                    { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
-                    { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
-                  ]}
-                  info="Average of Raw Data Logout ratio (column I). Colour: 95% or more green, 90–94% amber, below 90% red."
+                  tone={loginTone(summary.avgLogoutRatio)}
+                  chip={toneChip(loginTone(summary.avgLogoutRatio), 'LOW')}
+                  subtext="Target 95%"
+                  bar={{ pct: ratioBarPct(summary.avgLogoutRatio), tickPct: 95 }}
+                  info="Average of Raw Data Logout ratio (column I). Colour: 95% or more green, 90–94% amber, below 90% red. Black tick = 95% target."
                 />
               </div>
             </section>
@@ -845,130 +889,156 @@ export default function PerformanceOverviewPage() {
 
           {/* ---- Summary cards (team scope, Raw Data-derived only) ---- */}
           {summary && !isAdvisorScope && (
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
+                compact
                 label="Scheduled Days"
                 value={String(summary.scheduledDays)}
                 icon={<IconCalendar />}
                 iconClass="bg-slate-100 text-slate-700"
-                rows={[
-                  { label: 'Present', value: String(summary.presentDays) },
-                  { label: 'Absent', value: String(summary.absentDays) },
-                ]}
-                info="Days with a working roster in the selected month (Raw Data roster is not OFF)."
+                tone="neutral"
+                subtext={`Present ${summary.presentDays} · Absent ${summary.absentDays}`}
+                bar={{ pct: summary.scheduledDays > 0 ? (summary.presentDays / summary.scheduledDays) * 100 : null, tickPct: 100 }}
+                info="Days with a working roster in the selected month (Raw Data roster is not OFF). Bar = present share of scheduled days."
               />
               <KpiCard
+                compact
                 label="Present Days"
                 value={String(summary.presentDays)}
                 icon={<IconCheck />}
                 iconClass="bg-emerald-100 text-emerald-700"
-                rows={[
-                  { label: 'OFF days', value: String(summary.offDays) },
-                  { label: 'Rows in month', value: String(summary.rowCount) },
-                ]}
-                info="Days with login/logout times in Raw Data (not Absent, not OFF)."
+                tone="good"
+                chip={summary.rowCount > 0 ? `${Math.round((summary.presentDays / summary.rowCount) * 100)}%` : undefined}
+                subtext={`Absent ${summary.absentDays} · OFF ${summary.offDays}`}
+                segments={attendanceSegments(summary.presentDays, summary.absentDays, summary.offDays)}
+                info="Days with login/logout times in Raw Data (not Absent, not OFF). Bar: present (green) / absent (red) / OFF (grey)."
               />
               <KpiCard
+                compact
                 label="Absent Days"
                 value={String(summary.absentDays)}
                 icon={<IconAlert />}
                 iconClass={TONE_ICON[absentTone(summary.absentDays)]}
-                rows={[
-                  { label: 'Scheduled', value: String(summary.scheduledDays) },
-                  { label: 'Present', value: String(summary.presentDays) },
-                ]}
-                info="Days where Raw Data First Login / Logout is 'Absent'."
+                tone={absentTone(summary.absentDays)}
+                chip={toneChip(absentTone(summary.absentDays))}
+                subtext={`Scheduled ${summary.scheduledDays} · Present ${summary.presentDays}`}
+                bar={{ pct: summary.scheduledDays > 0 ? (summary.absentDays / summary.scheduledDays) * 100 : null }}
+                info="Days where Raw Data First Login / Logout is 'Absent'. Bar = absent share of scheduled days."
               />
               <KpiCard
+                compact
                 label="OFF Days"
                 value={String(summary.offDays)}
                 icon={<IconUsers />}
                 iconClass="bg-slate-100 text-slate-700"
-                rows={[
-                  { label: 'Scheduled', value: String(summary.scheduledDays) },
-                  { label: 'Rows in month', value: String(summary.rowCount) },
-                ]}
-                info="Days where the Raw Data roster is OFF."
+                tone="neutral"
+                subtext={`Scheduled ${summary.scheduledDays} · Rows ${summary.rowCount}`}
+                bar={{ pct: summary.rowCount > 0 ? (summary.offDays / summary.rowCount) * 100 : null }}
+                info="Days where the Raw Data roster is OFF. Bar = OFF share of all rows in the month."
               />
               <KpiCard
-                label="Total Working Hours"
-                value={formatDuration(summary.totalWorkingSeconds)}
+                compact
+                label="Working Hours"
+                value={shortDuration(summary.totalWorkingSeconds)}
+                unit="hrs"
                 icon={<IconClock />}
                 iconClass="bg-indigo-100 text-indigo-700"
-                rows={[
-                  { label: 'Avg daily', value: formatDuration(summary.avgDailyWorkingSeconds) },
-                  { label: 'Scheduled hours', value: formatDuration(summary.totalTargetSeconds) },
-                ]}
-                info="Sum of Raw Data Working Hours (column N) for the month, shown exactly as in the sheet."
+                tone={workingTone(summary.totalWorkingSeconds, summary.totalTargetSeconds)}
+                chip={`AVG ${shortDuration(summary.avgDailyWorkingSeconds)}`}
+                subtext={`Scheduled ${shortDuration(summary.totalTargetSeconds)} hrs`}
+                bar={{ pct: summary.totalTargetSeconds > 0 ? (summary.totalWorkingSeconds / summary.totalTargetSeconds) * 100 : null, tickPct: 100 }}
+                info="Sum of Raw Data Working Hours (column N) for the month, shown exactly as in the sheet. Bar = working vs scheduled hours, black tick = 100%."
               />
               <KpiCard
-                label="Avg Daily Working Hours"
-                value={formatDuration(summary.avgDailyWorkingSeconds)}
+                compact
+                label="Avg Daily Working"
+                value={shortDuration(summary.avgDailyWorkingSeconds)}
+                unit="hrs"
                 icon={<IconClock />}
                 iconClass="bg-indigo-100 text-indigo-700"
-                rows={[
-                  { label: 'Total working', value: formatDuration(summary.totalWorkingSeconds) },
-                  { label: 'Present days', value: String(summary.presentDays) },
-                ]}
-                info="Total Working Hours divided by present days."
+                tone="neutral"
+                chip={`${summary.presentDays} DAYS`}
+                subtext={`Total working ${shortDuration(summary.totalWorkingSeconds)} hrs`}
+                bar={{
+                  pct:
+                    summary.avgDailyWorkingSeconds !== null && summary.presentDays > 0 && summary.totalTargetSeconds > 0
+                      ? (summary.avgDailyWorkingSeconds / (summary.totalTargetSeconds / summary.presentDays)) * 100
+                      : null,
+                  tickPct: 100,
+                }}
+                info="Total Working Hours divided by present days. Bar = avg daily working vs avg daily target, black tick = 100%."
               />
               <KpiCard
-                label="Total Scheduled Hours"
-                value={formatDuration(summary.totalTargetSeconds)}
+                compact
+                label="Scheduled Hours"
+                value={shortDuration(summary.totalTargetSeconds)}
+                unit="hrs"
                 icon={<IconCalendar />}
                 iconClass="bg-slate-100 text-slate-700"
-                rows={[
-                  { label: 'Total working', value: formatDuration(summary.totalWorkingSeconds) },
-                  { label: 'Total lag', value: formatDuration(summary.totalLagSeconds) },
-                ]}
-                info="Sum of Raw Data Target Hour (column O) for the month."
+                tone="neutral"
+                subtext={`Working ${shortDuration(summary.totalWorkingSeconds)}h · Lag ${shortDuration(summary.totalLagSeconds)}h`}
+                segments={
+                  summary.totalTargetSeconds > 0
+                    ? [
+                        { pct: (summary.totalWorkingSeconds / summary.totalTargetSeconds) * 100, className: 'bg-emerald-600' },
+                        { pct: (summary.totalLagSeconds / summary.totalTargetSeconds) * 100, className: 'bg-amber-500' },
+                        {
+                          pct: Math.max(0, 100 - ((summary.totalWorkingSeconds + summary.totalLagSeconds) / summary.totalTargetSeconds) * 100),
+                          className: 'bg-slate-200',
+                        },
+                      ]
+                    : [{ pct: 100, className: 'bg-slate-200' }]
+                }
+                info="Sum of Raw Data Target Hour (column O) for the month. Bar: working (green) / lag (amber) / rest (grey) share of scheduled hours."
               />
               <KpiCard
+                compact
                 label="Total Lag Hours"
-                value={formatDuration(summary.totalLagSeconds)}
+                value={shortDuration(summary.totalLagSeconds)}
+                unit="hrs"
                 icon={<IconAlert />}
                 iconClass={TONE_ICON[lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))]}
-                rows={[
-                  {
-                    label: 'Avg lag / present day',
-                    value: formatDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)),
-                  },
-                  { label: 'Achievement avg', value: formatRatio(summary.avgAchievement) },
-                ]}
-                info="Sum of Raw Data Lag Hour (column P) for the month. Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red."
+                tone={lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))}
+                chip={toneChip(lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)))}
+                subtext={`Avg ${shortDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))} / present day`}
+                bar={lagBar(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))}
+                info="Sum of Raw Data Lag Hour (column P) for the month. Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red. Black tick = 30 min/day limit."
               />
               <KpiCard
-                label="Login % (avg)"
+                compact
+                label="Login %"
                 value={formatRatio(summary.avgLoginRatio)}
                 icon={<IconPercent />}
                 iconClass={TONE_ICON[loginTone(summary.avgLoginRatio)]}
-                rows={[
-                  { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
-                  { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
-                ]}
-                info="Average of Raw Data Login ratio (column H) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red."
+                tone={loginTone(summary.avgLoginRatio)}
+                chip={toneChip(loginTone(summary.avgLoginRatio), 'LOW')}
+                subtext="Target 95%"
+                bar={{ pct: ratioBarPct(summary.avgLoginRatio), tickPct: 95 }}
+                info="Average of Raw Data Login ratio (column H) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red. Black tick = 95% target."
               />
               <KpiCard
-                label="Logout % (avg)"
+                compact
+                label="Logout %"
                 value={formatRatio(summary.avgLogoutRatio)}
                 icon={<IconPercent />}
                 iconClass={TONE_ICON[loginTone(summary.avgLogoutRatio)]}
-                rows={[
-                  { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
-                  { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
-                ]}
-                info="Average of Raw Data Logout ratio (column I) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red."
+                tone={loginTone(summary.avgLogoutRatio)}
+                chip={toneChip(loginTone(summary.avgLogoutRatio), 'LOW')}
+                subtext="Target 95%"
+                bar={{ pct: ratioBarPct(summary.avgLogoutRatio), tickPct: 95 }}
+                info="Average of Raw Data Logout ratio (column I) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red. Black tick = 95% target."
               />
               <KpiCard
-                label="Achievement % (avg)"
+                compact
+                label="Achievement %"
                 value={formatRatio(summary.avgAchievement)}
                 icon={<IconPercent />}
                 iconClass={TONE_ICON[achievementTone(summary.avgAchievement)]}
-                rows={[
-                  { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
-                  { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
-                ]}
-                info="Average of Raw Data Achievement (column Q, Working / Target) over the days that have one."
+                tone={achievementTone(summary.avgAchievement)}
+                chip={toneChip(achievementTone(summary.avgAchievement), 'LOW')}
+                subtext={`Login ${formatRatio(summary.avgLoginRatio)} · Logout ${formatRatio(summary.avgLogoutRatio)}`}
+                bar={{ pct: ratioBarPct(summary.avgAchievement), tickPct: 95 }}
+                info="Average of Raw Data Achievement (column Q, Working / Target) over the days that have one. Black tick = 95% target."
               />
             </div>
           )}
