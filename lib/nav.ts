@@ -71,7 +71,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Dashboard',
     icon: 'dashboard',
-    href: '/',
+    href: '/dashboard',
     roles: ALL_ROLES,
     exact: true,
   },
