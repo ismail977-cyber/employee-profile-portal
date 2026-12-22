@@ -32,6 +32,11 @@ export interface AttentionItem {
   detail: string;
   href: string;
 }
+export interface RankingRow {
+  name: string; employeeId: string; average: number; components: number;
+  quality: number | null; kpi: number | null;
+  sales: number | null; salesUncapped: number | null; chat: number | null;
+}
 export interface LiveStatus {
   working: number;
   onBreak: number;
@@ -86,6 +91,15 @@ export interface ExecutiveDashboard {
   } | null;
   performanceTrend: { label: string; achievement: number | null }[];
   advisorRanking: { name: string; employeeId: string; iHelpId: string; achievement: number | null; lagSeconds: number }[];
+  /** Ismail 2026-12-22: ranking by average of Quality %, KPI score,
+   *  Sales % (units/target, capped 100 for averaging) and Chat %
+   *  (sessions vs team average, capped 100). Team: top/bottom 10.
+   *  Advisor: own entry + position only. Viewer: null. */
+  performanceRanking: {
+    top: RankingRow[]; bottom: RankingRow[];
+    my: (RankingRow & { position: number }) | null;
+    totalRanked: number; excluded: number; formula: string;
+  } | null;
   lagByAdvisor: { name: string; iHelpId: string; lagSeconds: number; lagPerDaySeconds: number | null; loginPct: number | null }[];
   attention: AttentionItem[];
   pending: { swaps: number | null; reconciliation: number | null };
@@ -101,6 +115,14 @@ function monthRange(month: string): { from: string; to: string } {
   const [y, m] = month.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+type RosterRow = { employee_id: string; employee_name: string; email: string;
+  i_help_id: string; designation: string; employment_status: string };
+/** Name matching across modules (quality/chat use display names). */
+function normName(n: string | null | undefined): string {
+  return (n || '').toLowerCase().replace(/\b(md|mst|mr|mrs|miss)\.?\b/g, ' ')
+    .replace(/[^a-z ]/g, ' ').replace(/muntaha/g, 'munthana')
+    .replace(/\s+/g, ' ').trim();
 }
 function settled<T>(r: PromiseSettledResult<T>): T | null {
   return r.status === 'fulfilled' ? r.value : null;
@@ -180,9 +202,9 @@ async function buildDashboard(
 
   const [empRes, roleRes, perfRes, todayPerfRes, salesRes, leadsRes, chatRes, qualityRes, kpiRes, swapRes, reconRes, trendRes, live, salesRowsRes] =
     await Promise.allSettled([
-      scope === 'viewer' || isTeam
-        ? sb!.from('employees').select('designation,employment_status').limit(500)
-        : Promise.resolve(null),
+      sb!.from('employees')
+        .select('employee_id,employee_name,email,i_help_id,designation,employment_status')
+        .limit(500),
       isTeam
         ? sb!.from('portal_roles').select('role').limit(200)
         : Promise.resolve(null),
@@ -193,17 +215,17 @@ async function buildDashboard(
       scope === 'viewer'
         ? Promise.resolve(null)
         : sb!.from('performance_daily')
-            .select('attendance,i_help_id')
+            .select('attendance,i_help_id,advisor_name,achievement,working_seconds,target_seconds,lag_seconds,login_ratio,logout_ratio')
             .eq('work_date', today)
             .limit(200),
       salesDashboardFromSupabase(user, from, to),
       leadStatsFromSupabase(user, {}), // overall pipeline, matches /leads (not period submissions)
-      scope === 'viewer' || isAdvisor
-        ? Promise.resolve(null) // chat blocked for viewer; agent mapping not reliable for advisor-own
+      scope === 'viewer'
+        ? Promise.resolve(null) // chat blocked for viewer
         : getChatOverview({ from, to }),
       scope === 'viewer'
         ? Promise.resolve(null)
-        : getQualityReport({ from, to, advisor: isAdvisor ? user.advisorName : null }),
+        : getQualityReport({ from, to }), // team aggregates; advisor card filtered server-side below
       scope === 'viewer' || mode === 'today' || month !== currentMonthDhaka()
         ? Promise.resolve(null) // KPI sheet holds the current period only
         : getKpi(),
@@ -233,8 +255,8 @@ async function buildDashboard(
 
   // Workforce
   let workforce: ExecutiveDashboard['workforce'] = null;
-  const empData = settled(empRes) as { data: { designation: string; employment_status: string }[] | null } | null;
-  if (empData?.data) {
+  const empData = settled(empRes) as { data: RosterRow[] | null } | null;
+  if (empData?.data && scope !== 'advisor') {
     const active = empData.data.filter((e) => (e.employment_status || '').toLowerCase() === 'active');
     const roles = (settled(roleRes) as { data: { role: string }[] | null } | null)?.data || [];
     workforce = {
@@ -376,7 +398,13 @@ async function buildDashboard(
         daily: [], latestDataDate: latest,
       };
     } else {
-      const rankingAll = [...agg.values()].sort((a, b) => b.units - a.units || b.revenue - a.revenue);
+      // Ranking = current roster only (departed advisors' rows stay in
+      // team totals, matching Sales page 'Not in roster', but never rank).
+      const rosterEmails = new Set((empData?.data || [])
+        .map((e) => canonicalSalesEmail(e.email)).filter(Boolean));
+      const rankingAll = [...agg.values()]
+        .filter((a) => rosterEmails.size === 0 || rosterEmails.has(a.email))
+        .sort((a, b) => b.units - a.units || b.revenue - a.revenue);
       const units = scopedSalesRows.length;
       const revenue = scopedSalesRows.reduce((a, r) => a + (Number(r.price) || 0), 0);
       sales = {
@@ -412,17 +440,25 @@ async function buildDashboard(
   } : null;
 
   const chatRaw = settled(chatRes);
-  const chat: ExecutiveDashboard['chat'] = chatRaw ? {
+  const chat: ExecutiveDashboard['chat'] = chatRaw && !isAdvisor ? {
     sessions: chatRaw.kpis.total_sessions, visitors: chatRaw.kpis.unique_visitors,
     activeAdvisors: chatRaw.kpis.active_advisors,
     daily: (chatRaw.daily || []).map((d) => ({ date: d.date, sessions: d.sessions })),
   } : null;
 
   const qualityRaw = settled(qualityRes);
-  const quality: ExecutiveDashboard['quality'] = qualityRaw && qualityRaw.kpis.total_evaluations > 0 ? {
-    avgScore: qualityRaw.kpis.avg_score, evaluations: qualityRaw.kpis.total_evaluations,
-    advisorsEvaluated: qualityRaw.kpis.advisors_evaluated, below: qualityRaw.kpis.below,
-  } : null;
+  const myQuality = isAdvisor && qualityRaw
+    ? qualityRaw.advisors.find((a) => normName(a.advisor_name) === normName(user.advisorName))
+    : undefined;
+  const quality: ExecutiveDashboard['quality'] = isAdvisor
+    ? (myQuality && myQuality.evals > 0 ? {
+        avgScore: myQuality.avg_score, evaluations: myQuality.evals,
+        advisorsEvaluated: 1, below: myQuality.criticals,
+      } : null)
+    : qualityRaw && qualityRaw.kpis.total_evaluations > 0 ? {
+        avgScore: qualityRaw.kpis.avg_score, evaluations: qualityRaw.kpis.total_evaluations,
+        advisorsEvaluated: qualityRaw.kpis.advisors_evaluated, below: qualityRaw.kpis.below,
+      } : null;
 
   const kpiRaw = settled(kpiRes);
   let kpi: ExecutiveDashboard['kpi'] = null;
@@ -513,11 +549,75 @@ async function buildDashboard(
     };
   });
 
+  // ---- Advisor Performance Ranking (Quality/KPI/Sales/Chat average) ----
+  let performanceRanking: ExecutiveDashboard['performanceRanking'] = null;
+  if (scope !== 'viewer' && mode === 'monthly') {
+    const roster = (empData?.data || []).filter(
+      (e) => (e.employment_status || '').toLowerCase() === 'active');
+    const qualityByName = new Map((qualityRaw?.advisors || [])
+      .map((a) => [normName(a.advisor_name), a.avg_score]));
+    // KPI sheet period must match the selected month, else its scores
+    // are NOT this month's and must not enter the ranking.
+    const kpiPeriodOk = !!kpiRaw && normName(kpiRaw.period) === normName(periodLabel(month));
+    const kpiById = new Map(kpiPeriodOk ? kpiRaw!.advisors.map((a) => [String(a.id), a.totalScore]) : []);
+    const kpiByName = new Map(kpiPeriodOk ? kpiRaw!.advisors.map((a) => [normName(a.name), a.totalScore]) : []);
+    const salesByEmail = new Map<string, number>();
+    scopedSalesRows?.forEach((r) => {
+      const email = canonicalSalesEmail(r.agent_email);
+      if (email) salesByEmail.set(email, (salesByEmail.get(email) || 0) + 1);
+    });
+    const salesTarget = salesRaw?.target ?? 0;
+    // Chat %: sessions vs average of mapped agents, capped 100.
+    const chatByName = new Map<string, number>();
+    const rosterNames = new Set(roster.map((e) => normName(e.employee_name)));
+    const mappedAgents = (chatRaw?.agents || [])
+      .filter((a) => rosterNames.has(normName(a.agent)));
+    const avgSessions = mappedAgents.length
+      ? mappedAgents.reduce((a, x) => a + x.sessions, 0) / mappedAgents.length : 0;
+    mappedAgents.forEach((a) => {
+      if (avgSessions > 0) {
+        chatByName.set(normName(a.agent),
+          Math.round(Math.min(100, (a.sessions / avgSessions) * 100) * 10) / 10);
+      }
+    });
+    const rows: RankingRow[] = [];
+    let excluded = 0;
+    roster.forEach((e) => {
+      const key = normName(e.employee_name);
+      const qualityScore = qualityByName.get(key) ?? null;
+      const kpiScore = kpiById.get(String(e.i_help_id)) ?? kpiByName.get(key) ?? null;
+      const units = salesByEmail.get(canonicalSalesEmail(e.email));
+      const salesUncapped = units !== undefined && salesTarget > 0
+        ? Math.round((units / salesTarget) * 1000) / 10 : null;
+      const salesScore = salesUncapped === null ? null : Math.min(100, salesUncapped);
+      const chatScore = chatByName.get(key) ?? null;
+      const parts = [qualityScore, kpiScore, salesScore, chatScore]
+        .filter((v): v is number => v !== null && Number.isFinite(v));
+      if (parts.length < 2) { excluded += 1; return; }
+      rows.push({
+        name: e.employee_name, employeeId: e.employee_id,
+        average: Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 10) / 10,
+        components: parts.length,
+        quality: qualityScore, kpi: kpiScore,
+        sales: salesScore, salesUncapped, chat: chatScore,
+      });
+    });
+    rows.sort((a, b) => b.average - a.average || a.name.localeCompare(b.name));
+    const myIdx = isAdvisor ? rows.findIndex((r) => r.employeeId === user.employeeId) : -1;
+    performanceRanking = {
+      top: isTeam ? rows.slice(0, 10) : [],
+      bottom: isTeam ? rows.slice(-10).reverse() : [],
+      my: myIdx >= 0 ? { ...rows[myIdx], position: myIdx + 1 } : null,
+      totalRanked: rows.length, excluded,
+      formula: 'Average of Quality %, KPI score, Sales % (units/target, capped 100) and Chat % (sessions vs team average, capped 100). Missing = —, averaged over available (min 2).',
+    };
+  }
+
   return {
     scope, role: user.role, month, period: mode === 'today' ? `Today · ${today}` : periodLabel(month), mode,
     generatedAt: new Date().toISOString(),
     workforce, attendanceToday, attendanceMonth, performance, sales, leads,
-    chat, quality, kpi, lagByAdvisor, performanceTrend, advisorRanking, attention, pending,
+    chat, quality, kpi, lagByAdvisor, performanceTrend, advisorRanking, performanceRanking, attention, pending,
     live: settled(live),
   };
 }
