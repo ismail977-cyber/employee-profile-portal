@@ -51,36 +51,77 @@ const SEVERITY_LABEL: Record<string, string> = {
 function Section({ title, children, href, className = '' }:
   { title: string; children: React.ReactNode; href?: string; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${className}`}>
+    <section className={`rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-800">{title}</h2>
-        {href && <Link href={href} className="shrink-0 text-xs font-semibold text-teal-700 hover:underline">View All →</Link>}
+        <h2 className="text-sm font-bold text-slate-100">{title}</h2>
+        {href && <Link href={href} className="shrink-0 text-xs font-semibold text-teal-300 hover:underline">View All →</Link>}
       </div>
       {children}
     </section>
   );
 }
 function Empty({ text }: { text: string }) {
-  return <p className="py-6 text-center text-sm text-slate-400">{text}</p>;
+  return <p className="py-6 text-center text-sm text-slate-500">{text}</p>;
 }
 /** Pastel KPI card matching the reference design. */
 function PastelCard({ href, label, value, sub, bg, icon, spark }:
   { href: string; label: string; value: string; sub: string; bg: string;
     icon: React.ReactNode; spark?: (number | null)[] }) {
   return (
-    <Link href={href} className={`block rounded-2xl border border-slate-200/60 p-3.5 shadow-sm transition hover:-translate-y-0.5 ${bg}`}>
-      <span className="flex items-center gap-1.5 text-[12px] font-bold text-slate-700">
+    <Link href={href} className={`block rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur transition hover:-translate-y-0.5 hover:border-teal-400/40`}>
+      <span className="flex items-center gap-1.5 text-[12px] font-bold text-slate-300">
         <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
         <span className="truncate">{label}</span>
       </span>
-      <span className="mt-1.5 block text-[26px] font-extrabold leading-none text-slate-900">{value}</span>
+      <span className="mt-1.5 block text-[26px] font-extrabold leading-none text-white">{value}</span>
       <span className="mt-1.5 flex items-end justify-between gap-2">
-        <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-tight text-slate-500">{sub}</span>
+        <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-tight text-slate-400">{sub}</span>
         {spark && spark.length > 1 && (
           <span className="hidden w-14 shrink-0 opacity-70 2xl:block"><Sparkline values={spark} height={22} /></span>
         )}
       </span>
     </Link>
+  );
+}
+
+function RankingList({ rows, startRank, advisor, my, total, bottom }:
+  { rows: import('@/lib/executive-dashboard').RankingRow[]; startRank: number;
+    advisor: boolean; my: (import('@/lib/executive-dashboard').RankingRow & { position: number }) | null;
+    total: number; bottom?: boolean }) {
+  const cell = (v: number | null) => (v === null ? '—' : `${Math.round(v)}`);
+  if (advisor) {
+    if (!my) return <Empty text="Your ranking score is not available yet (need at least 2 of Quality / KPI / Sales / Chat)." />;
+    return (
+      <div className="text-sm text-slate-200">
+        <p className="text-3xl font-extrabold text-white">{my.average}<span className="text-sm text-slate-400"> / 100</span></p>
+        <p className="mt-1 text-xs text-slate-400">Your position: <b className="text-teal-300">#{my.position}</b> of {total} advisors</p>
+        <p className="mt-2 text-[11px] text-slate-500">Quality {cell(my.quality)} · KPI {cell(my.kpi)} · Sales {cell(my.salesUncapped)} · Chat {cell(my.chat)}</p>
+      </div>
+    );
+  }
+  if (rows.length === 0) return <Empty text={DNA} />;
+  return (
+    <ol className="space-y-2">
+      {rows.map((r, i) => (
+        <li key={r.employeeId || i} className="flex items-center gap-2 text-sm">
+          <span className={`w-6 shrink-0 text-right font-extrabold ${bottom ? 'text-rose-300' : 'text-teal-300'}`}>
+            {bottom ? total - i : startRank + i}
+          </span>
+          <span className="min-w-0 flex-1">
+            <Link href={`/employee/${r.employeeId}`}
+              className="block truncate font-semibold text-slate-100 hover:text-teal-300 hover:underline">{r.name}</Link>
+            <span className="block text-[10px] text-slate-500">
+              Q {cell(r.quality)} · KPI {cell(r.kpi)} · Sales {cell(r.salesUncapped)} · Chat {cell(r.chat)}
+            </span>
+          </span>
+          <span className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-white/10 sm:block">
+            <span className={`block h-full rounded-full ${r.average >= 80 ? 'bg-gradient-to-r from-teal-500 to-emerald-400' : r.average >= 60 ? 'bg-amber-400' : 'bg-rose-500'}`}
+              style={{ width: `${Math.min(100, Math.max(0, r.average))}%` }} />
+          </span>
+          <span className="w-12 shrink-0 text-right font-extrabold text-white">{r.average}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -132,23 +173,24 @@ export default function DashboardClient() {
   const chatSpark = data?.chat?.daily.map((d) => d.sessions);
 
   return (
-    <div className="mx-auto w-full max-w-full space-y-4 overflow-x-hidden">
+    <div className="mx-auto w-full max-w-full space-y-4 overflow-x-hidden rounded-3xl border border-slate-800 bg-[radial-gradient(600px_300px_at_15%_0%,rgba(19,78,74,0.55),transparent_60%),radial-gradient(600px_300px_at_90%_0%,rgba(30,58,138,0.5),transparent_55%),#070d1f] p-4 text-slate-200 sm:p-5">
       {/* Header + global filters (reference layout) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Executive Overview</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-[10px] font-bold tracking-[3px] text-teal-300">CX DIGITAL · EXECUTIVE COMMAND CENTER</p>
+          <h1 className="text-2xl font-extrabold text-white">Executive Overview</h1>
+          <p className="text-sm text-slate-400">
             Your team&apos;s operational performance at a glance
             {data && ` · ${data.period}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex overflow-hidden rounded-full border border-slate-300 bg-white p-0.5 text-xs font-semibold">
+          <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[0.06] p-0.5 text-xs font-semibold">
             {(['today', 'monthly'] as const).map((m) => (
               <UiSdkButton key={m} variant="unstyled" size="unstyled" type="button"
                 aria-label={m === 'monthly' ? 'Monthly view' : 'Today view'}
                 onClick={() => setMode(m)}
-                className={`rounded-full px-4 py-1.5 ${mode === m ? 'bg-blue-600 text-white' : 'text-slate-600'}`}>
+                className={`rounded-full px-4 py-1.5 ${mode === m ? 'bg-gradient-to-r from-teal-600 to-blue-600 text-white' : 'text-slate-300'}`}>
                 {m === 'monthly' ? 'Monthly' : 'Today'}
               </UiSdkButton>
             ))}
@@ -174,7 +216,7 @@ export default function DashboardClient() {
       {loading && !data && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-6" aria-label="Loading dashboard">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-slate-100" />
+            <div key={i} className="h-28 animate-pulse rounded-2xl border border-white/10 bg-white/[0.05]" />
           ))}
         </div>
       )}
@@ -224,7 +266,7 @@ export default function DashboardClient() {
           </div>
 
           {/* Additional KPI cards */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&_.bg-white]:bg-white/[0.05] [&_.text-slate-900]:text-white [&_.border-slate-200]:border-white/10">
             <Link href={isAdvisor ? '/leads' : '/analytics'} className="block">
               <KpiCard compact label={isAdvisor ? 'My Leads (Overall)' : 'Leads (Overall)'} icon={<IconPhone />}
                 iconClass="bg-violet-100 text-violet-700"
@@ -315,51 +357,23 @@ export default function DashboardClient() {
             </Section>
           </div>
 
-          {/* Ranking / Live / Attention (reference 3 columns) */}
-          <div className="grid gap-3 lg:grid-cols-3">
-            <Section title="Advisor Performance Ranking" href="/kpi/overview">
-              {isTeam && data.advisorRanking.length > 0 ? (
-                <ol className="space-y-3">
-                  {data.advisorRanking.map((r, i) => (
-                    <li key={r.iHelpId || i} className="flex items-center gap-2.5 text-sm">
-                      <span className="w-4 shrink-0 font-bold text-slate-700">{i + 1}</span>
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-extrabold text-teal-800">
-                        {r.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        {r.employeeId ? (
-                          <Link href={`/employee/${r.employeeId}`}
-                            className="block truncate font-semibold text-slate-800 hover:text-teal-700 hover:underline">{r.name}</Link>
-                        ) : <span className="block truncate font-semibold text-slate-800">{r.name}</span>}
-                        <span className="block text-[11px] text-slate-400">{r.employeeId || `I-help ${r.iHelpId}`}</span>
-                      </span>
-                      <span className="hidden h-2 w-20 shrink-0 overflow-hidden rounded-full bg-slate-100 sm:block">
-                        <span className={`block h-full rounded-full ${(r.achievement ?? 0) >= 95 ? 'bg-emerald-500' : (r.achievement ?? 0) >= 85 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                          style={{ width: `${Math.min(100, Math.max(0, r.achievement ?? 0))}%` }} />
-                      </span>
-                      <span className="w-14 shrink-0 text-right font-bold text-slate-900">
-                        {r.achievement === null ? '—' : `${Math.round(r.achievement)}%`}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : isAdvisor && data.sales?.ranking[0] ? (
-                <div className="text-sm text-slate-700">
-                  <p className="font-bold">{data.sales.ranking[0].name}</p>
-                  <p className="mt-1 text-slate-500">
-                    {data.sales.units} units · {taka(data.sales.revenue)} ·{' '}
-                    {data.sales.achievementPct ?? '—'}% of target
-                  </p>
-                  <Link href="/sales/my" className="mt-2 inline-block text-xs font-semibold text-teal-700 hover:underline">
-                    Open My Sales Report →
-                  </Link>
-                </div>
-              ) : <Empty text={DNA} />}
+          {/* Ranking Top/Bottom 10 + Live + Attention */}
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
+            <Section title="🏆 Advisor Performance Ranking — Top 10" href="/kpi">
+              <RankingList rows={data.performanceRanking?.top ?? []} startRank={1} advisor={isAdvisor} my={data.performanceRanking?.my ?? null} total={data.performanceRanking?.totalRanked ?? 0} />
+              {data.performanceRanking && (
+                <p className="mt-2 text-[11px] leading-snug text-slate-500">{data.performanceRanking.formula}
+                  {data.performanceRanking.excluded > 0 && ` ${data.performanceRanking.excluded} advisor(s) excluded (less than 2 scores).`}</p>
+              )}
+            </Section>
+
+            <Section title="⚠️ Needs Improvement — Bottom 10" href="/kpi">
+              <RankingList rows={data.performanceRanking?.bottom ?? []} startRank={Math.max(1, (data.performanceRanking?.totalRanked ?? 10) - 9)} advisor={isAdvisor} my={null} total={data.performanceRanking?.totalRanked ?? 0} bottom />
             </Section>
 
             <Section title="Live Team Status" href={isAdvisor ? '/activity' : '/activity/live'}>
               {!live ? <Empty text={DNA} /> : isAdvisor ? (
-                <div className="text-sm text-slate-700">
+                <div className="text-sm text-slate-200">
                   {live.myActivity ? (
                     <p><span className="font-bold text-emerald-700">● Working now:</span> {live.myActivity.activity}
                       <span className="block text-xs text-slate-500">
@@ -373,12 +387,12 @@ export default function DashboardClient() {
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-700">Working {live.working}</span>
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700">Break {live.onBreak}</span>
                     <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-700">Meeting {live.inMeeting}</span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Not Active {live.notActive}</span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-slate-400">Not Active {live.notActive}</span>
                   </div>
                   {isTeam && live.active.length > 0 ? (
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-100 text-slate-400">
+                        <tr className="border-b border-white/10 text-slate-400">
                           <th className="py-1 pr-2 font-semibold">Employee</th>
                           <th className="py-1 pr-2 font-semibold">Current Task</th>
                           <th className="py-1 pr-2 font-semibold">Duration</th>
@@ -391,10 +405,10 @@ export default function DashboardClient() {
                             : a.status === 'meeting' ? ['Meeting', 'bg-sky-100 text-sky-700']
                             : ['Working', 'bg-emerald-100 text-emerald-700'];
                           return (
-                            <tr key={i} className="border-b border-slate-50">
-                              <td className="max-w-[110px] truncate py-1.5 pr-2 font-semibold text-slate-800">{a.name}</td>
-                              <td className="max-w-[100px] truncate py-1.5 pr-2 text-slate-600">{a.activity}</td>
-                              <td className="py-1.5 pr-2 text-slate-600">{durationSince(a.startedAt)}</td>
+                            <tr key={i} className="border-b border-white/5">
+                              <td className="max-w-[110px] truncate py-1.5 pr-2 font-semibold text-slate-100">{a.name}</td>
+                              <td className="max-w-[100px] truncate py-1.5 pr-2 text-slate-400">{a.activity}</td>
+                              <td className="py-1.5 pr-2 text-slate-400">{durationSince(a.startedAt)}</td>
                               <td className="py-1.5">
                                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${status[1]}`}>{status[0]}</span>
                               </td>
@@ -425,7 +439,7 @@ export default function DashboardClient() {
                           {SEVERITY_LABEL[a.severity]}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold text-slate-800">{a.title}</span>
+                          <span className="block truncate font-bold text-slate-100">{a.title}</span>
                           <span className="block truncate text-xs text-slate-500">{a.detail}</span>
                         </span>
                         <span className="shrink-0 text-slate-300">›</span>
@@ -460,15 +474,15 @@ export default function DashboardClient() {
                     <li key={`${r.email}-${i}`} className="flex items-center gap-2">
                       <span className="w-6 shrink-0 text-right font-bold text-slate-400">{i + 1}.</span>
                       {isTeam ? (
-                        <Link className="min-w-0 flex-1 truncate font-semibold text-slate-800 hover:text-teal-700 hover:underline"
+                        <Link className="min-w-0 flex-1 truncate font-semibold text-slate-100 hover:text-teal-300 hover:underline"
                           href={`/sales/advisor?email=${encodeURIComponent(r.email)}&name=${encodeURIComponent(r.name)}`}>
                           {r.name}
                         </Link>
-                      ) : <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.name}</span>}
+                      ) : <span className="min-w-0 flex-1 truncate font-semibold text-slate-100">{r.name}</span>}
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${r.zone === 'safe' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                         {r.zone === 'safe' ? 'SAFE' : 'RED'}
                       </span>
-                      <span className="shrink-0 font-bold text-slate-900">{r.units} units</span>
+                      <span className="shrink-0 font-bold text-white">{r.units} units</span>
                       <span className="hidden shrink-0 text-xs text-slate-500 sm:inline">{taka(r.revenue)}</span>
                     </li>
                   ))}
@@ -517,14 +531,14 @@ export default function DashboardClient() {
                   ...(isAdvisor ? [['My Activity', '/activity'], ['My Roster', '/roster/my']] : []),
                 ].map(([label, href]) => (
                   <Link key={label} href={href}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-700">
+                    className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:border-teal-400/50 hover:text-teal-300">
                     {label}
                   </Link>
                 ))}
               </div>
             </Section>
             <Section title="Data Health">
-              <ul className="space-y-1.5 text-xs text-slate-600">
+              <ul className="space-y-1.5 text-xs text-slate-400">
                 <li><span className="font-bold text-emerald-700">✓</span> Portal data loaded ·{' '}
                   {new Date(data.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</li>
                 <li><span className="font-bold text-emerald-700">✓</span> Sales data latest date:{' '}
@@ -533,7 +547,7 @@ export default function DashboardClient() {
               </ul>
               <UiSdkButton variant="unstyled" size="unstyled" type="button" aria-label="Refresh data"
                 onClick={load}
-                className="mt-3 rounded-full border border-teal-600 px-3 py-1 text-xs font-bold text-teal-700">
+                className="mt-3 rounded-full border border-teal-400/60 px-3 py-1 text-xs font-bold text-teal-300">
                 Refresh Data
               </UiSdkButton>
               <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
