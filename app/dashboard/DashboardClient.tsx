@@ -75,9 +75,9 @@ function PastelCard({ href, label, value, sub, bg, icon, spark }:
       </span>
       <span className="mt-1.5 block text-[26px] font-extrabold leading-none text-slate-900">{value}</span>
       <span className="mt-1.5 flex items-end justify-between gap-2">
-        <span className="text-[11px] font-medium leading-tight text-slate-500">{sub}</span>
+        <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-tight text-slate-500">{sub}</span>
         {spark && spark.length > 1 && (
-          <span className="w-16 shrink-0 opacity-70"><Sparkline values={spark} height={22} /></span>
+          <span className="hidden w-14 shrink-0 opacity-70 2xl:block"><Sparkline values={spark} height={22} /></span>
         )}
       </span>
     </Link>
@@ -153,8 +153,8 @@ export default function DashboardClient() {
               </UiSdkButton>
             ))}
           </div>
-          <UiSdkSelect value={month} aria-label="Select date range"
-            onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-full text-xs">
+          <UiSdkSelect value={month} aria-label="Select date range" disabled={mode === 'today'}
+            onChange={(e) => setMonth(e.target.value)} className={`h-9 rounded-full text-xs ${mode === 'today' ? 'opacity-40' : ''}`}>
             {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </UiSdkSelect>
           <UiSdkSelect value="all" aria-label="Select team" onChange={() => {}}
@@ -193,12 +193,18 @@ export default function DashboardClient() {
               icon={<IconCheck />}
               value={activeNow === null ? DNA : num(activeNow)}
               sub={live ? `${live.working} working · ${live.onBreak} break · ${live.inMeeting} meeting` : 'Live data unavailable'} />
-            <PastelCard href="/roster" label="Attendance Rate" bg="bg-violet-50"
+            <PastelCard href="/kpi/overview" label="Attendance Rate" bg="bg-violet-50"
               icon={<IconCalendar />}
-              value={data.attendanceToday?.rate == null ? DNA : `${data.attendanceToday.rate}%`}
-              sub={data.attendanceToday
-                ? `Today: ${data.attendanceToday.present} present · ${data.attendanceToday.absent} absent · ${data.attendanceToday.off} OFF`
-                : 'Attendance data unavailable'} />
+              value={(() => {
+                const a = mode === 'today' ? data.attendanceToday : data.attendanceMonth;
+                if (!a || a.present + a.absent === 0) return DNA;
+                return `${Math.round((a.present / (a.present + a.absent)) * 1000) / 10}%`;
+              })()}
+              sub={(() => {
+                const a = mode === 'today' ? data.attendanceToday : data.attendanceMonth;
+                if (!a) return mode === 'today' ? 'Today attendance not synced yet' : 'Attendance data unavailable';
+                return `${mode === 'today' ? 'Today' : 'This month'}: ${a.present} present · ${a.absent} absent · ${a.off} OFF`;
+              })()} />
             <PastelCard href="/kpi/overview" label={isAdvisor ? 'My Achievement' : 'Team Achievement'} bg="bg-teal-50"
               icon={<IconPercent />}
               value={perf?.achievement == null ? DNA : `${Math.round(perf.achievement)}%`}
@@ -206,8 +212,10 @@ export default function DashboardClient() {
               spark={data.performanceTrend.map((t) => t.achievement)} />
             <PastelCard href={isAdvisor ? '/sales/my' : '/sales'} label="Sales Achievement" bg="bg-amber-50"
               icon={<IconCheck />}
-              value={data.sales?.achievementPct == null ? DNA : `${data.sales.achievementPct}%`}
-              sub={data.sales ? `${num(data.sales.units)} units · ${taka(data.sales.revenue)}` : 'Sales data unavailable'}
+              value={!data.sales ? DNA : mode === 'today' ? `${num(data.sales.units)} units`
+                : data.sales.achievementPct == null ? DNA : `${data.sales.achievementPct}%`}
+              sub={data.sales ? `${num(data.sales.units)} units · ${taka(data.sales.revenue)}`
+                : mode === 'today' ? 'No sales recorded today yet' : 'Sales data unavailable'}
               spark={salesSpark} />
             <PastelCard href="/kpi/overview" label="Total Lag Hours" bg="bg-rose-50"
               icon={<IconClock />}
@@ -218,14 +226,14 @@ export default function DashboardClient() {
           {/* Additional KPI cards */}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <Link href={isAdvisor ? '/leads' : '/analytics'} className="block">
-              <KpiCard compact label={isAdvisor ? 'My Leads' : 'Leads'} icon={<IconPhone />}
+              <KpiCard compact label={isAdvisor ? 'My Leads (Overall)' : 'Leads (Overall)'} icon={<IconPhone />}
                 iconClass="bg-violet-100 text-violet-700"
                 value={data.leads ? num(data.leads.total) : DNA}
                 tone={!data.leads ? 'neutral' : data.leads.overdue > 100 ? 'bad' : data.leads.overdue > 0 ? 'warn' : 'good'}
                 chip={data.leads ? `${data.leads.conversionRate}% CONV.` : 'NO DATA'}
                 subtext={data.leads ? `Purchased ${num(data.leads.purchased)} · Overdue ${num(data.leads.overdue)}` : 'Lead data unavailable'}
                 bar={{ pct: data.leads?.conversionRate ?? null }}
-                info="Potential leads submitted in the selected period." />
+                info="Overall lead pipeline, same totals as Potential Lead Management." />
             </Link>
             {scope !== 'viewer' && (
               <Link href="/chat" className="block">
@@ -252,7 +260,7 @@ export default function DashboardClient() {
             )}
             {scope !== 'viewer' && (
               <Link href="/kpi" className="block">
-                <KpiCard compact label={isAdvisor ? 'My KPI Score' : 'KPI Team Average'} icon={<IconPercent />}
+                <KpiCard compact label={isAdvisor ? 'My KPI Score' : 'KPI Average'} icon={<IconPercent />}
                   iconClass="bg-indigo-100 text-indigo-700"
                   value={isAdvisor
                     ? (data.kpi?.myScore == null ? DNA : String(Math.round(data.kpi.myScore)))
@@ -262,7 +270,7 @@ export default function DashboardClient() {
                     : ((data.kpi.teamAverage ?? 0) >= 95 ? 'good' : (data.kpi.teamAverage ?? 0) >= 85 ? 'warn' : 'bad')}
                   chip={isAdvisor ? (data.kpi?.myCategory ? `CATEGORY ${data.kpi.myCategory}` : 'NO DATA')
                     : data.kpi?.counts ? `A ${data.kpi.counts.A} · B ${data.kpi.counts.B} · C ${data.kpi.counts.C} · D ${data.kpi.counts.D}` : 'NO DATA'}
-                  subtext={data.kpi ? data.kpi.period : 'KPI holds the current period only'}
+                  subtext={data.kpi ? data.kpi.period : mode === 'today' ? 'KPI is monthly — switch to Monthly' : 'KPI holds the current period only'}
                   bar={{ pct: isAdvisor ? data.kpi?.myScore ?? null : data.kpi?.teamAverage ?? null, tickPct: 80 }}
                   info="KPI Performance sheet values, shown as-is." />
               </Link>
@@ -296,9 +304,9 @@ export default function DashboardClient() {
                   </>
                 )}
             </Section>
-            <Section title="Attendance Overview" href="/kpi/overview">
+            <Section title={mode === 'today' ? 'Attendance Today' : 'Attendance Overview (Month)'} href="/kpi/overview">
               {!data.attendanceMonth ? <Empty text={DNA} /> : (
-                <DonutChart centerLabel="advisor-days" segments={[
+                <DonutChart centerLabel={mode === 'today' ? 'advisors' : 'advisor-days'} segments={[
                   { label: 'Present', value: data.attendanceMonth.present, color: '#16a34a' },
                   { label: 'Absent', value: data.attendanceMonth.absent, color: '#dc2626' },
                   { label: 'OFF', value: data.attendanceMonth.off, color: '#f59e0b' },
@@ -379,9 +387,8 @@ export default function DashboardClient() {
                       </thead>
                       <tbody>
                         {live.active.slice(0, 6).map((a, i) => {
-                          const n = a.activity.toLowerCase();
-                          const status = n.includes('break') ? ['Break', 'bg-amber-100 text-amber-700']
-                            : n.includes('meeting') || n.includes('briefing') ? ['Meeting', 'bg-sky-100 text-sky-700']
+                          const status = a.status === 'break' ? ['Break', 'bg-amber-100 text-amber-700']
+                            : a.status === 'meeting' ? ['Meeting', 'bg-sky-100 text-sky-700']
                             : ['Working', 'bg-emerald-100 text-emerald-700'];
                           return (
                             <tr key={i} className="border-b border-slate-50">
@@ -433,7 +440,7 @@ export default function DashboardClient() {
           {/* Extra charts */}
           <div className="grid gap-3 lg:grid-cols-2">
             {isTeam && (
-              <Section title="Lag Hours by Advisor (Top 10)" href="/kpi/overview">
+              <Section title="Lag Hours by Advisor — Top 10 (Performance Overview)" href="/kpi/overview">
                 {data.lagByAdvisor.length === 0 ? <Empty text={DNA} /> : (
                   <HorizontalBarChart compact
                     points={data.lagByAdvisor.map((a) => ({
@@ -446,7 +453,7 @@ export default function DashboardClient() {
                 )}
               </Section>
             )}
-            <Section title={isAdvisor ? 'My Sales' : 'Sales Ranking (Top 10)'} href={isAdvisor ? '/sales/my' : '/sales'}>
+            <Section title={isAdvisor ? 'My Sales' : mode === 'today' ? 'Sales Ranking Today' : 'Sales Ranking — This Month (Top 10)'} href={isAdvisor ? '/sales/my' : '/sales'}>
               {!data.sales || data.sales.ranking.length === 0 ? <Empty text={DNA} /> : (
                 <ul className="space-y-1.5 text-sm">
                   {data.sales.ranking.map((r, i) => (
