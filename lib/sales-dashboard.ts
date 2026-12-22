@@ -102,10 +102,24 @@ async function fetchAll<T>(
   return out;
 }
 
+// Egress fix 2026-12-22 (Supabase quota): cache the month's sales
+// rows server-side for 5 minutes (the page auto-refreshes every
+// 5 min per viewer; rows only change on the 15-min sheet sync).
+const SALES_ROWS_CACHE_TTL_MS = 300_000;
+const salesRowsCache = new Map<string, { rows: SalesTxRow[]; expiresAt: number }>();
+const salesRowsInFlight = new Map<string, Promise<SalesTxRow[]>>();
+
 async function fetchSalesRows(dateFrom: string, dateTo: string): Promise<SalesTxRow[]> {
+  const key = `${dateFrom}|${dateTo}`;
+  const cached = salesRowsCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.rows;
+  if (cached) salesRowsCache.delete(key);
+  const existing = salesRowsInFlight.get(key);
+  if (existing) return existing;
+
   const sb = getSupabase();
   if (!sb) throw new Error('Supabase is not configured.');
-  return fetchAll<SalesTxRow>(async (from, to) => {
+  const pending = fetchAll<SalesTxRow>(async (from, to) => {
     const { data, error } = await sb
       .from('sales_transactions')
       .select(SALES_COLUMNS)
@@ -113,7 +127,16 @@ async function fetchSalesRows(dateFrom: string, dateTo: string): Promise<SalesTx
       .lte('sale_date', dateTo)
       .range(from, to);
     return { data: data as SalesTxRow[] | null, error: error as { message: string } | null };
+  }).then((rows) => {
+    if (salesRowsCache.size >= 8) salesRowsCache.delete(salesRowsCache.keys().next().value!);
+    salesRowsCache.set(key, { rows, expiresAt: Date.now() + SALES_ROWS_CACHE_TTL_MS });
+    return rows;
+  }).finally(() => {
+    if (salesRowsInFlight.get(key) === pending) salesRowsInFlight.delete(key);
   });
+
+  salesRowsInFlight.set(key, pending);
+  return pending;
 }
 
 async function fetchLastSyncedAt(): Promise<string | null> {
