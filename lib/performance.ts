@@ -25,6 +25,7 @@ import type {
   PerformanceOverviewData,
   PerformanceRosterTeamSummary,
   PerformanceSummary,
+  PerformanceTeamDailyLag,
 } from '@/lib/types';
 
 const PERF_COLUMNS =
@@ -245,6 +246,7 @@ export function summarizePerformanceRows(rows: PerformanceDayRow[]): Performance
   let totalWorkingSeconds = 0;
   let totalTargetSeconds = 0;
   let totalLagSeconds = 0;
+  let totalLagCount = 0;
   rows.forEach((r) => {
     if (r.attendance === 'present') {
       scheduledDays += 1;
@@ -258,6 +260,7 @@ export function summarizePerformanceRows(rows: PerformanceDayRow[]): Performance
     totalWorkingSeconds += r.workingSeconds || 0;
     totalTargetSeconds += r.targetSeconds || 0;
     totalLagSeconds += r.lagSeconds || 0;
+    totalLagCount += r.lagCount || 0;
   });
   return {
     scheduledDays,
@@ -267,6 +270,7 @@ export function summarizePerformanceRows(rows: PerformanceDayRow[]): Performance
     totalWorkingSeconds,
     totalTargetSeconds,
     totalLagSeconds,
+    totalLagCount,
     avgDailyWorkingSeconds: presentDays > 0 ? totalWorkingSeconds / presentDays : null,
     avgLoginRatio: avgOrNull_(rows.map((r) => r.loginRatio)),
     avgLogoutRatio: avgOrNull_(rows.map((r) => r.logoutRatio)),
@@ -386,6 +390,7 @@ export async function getPerformanceOverview(
       advisors: [],
       teamRows: [],
       rosterTeamRows: [],
+      teamDailyLag: [],
       rows,
       lastSyncedAt,
       noRow: rows.length === 0,
@@ -413,6 +418,17 @@ export async function getPerformanceOverview(
     });
     advisors.push({ iHelpId, name: info.name });
   });
+  // Per-date team lag totals for the Team Lag Trend chart — sums of
+  // the stored Lag Hour column only, plus the present count so the
+  // page can colour each day by average lag per present advisor.
+  const byDate = new Map<string, PerformanceTeamDailyLag>();
+  allRows.forEach((r) => {
+    const d = byDate.get(r.workDate) || { workDate: r.workDate, lagSeconds: 0, presentDays: 0 };
+    d.lagSeconds += r.lagSeconds || 0;
+    if (r.attendance === 'present') d.presentDays += 1;
+    byDate.set(r.workDate, d);
+  });
+  const teamDailyLag = Array.from(byDate.values()).sort((a, b) => a.workDate.localeCompare(b.workDate));
   teamRows.sort((a, b) => a.name.localeCompare(b.name));
   advisors.sort((a, b) => a.name.localeCompare(b.name));
   return {
@@ -424,6 +440,7 @@ export async function getPerformanceOverview(
     advisors,
     teamRows,
     rosterTeamRows: summarizeRosterTeamRows(allRows),
+    teamDailyLag,
     rows: [],
     lastSyncedAt,
   };
