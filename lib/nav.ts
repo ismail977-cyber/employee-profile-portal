@@ -96,7 +96,6 @@ export const NAV_ITEMS: NavItem[] = [
       // Performance Overview (2026-12-10): the Raw Data report,
       // advisor-wise — same roles as KPI Performance (viewer blocked).
       { label: 'Performance Overview', href: '/kpi/overview', roles: TEAM_REVIEWERS_ADVISOR },
-      { label: 'Performance Alerts', href: '/kpi/alerts', roles: TEAM_ONLY },
     ],
   },
   {
