@@ -14,6 +14,15 @@
 // listed — it is never shown as Absent. Late login, early logout,
 // roster compliance and performance status are NOT in Raw Data and
 // are not shown here (Ismail's decision 2026-12-10).
+//
+// Redesign 2026-12-22 (Ismail approved the demo): conditional colours
+// on values (thresholds below), team charts (Lag Hours by Advisor,
+// Attendance donut, Team Lag Trend), advisor name as a blue link to
+// the individual report (6 colour-coded KPI cards, Daily Lag +
+// Working-vs-Target charts, compact colour-coded daily table with no
+// horizontal scroll; breaks/online-active/list/lag-count stay in the
+// click-a-date day detail). Colours use stored values + simple
+// sums/averages only — no invented metrics, no new polling.
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
 
@@ -21,6 +30,7 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, MonthPicker, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconPercent, IconUsers } from '@/components/KpiCard';
@@ -128,6 +138,101 @@ function attendanceLabel(att: string): string {
   return att || '—';
 }
 
+// ---- Conditional colours (thresholds approved by Ismail 2026-12-22;
+// tune here in one place). Green = good, amber = warning, red = needs
+// attention, neutral = no rule / OFF (OFF is grey, never red). ----
+const LAG_GREEN_MAX_MIN = 30; // lag per present day
+const LAG_AMBER_MAX_MIN = 60;
+const ACHIEVEMENT_GREEN_MIN = 0.95;
+const ACHIEVEMENT_AMBER_MIN = 0.85;
+const LOGIN_GREEN_MIN = 0.95; // login % and logout %
+const LOGIN_AMBER_MIN = 0.9;
+const WORKING_GREEN_MIN = 1.0; // working vs target
+const WORKING_AMBER_MIN = 0.9;
+
+type Tone = 'good' | 'warn' | 'bad' | 'neutral';
+
+const TONE_BADGE: Record<Tone, string> = {
+  good: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  warn: 'bg-amber-50 text-amber-700 border border-amber-200',
+  bad: 'bg-rose-50 text-rose-700 border border-rose-200',
+  neutral: 'bg-slate-100 text-slate-600 border border-slate-200',
+};
+const TONE_TEXT: Record<Tone, string> = {
+  good: 'text-emerald-700',
+  warn: 'text-amber-700',
+  bad: 'text-rose-700',
+  neutral: 'text-slate-700',
+};
+const TONE_ICON: Record<Tone, string> = {
+  good: 'bg-emerald-100 text-emerald-700',
+  warn: 'bg-amber-100 text-amber-700',
+  bad: 'bg-rose-100 text-rose-700',
+  neutral: 'bg-slate-100 text-slate-700',
+};
+const TONE_BAR: Record<Tone, string> = {
+  good: '#10b981',
+  warn: '#f59e0b',
+  bad: '#f43f5e',
+  neutral: '#94a3b8',
+};
+
+/** Lag per present day in seconds (total lag ÷ present days) — the
+ *  fair comparison when advisors have different present days. */
+function lagPerDaySeconds(totalLagSeconds: number, presentDays: number): number | null {
+  return presentDays > 0 ? totalLagSeconds / presentDays : null;
+}
+
+function lagTone(lagSecondsPerDay: number | null): Tone {
+  if (lagSecondsPerDay === null) return 'neutral';
+  const min = lagSecondsPerDay / 60;
+  if (min <= LAG_GREEN_MAX_MIN) return 'good';
+  if (min <= LAG_AMBER_MAX_MIN) return 'warn';
+  return 'bad';
+}
+
+function achievementTone(ratio: number | null): Tone {
+  if (ratio === null) return 'neutral';
+  if (ratio >= ACHIEVEMENT_GREEN_MIN) return 'good';
+  if (ratio >= ACHIEVEMENT_AMBER_MIN) return 'warn';
+  return 'bad';
+}
+
+function loginTone(ratio: number | null): Tone {
+  if (ratio === null) return 'neutral';
+  if (ratio >= LOGIN_GREEN_MIN) return 'good';
+  if (ratio >= LOGIN_AMBER_MIN) return 'warn';
+  return 'bad';
+}
+
+function absentTone(absentDays: number): Tone {
+  if (absentDays <= 0) return 'good';
+  if (absentDays === 1) return 'warn';
+  return 'bad';
+}
+
+function lagCountTone(lagCount: number): Tone {
+  if (lagCount <= 2) return 'good';
+  if (lagCount <= 5) return 'warn';
+  return 'bad';
+}
+
+function workingTone(workingSeconds: number, targetSeconds: number): Tone {
+  if (targetSeconds <= 0) return 'neutral';
+  const ratio = workingSeconds / targetSeconds;
+  if (ratio >= WORKING_GREEN_MIN) return 'good';
+  if (ratio >= WORKING_AMBER_MIN) return 'warn';
+  return 'bad';
+}
+
+function ToneBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${TONE_BADGE[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
 /** Calendar cell styling by attendance. Missing is deliberately
  *  distinct (dashed, unfilled) — never confused with Absent. */
 function calendarCellClass(att: string): string {
@@ -155,6 +260,7 @@ type TeamSortKey =
   | 'totalWorkingSeconds'
   | 'totalTargetSeconds'
   | 'totalLagSeconds'
+  | 'lagPerDay'
   | 'avgLoginRatio'
   | 'avgLogoutRatio'
   | 'avgAchievement';
@@ -274,8 +380,10 @@ export default function PerformanceOverviewPage() {
     const dir = teamSortDir === 'desc' ? -1 : 1;
     rows.sort((a, b) => {
       if (teamSortKey === 'name') return dir * a.name.localeCompare(b.name);
-      const av = a[teamSortKey];
-      const bv = b[teamSortKey];
+      const av =
+        teamSortKey === 'lagPerDay' ? lagPerDaySeconds(a.totalLagSeconds, a.presentDays) : a[teamSortKey];
+      const bv =
+        teamSortKey === 'lagPerDay' ? lagPerDaySeconds(b.totalLagSeconds, b.presentDays) : b[teamSortKey];
       if (av === null && bv === null) return 0;
       if (av === null) return 1;
       if (bv === null) return -1;
@@ -378,6 +486,58 @@ export default function PerformanceOverviewPage() {
     }),
     [chartRows],
   );
+
+  /** G. Team: Lag Hours by Advisor — top 10 by total lag, bar colour
+   *  by lag per present day. Answers "kar koto time lag ache". */
+  const teamLagChart = useMemo(
+    () =>
+      [...(data?.teamRows ?? [])]
+        .sort((a, b) => b.totalLagSeconds - a.totalLagSeconds)
+        .slice(0, 10)
+        .map((a) => ({
+          label: a.name,
+          value: hours_(a.totalLagSeconds),
+          color: TONE_BAR[lagTone(lagPerDaySeconds(a.totalLagSeconds, a.presentDays))],
+        })),
+    [data],
+  );
+
+  /** H. Team Lag Trend — total lag hours per date, bar colour by the
+   *  day's average lag per present advisor (same 30/60-min rule). */
+  const teamLagTrend = useMemo(
+    (): ChartPoint[] =>
+      (data?.teamDailyLag ?? []).map((d) => ({
+        label: shortDate(d.workDate),
+        value: hours_(d.lagSeconds),
+        color: TONE_BAR[lagTone(lagPerDaySeconds(d.lagSeconds, d.presentDays))],
+        note: d.presentDays > 0 ? `${d.presentDays} present` : undefined,
+      })),
+    [data],
+  );
+
+  /** I. Individual Daily Lag bars, colour-coded per day. Absent/OFF
+   *  days stay grey (OFF is never red). */
+  const dailyLagChart = useMemo(
+    (): ChartPoint[] =>
+      chartRows.map((r) => ({
+        label: shortDate(r.workDate),
+        value: hours_(r.lagSeconds),
+        color:
+          r.attendance === 'present' ? TONE_BAR[lagTone(r.lagSeconds)] : TONE_BAR.neutral,
+        note: attendanceLabel(r.attendance),
+      })),
+    [chartRows],
+  );
+
+  /** Most common roster in the advisor's rows (individual header). */
+  const advisorRoster = useMemo(() => {
+    const counts = new Map<string, number>();
+    (data?.rows ?? []).forEach((r) => {
+      const key = r.rosterNorm || r.rosterRaw;
+      if (key && r.attendance !== 'off') counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  }, [data]);
 
   /** Monthly calendar grid for the selected month (advisor context).
    *  Uses ALL rows for the month, NOT the roster filter: a day's
@@ -587,8 +747,104 @@ export default function PerformanceOverviewPage() {
             )}
           </div>
 
-          {/* ---- Summary cards (Raw Data-derived only) ---- */}
-          {summary && (
+          {/* ---- Individual report header (name click / advisor scope) ---- */}
+          {isAdvisorScope && advisor && summary && (
+            <section aria-label="Individual report" className="mt-6">
+              {isTeamViewer && advisorSel && (
+                <UiSdkButton variant="unstyled" size="unstyled"
+                  type="button"
+                  onClick={() => {
+                    setAdvisorSel('');
+                    setRosterFilter('All');
+                  }}
+                  className="text-sm font-semibold text-brand-700 hover:underline"
+                >
+                  ← Back to team summary
+                </UiSdkButton>
+              )}
+              <h2 className="mt-1 text-xl font-bold text-slate-900">{advisor.name} — Individual Report</h2>
+              <p className="mt-0.5 text-sm text-slate-500">
+                I-help ID {advisor.iHelpId}
+                {advisor.employeeId ? ` · ${advisor.employeeId}` : ''}
+                {advisor.team ? ` · ${advisor.team}` : ''} · {data.period}
+                {advisorRoster ? ` · Roster ${advisorRoster}` : ''}
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <KpiCard
+                  label="Present / Scheduled"
+                  value={`${summary.presentDays} / ${summary.scheduledDays}`}
+                  icon={<IconCheck />}
+                  iconClass={TONE_ICON[absentTone(summary.absentDays)]}
+                  rows={[
+                    { label: 'Absent', value: String(summary.absentDays) },
+                    { label: 'OFF days', value: String(summary.offDays) },
+                  ]}
+                  info="Present days out of scheduled days (Raw Data roster is not OFF). Colour follows absent days: 0 green, 1 amber, 2 or more red."
+                />
+                <KpiCard
+                  label="Total Lag"
+                  value={formatDuration(summary.totalLagSeconds)}
+                  icon={<IconClock />}
+                  iconClass={TONE_ICON[lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))]}
+                  rows={[
+                    {
+                      label: 'Avg lag / present day',
+                      value: formatDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)),
+                    },
+                    { label: 'Present days', value: String(summary.presentDays) },
+                  ]}
+                  info="Sum of Raw Data Lag Hour (column P). Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red."
+                />
+                <KpiCard
+                  label="Lag Count"
+                  value={String(summary.totalLagCount)}
+                  icon={<IconAlert />}
+                  iconClass={TONE_ICON[lagCountTone(summary.totalLagCount)]}
+                  rows={[
+                    { label: 'Total lag', value: formatDuration(summary.totalLagSeconds) },
+                    { label: 'Present days', value: String(summary.presentDays) },
+                  ]}
+                  info="Sum of Raw Data Lag Count for the month. Colour: 0–2 green, 3–5 amber, 6 or more red."
+                />
+                <KpiCard
+                  label="Achievement % (avg)"
+                  value={formatRatio(summary.avgAchievement)}
+                  icon={<IconPercent />}
+                  iconClass={TONE_ICON[achievementTone(summary.avgAchievement)]}
+                  rows={[
+                    { label: 'Working hours', value: formatDuration(summary.totalWorkingSeconds) },
+                    { label: 'Target hours', value: formatDuration(summary.totalTargetSeconds) },
+                  ]}
+                  info="Average of Raw Data Achievement (column Q). Colour: 95% or more green, 85–94% amber, below 85% red."
+                />
+                <KpiCard
+                  label="Login % (avg)"
+                  value={formatRatio(summary.avgLoginRatio)}
+                  icon={<IconPercent />}
+                  iconClass={TONE_ICON[loginTone(summary.avgLoginRatio)]}
+                  rows={[
+                    { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
+                    { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
+                  ]}
+                  info="Average of Raw Data Login ratio (column H). Colour: 95% or more green, 90–94% amber, below 90% red."
+                />
+                <KpiCard
+                  label="Logout % (avg)"
+                  value={formatRatio(summary.avgLogoutRatio)}
+                  icon={<IconPercent />}
+                  iconClass={TONE_ICON[loginTone(summary.avgLogoutRatio)]}
+                  rows={[
+                    { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
+                    { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
+                  ]}
+                  info="Average of Raw Data Logout ratio (column I). Colour: 95% or more green, 90–94% amber, below 90% red."
+                />
+              </div>
+            </section>
+          )}
+
+          {/* ---- Summary cards (team scope, Raw Data-derived only) ---- */}
+          {summary && !isAdvisorScope && (
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
                 label="Scheduled Days"
@@ -616,7 +872,7 @@ export default function PerformanceOverviewPage() {
                 label="Absent Days"
                 value={String(summary.absentDays)}
                 icon={<IconAlert />}
-                iconClass="bg-rose-100 text-rose-700"
+                iconClass={TONE_ICON[absentTone(summary.absentDays)]}
                 rows={[
                   { label: 'Scheduled', value: String(summary.scheduledDays) },
                   { label: 'Present', value: String(summary.presentDays) },
@@ -671,40 +927,43 @@ export default function PerformanceOverviewPage() {
                 label="Total Lag Hours"
                 value={formatDuration(summary.totalLagSeconds)}
                 icon={<IconAlert />}
-                iconClass="bg-amber-100 text-amber-700"
+                iconClass={TONE_ICON[lagTone(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays))]}
                 rows={[
+                  {
+                    label: 'Avg lag / present day',
+                    value: formatDuration(lagPerDaySeconds(summary.totalLagSeconds, summary.presentDays)),
+                  },
                   { label: 'Achievement avg', value: formatRatio(summary.avgAchievement) },
-                  { label: 'Scheduled hours', value: formatDuration(summary.totalTargetSeconds) },
                 ]}
-                info="Sum of Raw Data Lag Hour (column P) for the month."
+                info="Sum of Raw Data Lag Hour (column P) for the month. Colour follows average lag per present day: up to 30 min green, 31–60 amber, over 60 red."
               />
               <KpiCard
                 label="Login % (avg)"
                 value={formatRatio(summary.avgLoginRatio)}
                 icon={<IconPercent />}
-                iconClass="bg-emerald-100 text-emerald-700"
+                iconClass={TONE_ICON[loginTone(summary.avgLoginRatio)]}
                 rows={[
                   { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
                   { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
                 ]}
-                info="Average of Raw Data Login ratio (column H) over the days that have one."
+                info="Average of Raw Data Login ratio (column H) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red."
               />
               <KpiCard
                 label="Logout % (avg)"
                 value={formatRatio(summary.avgLogoutRatio)}
                 icon={<IconPercent />}
-                iconClass="bg-emerald-100 text-emerald-700"
+                iconClass={TONE_ICON[loginTone(summary.avgLogoutRatio)]}
                 rows={[
                   { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
                   { label: 'Achievement %', value: formatRatio(summary.avgAchievement) },
                 ]}
-                info="Average of Raw Data Logout ratio (column I) over the days that have one."
+                info="Average of Raw Data Logout ratio (column I) over the days that have one. Colour: 95% or more green, 90–94% amber, below 90% red."
               />
               <KpiCard
                 label="Achievement % (avg)"
                 value={formatRatio(summary.avgAchievement)}
                 icon={<IconPercent />}
-                iconClass="bg-violet-100 text-violet-700"
+                iconClass={TONE_ICON[achievementTone(summary.avgAchievement)]}
                 rows={[
                   { label: 'Login %', value: formatRatio(summary.avgLoginRatio) },
                   { label: 'Logout %', value: formatRatio(summary.avgLogoutRatio) },
@@ -725,6 +984,48 @@ export default function PerformanceOverviewPage() {
             </div>
           )}
 
+          {/* ---- Team charts (TL / reviewers, no advisor selected) ---- */}
+          {!isAdvisorScope && data.teamRows.length > 0 && summary && (
+            <section aria-label="Team charts" className="mt-6">
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-slate-900">Lag Hours by Advisor — {data.period}</h3>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Top 10 by total lag. Bar colour = average lag per present day (green ≤30 min, amber 31–60,
+                    red &gt;60).
+                  </p>
+                  <div className="mt-3">
+                    <HorizontalBarChart points={teamLagChart} formatValue={fmtHours_} />
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-slate-900">Attendance — Team · {data.period}</h3>
+                  <p className="mt-0.5 text-xs text-slate-400">Present / Absent / OFF advisor-days in the month.</p>
+                  <div className="mt-3">
+                    <DonutChart
+                      centerLabel="days"
+                      segments={[
+                        { label: 'Present', value: summary.presentDays, color: '#10b981' },
+                        { label: 'Absent', value: summary.absentDays, color: '#f43f5e' },
+                        { label: 'OFF', value: summary.offDays, color: '#94a3b8' },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Team Lag Trend — Daily · {data.period}</h3>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Total team lag hours per date. Bar colour = that day&apos;s average lag per present advisor
+                    (green ≤30 min, amber 31–60, red &gt;60).
+                  </p>
+                  <div className="mt-3">
+                    <BarChart points={teamLagTrend} suffix="h" formatValue={fmtHours_} />
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* ---- Team summary table (TL / reviewers, no advisor selected) ---- */}
           {!isAdvisorScope && (
             <section aria-label="Team summary" className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -739,39 +1040,34 @@ export default function PerformanceOverviewPage() {
                   No Raw Data rows in {data.period} yet. The sheet only has data for 1–7 Dec 2026 so far.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] text-left text-sm">
+                <div>
+                  <table className="w-full text-left text-[13px]">
                     <thead>
-                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                      <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-400">
                         {(
                           [
                             { key: 'name', label: 'Advisor' },
-                            { key: null, label: 'ID' },
                             { key: 'scheduledDays', label: 'Scheduled' },
                             { key: 'presentDays', label: 'Present' },
                             { key: 'absentDays', label: 'Absent' },
-                            { key: 'offDays', label: 'OFF' },
                             { key: 'totalWorkingSeconds', label: 'Working Hours' },
                             { key: 'totalTargetSeconds', label: 'Target Hours' },
                             { key: 'totalLagSeconds', label: 'Lag Hours' },
+                            { key: 'lagPerDay', label: 'Lag / Day' },
                             { key: 'avgLoginRatio', label: 'Login %' },
                             { key: 'avgLogoutRatio', label: 'Logout %' },
-                            { key: 'avgAchievement', label: 'Achievement %' },
+                            { key: 'avgAchievement', label: 'Achievement' },
                           ] as const
                         ).map((col) => (
-                          <th key={col.label} scope="col" className="px-4 py-3 font-semibold">
-                            {col.key === null ? (
-                              col.label
-                            ) : (
-                              <UiSdkButton variant="unstyled" size="unstyled"
-                                type="button"
-                                onClick={() => toggleTeamSort(col.key)}
-                                className="font-semibold uppercase tracking-wide hover:text-slate-700"
-                              >
-                                {col.label}
-                                {teamSortKey === col.key ? (teamSortDir === 'desc' ? ' ↓' : ' ↑') : ''}
-                              </UiSdkButton>
-                            )}
+                          <th key={col.label} scope="col" className="px-3 py-3 font-semibold">
+                            <UiSdkButton variant="unstyled" size="unstyled"
+                              type="button"
+                              onClick={() => toggleTeamSort(col.key)}
+                              className="font-semibold uppercase tracking-wide hover:text-slate-700"
+                            >
+                              {col.label}
+                              {teamSortKey === col.key ? (teamSortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                            </UiSdkButton>
                           </th>
                         ))}
                       </tr>
@@ -786,18 +1082,40 @@ export default function PerformanceOverviewPage() {
                           }}
                           className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-slate-50"
                         >
-                          <td className="px-4 py-3 font-semibold text-slate-900">{a.name}</td>
-                          <td className="px-4 py-3 font-medium text-slate-600">{a.iHelpId}</td>
-                          <td className="px-4 py-3 text-slate-700">{a.scheduledDays}</td>
-                          <td className="px-4 py-3 text-slate-700">{a.presentDays}</td>
-                          <td className="px-4 py-3 text-slate-700">{a.absentDays}</td>
-                          <td className="px-4 py-3 text-slate-700">{a.offDays}</td>
-                          <td className="px-4 py-3 font-medium text-slate-800">{formatDuration(a.totalWorkingSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(a.totalTargetSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(a.totalLagSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(a.avgLoginRatio)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(a.avgLogoutRatio)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(a.avgAchievement)}</td>
+                          <td className="px-3 py-2.5">
+                            <span className="font-semibold text-brand-700 hover:underline">
+                              {a.name} <span aria-hidden>↗</span>
+                            </span>
+                            <span className="block text-[11px] font-medium text-slate-400">ID {a.iHelpId}</span>
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-700">{a.scheduledDays}</td>
+                          <td className="px-3 py-2.5 text-slate-700">{a.presentDays}</td>
+                          <td className="px-3 py-2.5">
+                            <ToneBadge tone={absentTone(a.absentDays)}>{a.absentDays}</ToneBadge>
+                          </td>
+                          <td className={`px-3 py-2.5 font-semibold ${TONE_TEXT[workingTone(a.totalWorkingSeconds, a.totalTargetSeconds)]}`}>
+                            {formatDuration(a.totalWorkingSeconds)}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-700">{formatDuration(a.totalTargetSeconds)}</td>
+                          <td className={`px-3 py-2.5 font-semibold ${TONE_TEXT[lagTone(lagPerDaySeconds(a.totalLagSeconds, a.presentDays))]}`}>
+                            {formatDuration(a.totalLagSeconds)}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <ToneBadge tone={lagTone(lagPerDaySeconds(a.totalLagSeconds, a.presentDays))}>
+                              {formatDuration(lagPerDaySeconds(a.totalLagSeconds, a.presentDays))}
+                            </ToneBadge>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <ToneBadge tone={loginTone(a.avgLoginRatio)}>{formatRatio(a.avgLoginRatio)}</ToneBadge>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <ToneBadge tone={loginTone(a.avgLogoutRatio)}>{formatRatio(a.avgLogoutRatio)}</ToneBadge>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <ToneBadge tone={achievementTone(a.avgAchievement)}>
+                              {formatRatio(a.avgAchievement)}
+                            </ToneBadge>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -805,8 +1123,10 @@ export default function PerformanceOverviewPage() {
                 </div>
               )}
               <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
-                Click an advisor to open their daily report. Click a column to sort. Figures are Raw Data values
-                for {data.period} — the portal does not recalculate them.
+                Click an advisor name to open their individual report. Click a column to sort. Lag / Day = total
+                lag ÷ present days. Colours: lag/day green ≤30 min, amber 31–60, red &gt;60 · achievement green
+                ≥95%, amber 85–94%, red &lt;85% · login/logout green ≥95%, amber 90–94%, red &lt;90% · absent
+                green 0, amber 1, red 2+. Figures are Raw Data values for {data.period}.
               </p>
             </section>
           )}
@@ -820,35 +1140,45 @@ export default function PerformanceOverviewPage() {
                   {data.rosterTeamRows.length} roster{data.rosterTeamRows.length === 1 ? '' : 's'}
                 </span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-left text-sm">
+              <div>
+                <table className="w-full text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                      <th scope="col" className="px-4 py-3 font-semibold">Roster</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Advisors</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Scheduled</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Present</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Absent</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">OFF</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Working Hours</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Target Hours</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Lag Hours</th>
-                      <th scope="col" className="px-4 py-3 font-semibold">Login %</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Roster</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Advisors</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Scheduled</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Present</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Absent</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">OFF</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Working Hours</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Target Hours</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Lag Hours</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Login %</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.rosterTeamRows.map((g) => (
                       <tr key={g.roster} className="border-b border-slate-50 last:border-0">
-                        <td className="px-4 py-3 font-semibold text-slate-900">{g.roster}</td>
-                        <td className="px-4 py-3 text-slate-700">{g.advisorCount}</td>
-                        <td className="px-4 py-3 text-slate-700">{g.scheduledDays}</td>
-                        <td className="px-4 py-3 text-slate-700">{g.presentDays}</td>
-                        <td className="px-4 py-3 text-slate-700">{g.absentDays}</td>
-                        <td className="px-4 py-3 text-slate-700">{g.offDays}</td>
-                        <td className="px-4 py-3 font-medium text-slate-800">{formatDuration(g.totalWorkingSeconds)}</td>
-                        <td className="px-4 py-3 text-slate-700">{formatDuration(g.totalTargetSeconds)}</td>
-                        <td className="px-4 py-3 text-slate-700">{formatDuration(g.totalLagSeconds)}</td>
-                        <td className="px-4 py-3 text-slate-700">{formatRatio(g.avgLoginRatio)}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-900">{g.roster}</td>
+                        <td className="px-3 py-2.5 text-slate-700">{g.advisorCount}</td>
+                        <td className="px-3 py-2.5 text-slate-700">{g.scheduledDays}</td>
+                        <td className="px-3 py-2.5 text-slate-700">{g.presentDays}</td>
+                        <td className="px-3 py-2.5">
+                          <ToneBadge tone={absentTone(g.absentDays)}>{g.absentDays}</ToneBadge>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-500">{g.offDays}</td>
+                        <td className={`px-3 py-2.5 font-semibold ${TONE_TEXT[workingTone(g.totalWorkingSeconds, g.totalTargetSeconds)]}`}>
+                          {formatDuration(g.totalWorkingSeconds)}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700">{formatDuration(g.totalTargetSeconds)}</td>
+                        <td className="px-3 py-2.5">
+                          <ToneBadge tone={lagTone(lagPerDaySeconds(g.totalLagSeconds, g.presentDays))}>
+                            {formatDuration(g.totalLagSeconds)}
+                          </ToneBadge>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <ToneBadge tone={loginTone(g.avgLoginRatio)}>{formatRatio(g.avgLoginRatio)}</ToneBadge>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -861,7 +1191,7 @@ export default function PerformanceOverviewPage() {
             </section>
           )}
 
-          {/* ---- Daily table (one advisor) — all Raw Data columns ---- */}
+          {/* ---- Daily table (one advisor) — compact, colour-coded ---- */}
           {isAdvisorScope && !data.noRow && (
             <section aria-label="Daily report" className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3">
@@ -877,28 +1207,21 @@ export default function PerformanceOverviewPage() {
                   No days match the selected roster. Try choosing a different roster.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1700px] text-left text-sm">
+                <div>
+                  <table className="w-full text-left text-[13px]">
                     <thead>
-                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                        <th scope="col" className="px-4 py-3 font-semibold">Date</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">ID</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Name</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Roster</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">First Login</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Logout</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Login Ratio</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Logout Ratio</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Pre-Break/Meeting</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Meeting Break</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Short Break</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Online Active Time</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Working Hours</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Target Hour</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Lag Hour</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Achievement</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">List</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Lag Count</th>
+                      <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-400">
+                        <th scope="col" className="px-3 py-3 font-semibold">Date</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Status</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Roster</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">First Login</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Logout</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Login %</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Logout %</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Working</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Target</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Lag</th>
+                        <th scope="col" className="px-3 py-3 font-semibold">Achievement</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -906,26 +1229,59 @@ export default function PerformanceOverviewPage() {
                         <tr
                           key={r.uniqueId}
                           onClick={() => setSelectedDay(r)}
-                          className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-slate-50"
+                          className={`cursor-pointer border-b border-slate-50 last:border-0 hover:bg-slate-50 ${
+                            r.attendance === 'off' ? 'text-slate-400' : ''
+                          }`}
                         >
-                          <td className="px-4 py-3 font-semibold text-slate-900">{formatDateShort(r.workDate)}</td>
-                          <td className="px-4 py-3 font-medium text-slate-600">{r.iHelpId}</td>
-                          <td className="px-4 py-3 text-slate-700">{r.advisorName}</td>
-                          <td className="px-4 py-3 text-slate-700">{r.rosterRaw || '—'}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatClock(r.firstLoginMin, r.firstLoginRaw)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatClock(r.logoutMin, r.logoutRaw)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(r.loginRatio)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(r.logoutRatio)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.preBreakSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.meetingBreakSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.shortBreakSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.onlineActiveSeconds)}</td>
-                          <td className="px-4 py-3 font-medium text-slate-800">{formatDuration(r.workingSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.targetSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatDuration(r.lagSeconds)}</td>
-                          <td className="px-4 py-3 text-slate-700">{formatRatio(r.achievement)}</td>
-                          <td className="px-4 py-3 text-slate-700">{r.listFlag === null ? '—' : String(r.listFlag)}</td>
-                          <td className="px-4 py-3 text-slate-700">{r.lagCount === null ? '—' : String(r.lagCount)}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-900">{formatDateShort(r.workDate)}</td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${attendanceClass(r.attendance)}`}
+                            >
+                              {attendanceLabel(r.attendance)}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-700">{r.rosterRaw || '—'}</td>
+                          <td className="px-3 py-2.5 text-slate-700">{formatClock(r.firstLoginMin, r.firstLoginRaw)}</td>
+                          <td className="px-3 py-2.5 text-slate-700">{formatClock(r.logoutMin, r.logoutRaw)}</td>
+                          <td className="px-3 py-2.5">
+                            {r.attendance === 'present' ? (
+                              <ToneBadge tone={loginTone(r.loginRatio)}>{formatRatio(r.loginRatio)}</ToneBadge>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {r.attendance === 'present' ? (
+                              <ToneBadge tone={loginTone(r.logoutRatio)}>{formatRatio(r.logoutRatio)}</ToneBadge>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 font-semibold ${
+                              r.attendance === 'present'
+                                ? TONE_TEXT[workingTone(r.workingSeconds, r.targetSeconds)]
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {formatDuration(r.workingSeconds)}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-700">{formatDuration(r.targetSeconds)}</td>
+                          <td className="px-3 py-2.5">
+                            {r.attendance === 'present' ? (
+                              <ToneBadge tone={lagTone(r.lagSeconds)}>{formatDuration(r.lagSeconds)}</ToneBadge>
+                            ) : (
+                              <span className="text-slate-400">{formatDuration(r.lagSeconds)}</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {r.attendance === 'present' ? (
+                              <ToneBadge tone={achievementTone(r.achievement)}>{formatRatio(r.achievement)}</ToneBadge>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -933,22 +1289,15 @@ export default function PerformanceOverviewPage() {
                 </div>
               )}
               <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
-                Click a date to see the full day. Values are shown exactly as in Raw Data — the portal does not
-                recalculate them. Dates with no row in {data.period} are not listed.
+                Click a date to see the full day (breaks, online active time, list and lag count are in the day
+                detail). Daily lag colour: green ≤0:30, amber 0:31–1:00, red &gt;1:00. OFF days are grey, never
+                red. Values are shown exactly as in Raw Data. Dates with no row in {data.period} are not listed.
               </p>
             </section>
           )}
 
           {/* ---- Analytics: charts + calendar (one advisor's context) ---- */}
-          {!isAdvisorScope ? (
-            <section aria-label="Analytics" className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">Charts &amp; calendar</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Select an advisor above — or click a row in the team summary — to see their working-hours and
-                login/logout trends, roster breakdown, attendance and monthly calendar.
-              </p>
-            </section>
-          ) : filteredRows.length === 0 ? (
+          {!isAdvisorScope ? null : filteredRows.length === 0 ? (
             <section aria-label="Analytics" className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-base font-semibold text-slate-900">Charts &amp; calendar</h2>
               <p className="mt-1 text-sm text-slate-500">
@@ -965,7 +1314,17 @@ export default function PerformanceOverviewPage() {
                 </p>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <h3 className="text-sm font-semibold text-slate-900">Working hours vs target — daily</h3>
+                    <h3 className="text-sm font-semibold text-slate-900">Daily Lag — {data.period}</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Raw Data Lag Hour per day. Bar colour: green ≤0:30, amber 0:31–1:00, red &gt;1:00. Absent/OFF
+                      days are grey.
+                    </p>
+                    <div className="mt-3">
+                      <BarChart points={dailyLagChart} suffix="h" formatValue={fmtHours_} />
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-slate-900">Working Hours vs Target — Daily</h3>
                     <p className="mt-0.5 text-xs text-slate-400">
                       Raw Data Working Hours (N) vs Target Hour (O) for each day with a row.
                     </p>
@@ -1051,7 +1410,9 @@ export default function PerformanceOverviewPage() {
                               <td className="py-2 pr-2 font-medium text-slate-800">{g.roster}</td>
                               <td className="py-2 pr-2 text-slate-700">{g.days}</td>
                               <td className="py-2 pr-2 text-slate-700">{g.present}</td>
-                              <td className="py-2 pr-2 text-slate-700">{g.absent}</td>
+                              <td className="py-2 pr-2">
+                                <ToneBadge tone={absentTone(g.absent)}>{g.absent}</ToneBadge>
+                              </td>
                               <td className="py-2 font-medium text-slate-800">{formatDuration(g.workingSeconds)}</td>
                             </tr>
                           ))}
@@ -1241,11 +1602,19 @@ export default function PerformanceOverviewPage() {
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Login ratio</dt>
-                  <dd className="mt-0.5 text-slate-800">{formatRatio(selectedDay.loginRatio)}</dd>
+                  <dd className="mt-0.5">
+                    <ToneBadge tone={loginTone(selectedDay.loginRatio)}>
+                      {formatRatio(selectedDay.loginRatio)}
+                    </ToneBadge>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Logout ratio</dt>
-                  <dd className="mt-0.5 text-slate-800">{formatRatio(selectedDay.logoutRatio)}</dd>
+                  <dd className="mt-0.5">
+                    <ToneBadge tone={loginTone(selectedDay.logoutRatio)}>
+                      {formatRatio(selectedDay.logoutRatio)}
+                    </ToneBadge>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Pre-Break/Meeting</dt>
@@ -1273,11 +1642,21 @@ export default function PerformanceOverviewPage() {
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Lag Hour</dt>
-                  <dd className="mt-0.5 text-slate-800">{formatDuration(selectedDay.lagSeconds)}</dd>
+                  <dd className="mt-0.5">
+                    <ToneBadge
+                      tone={selectedDay.attendance === 'present' ? lagTone(selectedDay.lagSeconds) : 'neutral'}
+                    >
+                      {formatDuration(selectedDay.lagSeconds)}
+                    </ToneBadge>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Achievement</dt>
-                  <dd className="mt-0.5 text-slate-800">{formatRatio(selectedDay.achievement)}</dd>
+                  <dd className="mt-0.5">
+                    <ToneBadge tone={achievementTone(selectedDay.achievement)}>
+                      {formatRatio(selectedDay.achievement)}
+                    </ToneBadge>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">List</dt>
@@ -1285,7 +1664,13 @@ export default function PerformanceOverviewPage() {
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Lag Count</dt>
-                  <dd className="mt-0.5 text-slate-800">{selectedDay.lagCount === null ? '—' : String(selectedDay.lagCount)}</dd>
+                  <dd className="mt-0.5">
+                    {selectedDay.lagCount === null ? (
+                      <span className="text-slate-400">—</span>
+                    ) : (
+                      <ToneBadge tone={lagCountTone(selectedDay.lagCount)}>{selectedDay.lagCount}</ToneBadge>
+                    )}
+                  </dd>
                 </div>
               </dl>
               <p className="mt-4 text-xs text-slate-400">
