@@ -95,6 +95,45 @@ function ComponentCell({ value, score }: { value: string; score: string }) {
 
 type SortKey = 'total-desc' | 'total-asc' | 'name';
 
+/** Compact-card tone from the existing category bands: A = full KPI
+ *  (green), B = half KPI (amber), C/D = quarter/no KPI (red). */
+function categoryTone(band: string): 'good' | 'warn' | 'bad' | 'neutral' {
+  if (band === 'A') return 'good';
+  if (band === 'B') return 'warn';
+  if (band === 'C' || band === 'D') return 'bad';
+  return 'neutral';
+}
+
+/** Compact-card tone for a Quality % from Ismail's Quality KPI bands
+ *  (95–100% = 40 marks, 90–<95% = 20, <90% = 0). */
+function qualityTone(v: number | null): 'good' | 'warn' | 'bad' | 'neutral' {
+  if (v === null) return 'neutral';
+  if (v >= 95) return 'good';
+  if (v >= 90) return 'warn';
+  return 'bad';
+}
+
+function qualityChip(v: number | null): string | undefined {
+  if (v === null) return undefined;
+  if (v >= 95) return 'GOOD';
+  if (v >= 90) return 'WATCH';
+  return 'LOW';
+}
+
+/** Short payout chip from the sheet's disbursement wording. */
+function payoutChip(total: number | null, disbursement: KpiDisbursementItem[]): string | undefined {
+  const p = payoutFor(total, disbursement);
+  if (p.startsWith('Full')) return 'FULL KPI';
+  if (p.startsWith('Half')) return 'HALF KPI';
+  if (p.startsWith('One-fourth')) return 'QUARTER KPI';
+  if (p.startsWith('No KPI')) return 'NO KPI';
+  return undefined;
+}
+
+function sharePct(n: number, total: number): number {
+  return total > 0 ? (n / total) * 100 : 0;
+}
+
 export default function KpiPage() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -277,7 +316,7 @@ export default function KpiPage() {
         <div className="mt-6 space-y-3" aria-label="Loading KPI">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-36 animate-pulse rounded-2xl bg-slate-100" />
+              <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
           <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
@@ -286,104 +325,123 @@ export default function KpiPage() {
 
       {data && (
         <>
-          {/* ---- Summary cards ---- */}
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* ---- Summary cards (compact) ---- */}
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {isTeamViewer && (
               <>
                 <KpiCard
+                  compact
                   label="Team Average"
-                  value={data.teamAverage === null ? '—' : `${data.teamAverage}%`}
+                  value={data.teamAverage === null ? '—' : String(data.teamAverage)}
+                  unit={data.teamAverage === null ? undefined : '%'}
                   icon={<IconPercent />}
                   iconClass="bg-indigo-100 text-indigo-700"
-                  rows={[
-                    { label: 'Quality average', value: pct(data.teamAverage) },
-                    { label: 'Source', value: 'KPI sheet, row 35' },
-                  ]}
-                  info="Team average Quality % from the KPI sheet (row 35) — the sheet's own figure."
+                  tone={qualityTone(data.teamAverage)}
+                  chip={qualityChip(data.teamAverage)}
+                  subtext="Quality average · KPI sheet"
+                  bar={{ pct: data.teamAverage, tickPct: 95 }}
+                  info="Team average Quality % from the KPI sheet (row 35) — the sheet's own figure. Bar tick = 95% (full Quality marks band)."
                 />
                 <KpiCard
+                  compact
                   label="Total Advisors"
                   value={String(data.totalAdvisors)}
                   icon={<IconUsers />}
                   iconClass="bg-slate-100 text-slate-700"
-                  rows={[{ label: 'KPI rows', value: `${data.totalAdvisors} advisors` }]}
+                  tone="neutral"
+                  subtext={`KPI rows · ${data.period}`}
                   info={`Advisors with a KPI row in ${data.period}.`}
                 />
                 <KpiCard
+                  compact
                   label="Category A"
                   value={String(counts?.A ?? 0)}
+                  unit={`/ ${data.totalAdvisors}`}
                   icon={<IconCheck />}
                   iconClass="bg-emerald-100 text-emerald-700"
-                  rows={[
-                    { label: 'Band', value: bandRange('A') },
-                    {
-                      label: 'Share',
-                      value:
-                        data.totalAdvisors > 0
-                          ? `${Math.round(((counts?.A ?? 0) / data.totalAdvisors) * 100)}% of team`
-                          : '—',
-                    },
-                  ]}
+                  tone={(counts?.A ?? 0) > 0 ? 'good' : 'neutral'}
+                  chip="FULL KPI"
+                  subtext={`Band ${bandRange('A')} · ${Math.round(sharePct(counts?.A ?? 0, data.totalAdvisors))}% of team`}
+                  bar={{ pct: sharePct(counts?.A ?? 0, data.totalAdvisors) }}
                   info={`Advisors scoring ${categories.find((c) => c.band === 'A')?.min ?? 80} or above — full KPI amount per the sheet's disbursement rules.`}
                 />
                 <KpiCard
+                  compact
                   label="Needs Attention (C + D)"
                   value={String(attention)}
+                  unit={`/ ${data.totalAdvisors}`}
                   icon={<IconAlert />}
                   iconClass="bg-amber-100 text-amber-700"
-                  rows={[
-                    { label: `Category C (${bandRange('C')})`, value: String(counts?.C ?? 0) },
-                    { label: `Category D (${bandRange('D')})`, value: String(counts?.D ?? 0) },
+                  tone={attention === 0 ? 'good' : (counts?.D ?? 0) > 0 ? 'bad' : 'warn'}
+                  chip={attention === 0 ? 'GOOD' : (counts?.D ?? 0) > 0 ? 'HIGH' : 'WATCH'}
+                  subtext={`C ${counts?.C ?? 0} · D ${counts?.D ?? 0}${halfMin !== null ? ` · below ${halfMin} half-KPI mark` : ''}`}
+                  segments={[
+                    { pct: sharePct(counts?.A ?? 0, data.totalAdvisors), className: 'bg-emerald-600' },
+                    { pct: sharePct(counts?.B ?? 0, data.totalAdvisors), className: 'bg-sky-500' },
+                    { pct: sharePct(counts?.C ?? 0, data.totalAdvisors), className: 'bg-violet-500' },
+                    { pct: sharePct(counts?.D ?? 0, data.totalAdvisors), className: 'bg-rose-600' },
                   ]}
-                  alert={
-                    attention > 0
-                      ? {
-                          text: `${counts?.C ?? 0} in C and ${counts?.D ?? 0} in D${halfMin !== null ? ` — below the ${halfMin} mark for half KPI` : ' — below the half-KPI mark'}.`,
-                          tone: 'amber',
-                        }
-                      : undefined
-                  }
-                  info="Advisors in the lower bands — the payout for each band is in the KPI disbursement rules below."
+                  info="Advisors in the lower bands — the payout for each band is in the KPI disbursement rules below. Bar shows the A/B/C/D team split."
                 />
               </>
             )}
             {isAdvisor && myRow && (
               <>
                 <KpiCard
+                  compact
                   label="My Total Score"
                   value={num(myRow.totalScore)}
+                  unit={totalMax !== null ? `/ ${totalMax}` : undefined}
                   icon={<IconCheck />}
                   iconClass="bg-emerald-100 text-emerald-700"
-                  rows={[
-                    { label: 'Category', value: myRow.category || '—' },
-                    { label: 'Period', value: data.period },
-                  ]}
-                  info={`Your total KPI score for ${data.period}, exactly as in the sheet.`}
+                  tone={categoryTone(myRow.category)}
+                  chip={payoutChip(myRow.totalScore, disbursement)}
+                  subtext={`Category ${myRow.category || '—'} · ${payoutFor(myRow.totalScore, disbursement)}`}
+                  bar={{
+                    pct:
+                      myRow.totalScore !== null && totalMax
+                        ? (myRow.totalScore / totalMax) * 100
+                        : null,
+                    tickPct:
+                      totalMax
+                        ? ((categories.find((c) => c.band === 'A')?.min ?? 80) / totalMax) * 100
+                        : undefined,
+                  }}
+                  info={`Your total KPI score for ${data.period}, exactly as in the sheet. Bar tick = Category A mark.`}
                 />
                 <KpiCard
+                  compact
                   label="My Category"
                   value={myRow.category || '—'}
                   icon={<IconUsers />}
                   iconClass="bg-slate-100 text-slate-700"
-                  rows={[
-                    {
-                      label: 'Band',
-                      value:
-                        categories.find((c) => c.band === myRow.category) != null
-                          ? `${categories.find((c) => c.band === myRow.category)!.min}–${categories.find((c) => c.band === myRow.category)!.max}`
-                          : '—',
-                    },
-                    { label: 'KPI payout', value: payoutFor(myRow.totalScore, disbursement) },
-                  ]}
+                  tone={categoryTone(myRow.category)}
+                  chip={payoutChip(myRow.totalScore, disbursement)}
+                  subtext={`Band ${bandRange(myRow.category)} · ${payoutFor(myRow.totalScore, disbursement)}`}
+                  bar={{
+                    pct:
+                      myRow.totalScore !== null && totalMax
+                        ? (myRow.totalScore / totalMax) * 100
+                        : null,
+                    tickPct:
+                      totalMax
+                        ? ((categories.find((c) => c.band === 'A')?.min ?? 80) / totalMax) * 100
+                        : undefined,
+                  }}
                   info="Your category band and the KPI payout it earns per the sheet's disbursement rules."
                 />
                 <KpiCard
+                  compact
                   label="Team Average"
-                  value={data.teamAverage === null ? '—' : `${data.teamAverage}%`}
+                  value={data.teamAverage === null ? '—' : String(data.teamAverage)}
+                  unit={data.teamAverage === null ? undefined : '%'}
                   icon={<IconPercent />}
                   iconClass="bg-indigo-100 text-indigo-700"
-                  rows={[{ label: 'Quality average', value: pct(data.teamAverage) }]}
-                  info="Team average Quality % from the KPI sheet (row 35) — the sheet's own figure."
+                  tone={qualityTone(data.teamAverage)}
+                  chip={qualityChip(data.teamAverage)}
+                  subtext="Quality average · KPI sheet"
+                  bar={{ pct: data.teamAverage, tickPct: 95 }}
+                  info="Team average Quality % from the KPI sheet (row 35) — the sheet's own figure. Bar tick = 95% (full Quality marks band)."
                 />
               </>
             )}
