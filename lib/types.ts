@@ -491,6 +491,8 @@ export interface PerformanceSummary {
   totalWorkingSeconds: number;
   totalTargetSeconds: number;
   totalLagSeconds: number;
+  /** Sum of Raw Data Lag Count over rows that have one. */
+  totalLagCount: number;
   /** Average daily working seconds over present days; null when none. */
   avgDailyWorkingSeconds: number | null;
   /** Averages over rows where the value is present; null when none. */
@@ -549,11 +551,25 @@ export interface PerformanceOverviewData {
   /** Team scope: one summary row per roster in the month (per-date
    *  roster from Raw Data). Empty in advisor scope. */
   rosterTeamRows: PerformanceRosterTeamSummary[];
+  /** Team scope: per-date lag totals for the Team Lag Trend chart
+   *  (sums of stored Lag Hour + present-advisor count per date).
+   *  Empty in advisor scope. */
+  teamDailyLag: PerformanceTeamDailyLag[];
   /** Advisor scope: the daily rows, oldest first. */
   rows: PerformanceDayRow[];
   lastSyncedAt: string | null;
   /** Advisors only: true when no row matches their I-help ID this month. */
   noRow?: boolean;
+}
+
+/** One date's team lag total (Team Lag Trend chart). */
+export interface PerformanceTeamDailyLag {
+  /** yyyy-MM-dd (Dhaka calendar date). */
+  workDate: string;
+  /** Sum of Raw Data Lag Hour (seconds) across advisors that date. */
+  lagSeconds: number;
+  /** Advisors present that date (for the average lag per advisor). */
+  presentDays: number;
 }
 
 export interface PerformanceOverviewResponse {
