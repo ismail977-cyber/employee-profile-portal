@@ -139,7 +139,9 @@ function rosterPill(day: RosterDay | null | undefined, showMissing: boolean) {
   );
 }
 
-const POLL_MS = 30000;
+// Egress fix 2026-12-22: 60s (was 30s) — halves live-board egress;
+// focus/visibility refetch below still catches up on return.
+const POLL_MS = 60000;
 
 export default function LiveTeamDashboardPage() {
   const { data: session, status: sessionStatus } = useSession();
@@ -264,7 +266,7 @@ export default function LiveTeamDashboardPage() {
     }
   }, [sessionStatus, canView, loadLive, loadCategories, loadRoster]);
 
-  // Auto-refresh every 30s ONLY while viewing today — and never while the
+  // Auto-refresh every 60s ONLY while viewing today — and never while the
   // tab is hidden (a hidden tab has nothing to show; the focus /
   // visibility-regain refetch below catches up on return).
   useEffect(() => {
