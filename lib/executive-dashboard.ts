@@ -39,7 +39,7 @@ export interface LiveStatus {
   notActive: number;
   totalAdvisors: number;
   /** Team scope only: who is on what right now. Empty for viewer/advisor. */
-  active: { name: string; activity: string; startedAt: string }[];
+  active: { name: string; activity: string; startedAt: string; status: 'working' | 'break' | 'meeting' }[];
   /** Advisor scope: own running activity, if any. */
   myActivity: { activity: string; startedAt: string } | null;
   updatedAt: string;
@@ -134,10 +134,16 @@ export async function getLiveStatus(user: PortalUser, scope: DashboardScope): Pr
       return (Array.isArray(c) ? c[0]?.name : c?.name) || 'Activity';
     };
     let working = 0, onBreak = 0, inMeeting = 0;
-    rows.forEach((r) => {
+    const statusOf = (r: Row): 'working' | 'break' | 'meeting' => {
       const n = nameOf(r).toLowerCase();
-      if (BREAK_WORDS.some((w) => n.includes(w))) onBreak += 1;
-      else if (MEETING_WORDS.some((w) => n.includes(w))) inMeeting += 1;
+      if (BREAK_WORDS.some((w) => n.includes(w))) return 'break';
+      if (MEETING_WORDS.some((w) => n.includes(w))) return 'meeting';
+      return 'working';
+    };
+    rows.forEach((r) => {
+      const st = statusOf(r);
+      if (st === 'break') onBreak += 1;
+      else if (st === 'meeting') inMeeting += 1;
       else working += 1;
     });
     const totalAdvisors = empRes.count ?? 0;
@@ -148,7 +154,7 @@ export async function getLiveStatus(user: PortalUser, scope: DashboardScope): Pr
       notActive: Math.max(0, totalAdvisors - rows.length),
       totalAdvisors,
       active: scope === 'team'
-        ? rows.map((r) => ({ name: r.advisor_name || '', activity: nameOf(r), startedAt: r.start_time }))
+        ? rows.map((r) => ({ name: r.advisor_name || '', activity: nameOf(r), startedAt: r.start_time, status: statusOf(r) }))
             .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40)
         : [],
       myActivity: mine ? { activity: nameOf(mine), startedAt: mine.start_time } : null,
@@ -172,7 +178,7 @@ async function buildDashboard(
   const isTeam = scope === 'team';
   const isAdvisor = scope === 'advisor';
 
-  const [empRes, roleRes, perfRes, todayPerfRes, salesRes, leadsRes, chatRes, qualityRes, kpiRes, swapRes, reconRes, trendRes, live] =
+  const [empRes, roleRes, perfRes, todayPerfRes, salesRes, leadsRes, chatRes, qualityRes, kpiRes, swapRes, reconRes, trendRes, live, salesRowsRes] =
     await Promise.allSettled([
       scope === 'viewer' || isTeam
         ? sb!.from('employees').select('designation,employment_status').limit(500)
@@ -191,14 +197,14 @@ async function buildDashboard(
             .eq('work_date', today)
             .limit(200),
       salesDashboardFromSupabase(user, from, to),
-      leadStatsFromSupabase(user, { dateFrom: from, dateTo: to }),
+      leadStatsFromSupabase(user, {}), // overall pipeline, matches /leads (not period submissions)
       scope === 'viewer' || isAdvisor
         ? Promise.resolve(null) // chat blocked for viewer; agent mapping not reliable for advisor-own
         : getChatOverview({ from, to }),
       scope === 'viewer'
         ? Promise.resolve(null)
         : getQualityReport({ from, to, advisor: isAdvisor ? user.advisorName : null }),
-      scope === 'viewer' || month !== currentMonthDhaka()
+      scope === 'viewer' || mode === 'today' || month !== currentMonthDhaka()
         ? Promise.resolve(null) // KPI sheet holds the current period only
         : getKpi(),
       isTeam
@@ -219,6 +225,10 @@ async function buildDashboard(
             .gte('work_date', range.from).lte('work_date', range.to)
             .limit(2000),
       getLiveStatus(user, scope),
+      sb!.from('sales_transactions')
+        .select('agent_email,agent_name,price,sale_date')
+        .gte('sale_date', from).lte('sale_date', to)
+        .limit(5000),
     ]);
 
   // Workforce
@@ -245,7 +255,7 @@ async function buildDashboard(
   if (perf) {
     const s = perf.summary;
     performance = {
-      achievement: s.avgAchievement,
+      achievement: s.avgAchievement === null ? null : Math.round(s.avgAchievement * 1000) / 10,
       workingSeconds: s.totalWorkingSeconds,
       targetSeconds: s.totalTargetSeconds,
       lagSeconds: s.totalLagSeconds,
@@ -258,7 +268,7 @@ async function buildDashboard(
     if (isTeam) {
       advisorRanking = perf.teamRows
         .map((r) => ({ name: r.name, employeeId: r.employeeId, iHelpId: r.iHelpId,
-          achievement: r.avgAchievement, lagSeconds: r.totalLagSeconds }))
+          achievement: r.avgAchievement === null ? null : Math.round(r.avgAchievement * 1000) / 10, lagSeconds: r.totalLagSeconds }))
         .sort((a, b) => (b.achievement ?? -1) - (a.achievement ?? -1))
         .slice(0, 5);
       lagByAdvisor = perf.teamRows
@@ -272,46 +282,113 @@ async function buildDashboard(
     }
   }
   let attendanceToday: ExecutiveDashboard['attendanceToday'] = null;
-  const todayRows = (settled(todayPerfRes) as { data: { attendance: string; i_help_id: string }[] | null } | null)?.data;
-  if (todayRows) {
-    const rows = isAdvisor ? todayRows.filter((r) => r.i_help_id === user.iHelpId) : todayRows;
+  type TodayRow = { attendance: string; i_help_id: string; advisor_name: string | null;
+    achievement: number | string | null; working_seconds: number | null;
+    target_seconds: number | null; lag_seconds: number | null;
+    login_ratio: number | string | null; logout_ratio: number | string | null };
+  const todayAll = (settled(todayPerfRes) as { data: TodayRow[] | null } | null)?.data;
+  if (todayAll) {
+    const rows = isAdvisor ? todayAll.filter((r) => r.i_help_id === user.iHelpId) : todayAll;
     const present = rows.filter((r) => r.attendance === 'present').length;
     const absent = rows.filter((r) => r.attendance === 'absent').length;
     const off = rows.filter((r) => r.attendance === 'off').length;
-    attendanceToday = {
+    // No rows for today yet (Raw Data sync lags) -> null, client shows
+    // Data Not Available instead of misleading 0/0/0.
+    attendanceToday = rows.length === 0 ? null : {
       present, absent, off,
       rate: present + absent > 0 ? Math.round((present / (present + absent)) * 1000) / 10 : null,
     };
+    if (mode === 'today') {
+      // Today values only — never monthly totals under a Today label.
+      if (rows.length === 0) {
+        performance = null; attendanceMonth = null; advisorRanking = []; lagByAdvisor = [];
+      } else {
+        const num = (v: number | string | null) => (v === null ? null : Number(v));
+        const avg = (vals: (number | null)[]) => {
+          const ok = vals.filter((v): v is number => v !== null && Number.isFinite(v));
+          return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+        };
+        const working = rows.reduce((a, r) => a + (r.working_seconds || 0), 0);
+        const lag = rows.reduce((a, r) => a + (r.lag_seconds || 0), 0);
+        const ach = avg(rows.map((r) => num(r.achievement)));
+        const login = avg(rows.map((r) => num(r.login_ratio)));
+        const logout = avg(rows.map((r) => num(r.logout_ratio)));
+        performance = {
+          achievement: ach === null ? null : Math.round(ach * 1000) / 10,
+          workingSeconds: working,
+          targetSeconds: rows.reduce((a, r) => a + (r.target_seconds || 0), 0),
+          lagSeconds: lag,
+          lagPerPresentDaySeconds: present > 0 ? lag / present : null,
+          avgDailyWorkingSeconds: present > 0 ? working / present : null,
+          loginPct: login === null ? null : Math.round(login * 1000) / 10,
+          logoutPct: logout === null ? null : Math.round(logout * 1000) / 10,
+        };
+        attendanceMonth = { present, absent, off };
+        if (isTeam) {
+          advisorRanking = rows
+            .map((r) => ({ name: r.advisor_name || r.i_help_id, employeeId: '', iHelpId: r.i_help_id,
+              achievement: num(r.achievement) === null ? null : Math.round((num(r.achievement) as number) * 1000) / 10,
+              lagSeconds: r.lag_seconds || 0 }))
+            .sort((a, b) => (b.achievement ?? -1) - (a.achievement ?? -1)).slice(0, 5);
+          lagByAdvisor = rows
+            .map((r) => ({ name: r.advisor_name || r.i_help_id, iHelpId: r.i_help_id,
+              lagSeconds: r.lag_seconds || 0,
+              lagPerDaySeconds: r.attendance === 'present' ? (r.lag_seconds || 0) : null,
+              loginPct: num(r.login_ratio) === null ? null : Math.round((num(r.login_ratio) as number) * 1000) / 10 }))
+            .sort((a, b) => b.lagSeconds - a.lagSeconds).slice(0, 10);
+        }
+      }
+    }
   }
 
-  // Sales (advisor: strip team rows down to own)
+  // Sales — ranking and totals from ONE direct period-scoped query so
+  // they always match each other and the Sales card (2026-12-22 fix:
+  // live ranking showed all-time units vs a December card total).
   const salesRaw = settled(salesRes);
+  type SalesRow = { agent_email: string | null; agent_name: string | null; price: number | string | null; sale_date: string };
+  const scopedSalesRows = (settled(salesRowsRes) as { data: SalesRow[] | null } | null)?.data;
   let sales: ExecutiveDashboard['sales'] = null;
-  if (salesRaw && salesRaw.ok) {
+  if (salesRaw && salesRaw.ok && scopedSalesRows) {
     const latest = [...salesRaw.series].reverse().find((d) => d.units > 0)?.date || null;
-    if (isAdvisor) {
-      const mine = salesRaw.advisors.find(
-        (a) => canonicalSalesEmail(a.email) === canonicalSalesEmail(user.email));
+    const nameByEmail = new Map(salesRaw.advisors.map((a) => [canonicalSalesEmail(a.email), a.name]));
+    const agg = new Map<string, { name: string; email: string; units: number; revenue: number }>();
+    scopedSalesRows.forEach((r) => {
+      const email = canonicalSalesEmail(r.agent_email);
+      if (!email) return;
+      const cur = agg.get(email) || { name: nameByEmail.get(email) || r.agent_name || email, email, units: 0, revenue: 0 };
+      cur.units += 1;
+      cur.revenue += Number(r.price) || 0;
+      agg.set(email, cur);
+    });
+    const target = salesRaw.target;
+    const zoneOf = (units: number) => (target > 0 && units >= target ? 'safe' : 'red');
+    if (mode === 'today' && scopedSalesRows.length === 0) {
+      sales = null; // no sales today yet: Data Not Available, no 0-unit SAFE
+    } else if (isAdvisor) {
+      const mine = agg.get(canonicalSalesEmail(user.email));
       sales = {
-        units: mine?.units ?? 0, revenue: mine?.revenue ?? 0, target: salesRaw.target,
-        achievementPct: salesRaw.target > 0 ? Math.round(((mine?.units ?? 0) / salesRaw.target) * 1000) / 10 : null,
-        remaining: Math.max(0, salesRaw.target - (mine?.units ?? 0)),
+        units: mine?.units ?? 0, revenue: mine?.revenue ?? 0, target,
+        achievementPct: mode === 'today' ? null
+          : target > 0 ? Math.round(((mine?.units ?? 0) / target) * 1000) / 10 : null,
+        remaining: mode === 'today' ? null : Math.max(0, target - (mine?.units ?? 0)),
         safeAdvisors: null, redAdvisors: null,
-        ranking: mine ? [{ name: mine.name, email: mine.email, units: mine.units, revenue: mine.revenue, zone: mine.zone }] : [],
+        ranking: mine ? [{ ...mine, zone: zoneOf(mine.units) }] : [],
         daily: [], latestDataDate: latest,
       };
     } else {
+      const rankingAll = [...agg.values()].sort((a, b) => b.units - a.units || b.revenue - a.revenue);
+      const units = scopedSalesRows.length;
+      const revenue = scopedSalesRows.reduce((a, r) => a + (Number(r.price) || 0), 0);
       sales = {
-        units: salesRaw.totalUnits, revenue: salesRaw.totalRevenue, target: salesRaw.target,
-        achievementPct: salesRaw.target > 0 && salesRaw.totalAdvisors > 0
-          ? Math.round((salesRaw.totalUnits / (salesRaw.target * salesRaw.totalAdvisors)) * 1000) / 10 : null,
+        units, revenue, target,
+        achievementPct: mode === 'today' ? null
+          : target > 0 && salesRaw.totalAdvisors > 0
+            ? Math.round((units / (target * salesRaw.totalAdvisors)) * 1000) / 10 : null,
         remaining: null,
-        safeAdvisors: salesRaw.safeAdvisors, redAdvisors: salesRaw.redAdvisors,
-        ranking: [...salesRaw.advisors]
-          .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
-          .slice(0, 10)
-          .map((a) => ({ name: a.name, email: a.email, units: a.units, revenue: a.revenue, zone: a.zone })),
-        daily: salesRaw.series.map((d) => ({ date: d.date, units: d.units, revenue: d.revenue })),
+        safeAdvisors: mode === 'today' ? null : rankingAll.filter((a) => zoneOf(a.units) === 'safe').length,
+        redAdvisors: mode === 'today' ? null : Math.max(0, salesRaw.totalAdvisors - rankingAll.filter((a) => zoneOf(a.units) === 'safe').length),
+        ranking: rankingAll.slice(0, 10).map((a) => ({ ...a, zone: zoneOf(a.units) })),
+        daily: mode === 'today' ? [] : salesRaw.series.map((d) => ({ date: d.date, units: d.units, revenue: d.revenue })),
         latestDataDate: latest,
       };
     }
@@ -432,12 +509,12 @@ async function buildDashboard(
     const list = weekBuckets.get(w) || [];
     return {
       label: w === 3 ? 'Week 4+' : `Week ${w + 1}`,
-      achievement: list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : null,
+      achievement: list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 1000) / 10 : null,
     };
   });
 
   return {
-    scope, role: user.role, month, period: periodLabel(month), mode,
+    scope, role: user.role, month, period: mode === 'today' ? `Today · ${today}` : periodLabel(month), mode,
     generatedAt: new Date().toISOString(),
     workforce, attendanceToday, attendanceMonth, performance, sales, leads,
     chat, quality, kpi, lagByAdvisor, performanceTrend, advisorRanking, attention, pending,
