@@ -362,18 +362,39 @@ export const LEAD_COLUMNS =
   'sheet_row,submitted_at,advisor_name,course_name,user_name,phone_number,phone_digits,channel,lead_status,calling_status,remarks,follow_up_note,next_follow_up_expiry';
 const STATS_COLUMNS =
   'submitted_at,advisor_name,course_name,channel,lead_status,calling_status,next_follow_up_expiry';
-const DASH_COLUMNS = 'submitted_at,advisor_name,lead_status,calling_status,next_follow_up_expiry';
+// Egress fix 2026-12-22: DASH used to be a 5-column subset of STATS,
+// cached as its own full-table pull. Sharing the STATS column set
+// means dashboard/advisor-stats/drill-down reuse one cached pull
+// instead of fetching the whole leads table again.
+const DASH_COLUMNS = STATS_COLUMNS;
 
-const LEAD_ROWS_CACHE_TTL_MS = 60_000;
+// Egress fix 2026-12-22 (Supabase quota): 60s -> 5 min. Lead stats /
+// dashboard numbers can be up to 5 minutes stale; the lead list
+// itself is still invalidated on every portal lead write below.
+const LEAD_ROWS_CACHE_TTL_MS = 300_000;
 const leadRowsCache = new Map<string, { rows: SupabaseLeadRow[]; expiresAt: number }>();
 const leadRowsInFlight = new Map<string, Promise<SupabaseLeadRow[]>>();
 let leadRowsCacheGeneration = 0;
 
-/** Invalidate cached reads after a portal lead write. */
-export function invalidateLeadRowsCache() {
+/** Invalidate cached reads after a portal lead write. By default only
+ *  the full lead-list column sets are dropped (so the list a user is
+ *  looking at refreshes right after their save); the stats/dashboard
+ *  sets are left to expire on the 5-minute TTL — invalidating every
+ *  set on every save was a top Supabase egress driver. Pass
+ *  { all: true } for an explicit user refresh. */
+export function invalidateLeadRowsCache(opts?: { all?: boolean }) {
   leadRowsCacheGeneration += 1;
-  leadRowsCache.clear();
-  leadRowsInFlight.clear();
+  if (opts?.all) {
+    leadRowsCache.clear();
+    leadRowsInFlight.clear();
+    return;
+  }
+  for (const key of Array.from(leadRowsCache.keys())) {
+    if (key.startsWith(LEAD_COLUMNS)) leadRowsCache.delete(key);
+  }
+  for (const key of Array.from(leadRowsInFlight.keys())) {
+    if (key.startsWith(LEAD_COLUMNS)) leadRowsInFlight.delete(key);
+  }
 }
 
 async function fetchLeadRows(columns: string): Promise<SupabaseLeadRow[]> {
@@ -699,7 +720,7 @@ async function listLeadsFromRows(user: PortalUser, all: Lead[], q: LeadListQuery
 }
 
 export async function listLeadsFromSupabase(user: PortalUser, q: LeadListQuery) {
-  if (q.refresh === '1') invalidateLeadRowsCache();
+  if (q.refresh === '1') invalidateLeadRowsCache({ all: true });
   const databasePage = await listLeadsPageFromDatabase(user, q);
   if (databasePage) return databasePage;
   const rows = await fetchScopedLeads(user, LEAD_COLUMNS);
@@ -775,7 +796,7 @@ export async function leadStatsFromSupabase(
   user: PortalUser,
   q: LeadListQuery = {},
 ): Promise<LeadStats | { ok: false; error: string }> {
-  if (q.refresh === '1') invalidateLeadRowsCache();
+  if (q.refresh === '1') invalidateLeadRowsCache({ all: true });
   const supabase = getSupabase();
   if (!supabase) throw new Error('Supabase is not configured.');
   const dateFrom = String(q.dateFrom || '').trim();
