@@ -27,13 +27,30 @@ export interface KpiRow {
   value: string;
 }
 
+export type KpiTone = 'good' | 'warn' | 'bad' | 'neutral';
+
 interface KpiCardProps {
   label: string;
   value: string;
   icon: ReactNode;
   /** e.g. 'bg-indigo-100 text-indigo-700' (theme-mapped by globals.css). */
   iconClass: string;
-  rows: KpiRow[];
+  rows?: KpiRow[];
+  /** Compact variant (≈96px, half height): status strip, chip,
+   *  one subtext line, mini bar/segments. Default tall layout is
+   *  unchanged for every other page. */
+  compact?: boolean;
+  tone?: KpiTone;
+  /** Plain-word status chip, e.g. 'GOOD' / 'WATCH' / 'HIGH'. */
+  chip?: string;
+  /** Small unit suffix after the value, e.g. 'hrs' or '/ 15 days'. */
+  unit?: string;
+  /** Single context line under the value. */
+  subtext?: string;
+  /** Mini bar: fill pct (0–100) + optional black target tick pct. */
+  bar?: { pct: number | null; tickPct?: number } | null;
+  /** Segmented bar (e.g. present/absent/OFF attendance). */
+  segments?: { pct: number; className: string }[] | null;
   trend?: KpiTrend | null;
   sparkline?: (number | null)[] | null;
   /** Caption under the sparkline. Defaults to 'Last 7 days'. */
@@ -88,12 +105,32 @@ function trendChip(trend: KpiTrend) {
   );
 }
 
+const COMPACT_STRIP: Record<KpiTone, string> = {
+  good: 'bg-emerald-600',
+  warn: 'bg-amber-600',
+  bad: 'bg-rose-600',
+  neutral: 'bg-slate-400',
+};
+const COMPACT_CHIP: Record<KpiTone, string> = {
+  good: 'bg-emerald-100 text-emerald-700',
+  warn: 'bg-amber-100 text-amber-700',
+  bad: 'bg-rose-100 text-rose-700',
+  neutral: 'bg-slate-100 text-slate-600',
+};
+
 export default function KpiCard({
   label,
   value,
   icon,
   iconClass,
-  rows,
+  rows = [],
+  compact = false,
+  tone = 'neutral',
+  chip,
+  unit,
+  subtext,
+  bar,
+  segments,
   trend,
   sparkline,
   sparklineCaption,
@@ -103,6 +140,53 @@ export default function KpiCard({
   onClick,
   active = false,
 }: KpiCardProps) {
+  if (compact) {
+    const fillPct = bar?.pct === null || bar?.pct === undefined ? 0 : Math.min(Math.max(bar.pct, 0), 100);
+    const tickPct = bar?.tickPct === undefined ? null : Math.min(Math.max(bar.tickPct, 0), 100);
+    return (
+      <div
+        title={`${label}. ${info}`}
+        className={`relative w-full overflow-hidden rounded-[14px] border bg-white py-3 pl-4 pr-3.5 shadow-sm ${
+          active ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200'
+        }`}
+      >
+        <span aria-hidden className={`absolute bottom-0 left-0 top-0 w-1 ${COMPACT_STRIP[tone]}`} />
+        <span className="flex items-center gap-1.5">
+          <span className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg [&>svg]:h-3.5 [&>svg]:w-3.5 ${iconClass}`}>
+            {icon}
+          </span>
+          <span className="truncate text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
+          {chip && (
+            <span className={`ml-auto shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${COMPACT_CHIP[tone]}`}>
+              {chip}
+            </span>
+          )}
+        </span>
+        <span className="mt-1.5 block text-[23px] font-extrabold leading-tight text-slate-900">
+          {value}
+          {unit && <small className="ml-1 text-xs font-semibold text-slate-400">{unit}</small>}
+        </span>
+        {subtext && <span className="block truncate text-[11.5px] text-slate-500">{subtext}</span>}
+        {segments && segments.length > 0 ? (
+          <span className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            {segments.map((s, i) => (
+              <span key={i} className={`block h-full ${s.className}`} style={{ width: `${Math.min(Math.max(s.pct, 0), 100)}%` }} />
+            ))}
+          </span>
+        ) : bar ? (
+          <span className="relative mt-2 block h-1.5 rounded-full bg-slate-100" aria-hidden>
+            <span className={`block h-full rounded-full ${COMPACT_STRIP[tone]}`} style={{ width: `${fillPct}%` }} />
+            {tickPct !== null && (
+              <span
+                className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-slate-700"
+                style={{ left: tickPct >= 100 ? 'calc(100% - 2px)' : `${tickPct}%` }}
+              />
+            )}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
   const clickable = typeof onClick === 'function';
   const Tag = (clickable ? 'button' : 'div') as 'button' | 'div';
   return (
