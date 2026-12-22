@@ -20,6 +20,8 @@ export interface ChartPoint {
   value: number | null;
   /** Optional extra note shown in the hover tooltip after the value. */
   note?: string;
+  /** Optional bar colour (BarChart); defaults to the theme accent. */
+  color?: string;
 }
 
 function niceMax(values: (number | null)[]): number {
@@ -293,9 +295,9 @@ export function BarChart({
         const y = PAD.t + innerH - h;
         return (
           <g key={i}>
-            <rect x={x} y={y} width={barW} height={Math.max(h, 0)} rx={4} fill={ACCENT} opacity={v === 0 ? 0.25 : 0.9}>
+            <rect x={x} y={y} width={barW} height={Math.max(h, 0)} rx={4} fill={p.color ?? ACCENT} opacity={v === 0 ? 0.25 : 0.9}>
               <title>
-                {p.label}: {formatValue ? formatValue(v) : `${v.toLocaleString('en-GB')}${suffix}`}
+                {p.label}: {formatValue ? formatValue(v) : `${v.toLocaleString('en-GB')}${suffix}`}{p.note ? ` · ${p.note}` : ''}
               </title>
             </rect>
             {v > 0 && points.length <= 14 && (
