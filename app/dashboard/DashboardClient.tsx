@@ -51,7 +51,8 @@ const SEVERITY_LABEL: Record<string, string> = {
 function Section({ title, children, href, className = '' }:
   { title: string; children: React.ReactNode; href?: string; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur ${className}`}>
+    <section style={{ backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.10)' }}
+      className={`rounded-2xl border p-4 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-100">{title}</h2>
         {href && <Link href={href} className="shrink-0 text-xs font-semibold text-teal-300 hover:underline">View All →</Link>}
@@ -68,7 +69,8 @@ function PastelCard({ href, label, value, sub, bg, icon, spark }:
   { href: string; label: string; value: string; sub: string; bg: string;
     icon: React.ReactNode; spark?: (number | null)[] }) {
   return (
-    <Link href={href} className={`block rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur transition hover:-translate-y-0.5 hover:border-teal-400/40`}>
+    <Link href={href} style={{ backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.10)' }}
+      className="block rounded-2xl border p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur transition hover:-translate-y-0.5 hover:border-teal-400/40">
       <span className="flex items-center gap-1.5 text-[12px] font-bold text-slate-300">
         <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
         <span className="truncate">{label}</span>
@@ -173,7 +175,48 @@ export default function DashboardClient() {
   const chatSpark = data?.chat?.daily.map((d) => d.sessions);
 
   return (
-    <div className="mx-auto w-full max-w-full space-y-4 overflow-x-hidden rounded-3xl border border-slate-800 bg-[radial-gradient(600px_300px_at_15%_0%,rgba(19,78,74,0.55),transparent_60%),radial-gradient(600px_300px_at_90%_0%,rgba(30,58,138,0.5),transparent_55%),#070d1f] p-4 text-slate-200 sm:p-5">
+    <div className="dash-premium mx-auto w-full max-w-full space-y-4 overflow-x-hidden rounded-3xl border p-4 sm:p-5"
+      style={{
+        // Force the dark premium panel regardless of portal theme
+        // (Light/Dark/Blue/Brand). Inline styles + the scoped
+        // .dash-premium rules below beat the unlayered theme-mapping
+        // rules in globals.css, which otherwise recolor mapped
+        // Tailwind classes (bg-white, text-slate-500/700/900, ...)
+        // to the active light theme while text-white stays white.
+        backgroundColor: '#070d1f',
+        backgroundImage:
+          'radial-gradient(600px 300px at 15% 0%, rgba(19,78,74,0.55), transparent 60%), radial-gradient(600px 300px at 90% 0%, rgba(30,58,138,0.5), transparent 55%)',
+        borderColor: '#1e293b',
+        color: '#e2e8f0',
+        // Dark values for the theme variables, so shared components
+        // (KpiCard, charts, selects) render dark inside this panel.
+        ['--page-bg' as string]: '#070d1f',
+        ['--surface' as string]: '#0d1526',
+        ['--surface-2' as string]: '#16213a',
+        ['--surface-3' as string]: '#1e2c4a',
+        ['--border' as string]: 'rgba(255,255,255,0.12)',
+        ['--border-strong' as string]: 'rgba(255,255,255,0.22)',
+        ['--text' as string]: '#f1f5f9',
+        ['--text-2' as string]: '#cbd5e1',
+        ['--text-3' as string]: '#94a3b8',
+        ['--text-muted' as string]: '#94a3b8',
+        colorScheme: 'dark',
+      } as React.CSSProperties}>
+      <style>{`
+        .dash-premium { background-color: #070d1f !important; color: #e2e8f0 !important; }
+        .dash-premium .bg-white { background-color: rgba(255,255,255,0.05) !important; }
+        .dash-premium .bg-slate-50 { background-color: #070d1f !important; }
+        .dash-premium .bg-slate-100 { background-color: rgba(255,255,255,0.08) !important; }
+        .dash-premium .bg-slate-200 { background-color: rgba(255,255,255,0.14) !important; }
+        .dash-premium .text-slate-900, .dash-premium .text-slate-800 { color: #ffffff !important; }
+        .dash-premium .text-slate-700, .dash-premium .text-slate-600 { color: #cbd5e1 !important; }
+        .dash-premium .text-slate-500, .dash-premium .text-slate-400 { color: #94a3b8 !important; }
+        .dash-premium .border-slate-200, .dash-premium .border-slate-100 { border-color: rgba(255,255,255,0.10) !important; }
+        .dash-premium .border-slate-300 { border-color: rgba(255,255,255,0.22) !important; }
+        .dash-premium select, .dash-premium input { background-color: #0d1526 !important; color: #e2e8f0 !important; border-color: rgba(255,255,255,0.18) !important; }
+        /* Card subtext/labels wrap instead of truncating */
+        .dash-premium .truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+      `}</style>
       {/* Header + global filters (reference layout) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -338,7 +381,7 @@ export default function DashboardClient() {
                 : (
                   <>
                     <p className="mb-1 text-right text-xs text-slate-500">
-                      <span className="font-bold text-blue-600">● Actual</span> achievement % · target 100%
+                      <span className="font-bold text-sky-300">● Actual</span> achievement % · target 100%
                     </p>
                     <LineChart suffix="%" points={data.performanceTrend.map((t) => ({
                       label: t.label, value: t.achievement,
@@ -375,7 +418,7 @@ export default function DashboardClient() {
               {!live ? <Empty text={DNA} /> : isAdvisor ? (
                 <div className="text-sm text-slate-200">
                   {live.myActivity ? (
-                    <p><span className="font-bold text-emerald-700">● Working now:</span> {live.myActivity.activity}
+                    <p><span className="font-bold text-emerald-400">● Working now:</span> {live.myActivity.activity}
                       <span className="block text-xs text-slate-500">
                         Running for {durationSince(live.myActivity.startedAt)}
                       </span></p>
@@ -539,11 +582,11 @@ export default function DashboardClient() {
             </Section>
             <Section title="Data Health">
               <ul className="space-y-1.5 text-xs text-slate-400">
-                <li><span className="font-bold text-emerald-700">✓</span> Portal data loaded ·{' '}
+                <li><span className="font-bold text-emerald-400">✓</span> Portal data loaded ·{' '}
                   {new Date(data.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</li>
-                <li><span className="font-bold text-emerald-700">✓</span> Sales data latest date:{' '}
+                <li><span className="font-bold text-emerald-400">✓</span> Sales data latest date:{' '}
                   {data.sales?.latestDataDate ?? DNA}</li>
-                <li><span className="font-bold text-emerald-700">✓</span> Cached up to 5 minutes (database quota safe)</li>
+                <li><span className="font-bold text-emerald-400">✓</span> Cached up to 5 minutes (database quota safe)</li>
               </ul>
               <UiSdkButton variant="unstyled" size="unstyled" type="button" aria-label="Refresh data"
                 onClick={load}
