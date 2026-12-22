@@ -35,8 +35,13 @@ export default function ActivityBar() {
   }, []);
 
   useEffect(() => { load(); }, [load, pathname]);
+  // Egress fix 2026-12-22: poll 60s (was 30s) and never while the tab
+  // is hidden; the pathname effect above refetches on navigation.
   useEffect(() => {
-    const t = setInterval(load, 30000);
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      load();
+    }, 60000);
     return () => clearInterval(t);
   }, [load]);
   useEffect(() => {
