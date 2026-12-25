@@ -1,5 +1,5 @@
 'use client';
-// Executive Overview (Command Center) client — layout follows Ismail's
+// Performance Overview (Command Center) client — layout follows Ismail's
 // 2026-12-22 reference design: 6 pastel KPI cards, performance trend +
 // attendance donut, ranking / live status / attention columns, quick
 // actions + data health. English UI, one page, no horizontal scroll.
@@ -264,7 +264,7 @@ export default function DashboardClient() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold tracking-[3px] text-teal-300">CX DIGITAL · EXECUTIVE COMMAND CENTER</p>
-          <h1 className="text-2xl font-extrabold text-white">Executive Overview</h1>
+          <h1 className="text-2xl font-extrabold text-white">Performance Overview</h1>
           <p className="text-sm text-slate-400">
             Your team&apos;s operational performance at a glance
             {data && ` · ${data.period}`}

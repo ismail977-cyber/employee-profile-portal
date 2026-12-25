@@ -9,7 +9,7 @@ import DashboardClient from './DashboardClient';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Executive Overview | CX Digital Team Portal' };
+export const metadata = { title: 'Performance Overview | CX Digital Team Portal' };
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
