@@ -631,7 +631,7 @@ export async function getExecutiveDashboard(
   const scope: DashboardScope = user.role === 'viewer' ? 'viewer' : 'team';
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) ? monthIn : currentMonthDhaka();
   const mode: DashboardMode = modeIn === 'today' ? 'today' : 'monthly';
-  const key = `${scope === 'advisor' ? `advisor:${user.employeeId}` : scope}|${month}|${mode}`;
+  const key = `${scope}|${month}|${mode}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) {
     // Refresh only the light live section (60s cache inside).
