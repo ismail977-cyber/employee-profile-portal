@@ -627,8 +627,8 @@ export async function getExecutiveDashboard(
 ): Promise<{ status: number; body: unknown }> {
   const user = await getPortalUser(email);
   if (!user) return { status: 401, body: { ok: false, error: 'Unauthorized: sign-in required.' } };
-  const scope: DashboardScope = user.role === 'advisor' ? 'advisor'
-    : user.role === 'viewer' ? 'viewer' : 'team';
+  // Ismail 2026-12-25: advisors see ALL dashboard reports (team scope).
+  const scope: DashboardScope = user.role === 'viewer' ? 'viewer' : 'team';
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) ? monthIn : currentMonthDhaka();
   const mode: DashboardMode = modeIn === 'today' ? 'today' : 'monthly';
   const key = `${scope === 'advisor' ? `advisor:${user.employeeId}` : scope}|${month}|${mode}`;
@@ -647,8 +647,8 @@ export async function getExecutiveDashboard(
 export async function getExecutiveLive(email: string): Promise<{ status: number; body: unknown }> {
   const user = await getPortalUser(email);
   if (!user) return { status: 401, body: { ok: false, error: 'Unauthorized: sign-in required.' } };
-  const scope: DashboardScope = user.role === 'advisor' ? 'advisor'
-    : user.role === 'viewer' ? 'viewer' : 'team';
+  // Ismail 2026-12-25: advisors see ALL dashboard reports (team scope).
+  const scope: DashboardScope = user.role === 'viewer' ? 'viewer' : 'team';
   const live = await getLiveStatus(user, scope);
   return { status: 200, body: { ok: true, data: live } };
 }
