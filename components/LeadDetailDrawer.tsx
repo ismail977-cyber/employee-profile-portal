@@ -110,6 +110,27 @@ export default function LeadDetailDrawer({
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmCall, setConfirmCall] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [callMsg, setCallMsg] = useState('');
+  const [callError, setCallError] = useState('');
+
+  async function placeCall() {
+    setCalling(true); setCallMsg(''); setCallError('');
+    try {
+      const res = await fetch('/api/leads/call', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || `Call failed (HTTP ${res.status}).`);
+      setCallMsg(json.message || 'Calling…');
+      setConfirmCall(false);
+      loadHistory();
+    } catch (e) {
+      setCallError(e instanceof Error ? e.message : 'Call failed. Please try again.');
+    } finally { setCalling(false); }
+  }
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -285,7 +306,7 @@ export default function LeadDetailDrawer({
     lead?.callingStatus === 'Purchased';
 
   return (
-    <Drawer side="right" open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Drawer side="right" open onOpenChange={(open: boolean) => { if (!open) onClose(); }}>
       <DrawerBackdrop />
       <DrawerContent className="flex h-full w-full max-w-md flex-col rounded-none border-l p-0">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
@@ -324,6 +345,29 @@ export default function LeadDetailDrawer({
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Phone</dt>
                   <dd className="mt-0.5 text-slate-800">{lead.phoneNumber || '—'}</dd>
+                  {lead.phoneNumber && !confirmCall && (
+                    <UiSdkButton type="button" onClick={() => { setConfirmCall(true); setCallMsg(''); setCallError(''); }}
+                      className="mt-2 w-full rounded-lg bg-green-600 px-3 py-2 text-sm font-bold text-white hover:bg-green-700">
+                      📞 Call Now
+                    </UiSdkButton>
+                  )}
+                  {lead.phoneNumber && confirmCall && (
+                    <div className="mt-2 rounded-lg border border-green-200 bg-green-50 p-2.5">
+                      <p className="text-xs text-slate-700">Call <b>{lead.phoneNumber}</b> now via i-help?</p>
+                      <div className="mt-2 flex gap-2">
+                        <UiSdkButton type="button" disabled={calling} onClick={placeCall}
+                          className="flex-1 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-60">
+                          {calling ? 'Calling…' : 'Yes, Call'}
+                        </UiSdkButton>
+                        <UiSdkButton type="button" disabled={calling} onClick={() => setConfirmCall(false)}
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                          Cancel
+                        </UiSdkButton>
+                      </div>
+                    </div>
+                  )}
+                  {callMsg && <p className="mt-2 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs text-green-800">{callMsg}</p>}
+                  {callError && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">{callError}</p>}
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-slate-500">Channel</dt>
