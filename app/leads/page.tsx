@@ -773,7 +773,7 @@ export default function LeadsPage() {
       )}
       {showSubmitForm && (
         <SubmitLeadForm
-          channels={Object.keys(stats?.byChannel || {})}
+          channels={Array.from(new Set([...CHANNEL_OPTIONS, ...Object.keys(stats?.byChannel || {})]))}
           onClose={() => setShowSubmitForm(false)}
           onSubmitted={() => loadAll(true)}
         />

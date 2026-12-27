@@ -22,8 +22,8 @@ function normalizeBdPhone(raw: string): string | null {
 }
 
 interface Props {
-  /** Lead source channels from the live sheet data (leadstats `byChannel`
-   *  keys) — the same options the Google Form offers. */
+  /** Lead source channels: the standard ones plus any others found in the
+   *  live data. Never empty, so advisors with no leads yet can submit. */
   channels: string[];
   onClose: () => void;
   /** Called with the newly created lead after a successful submit, so the
@@ -47,8 +47,6 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  const channelsReady = channels.length > 0;
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
@@ -132,11 +130,6 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
               {error}
             </div>
           )}
-          {!channelsReady && (
-            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Channel list is still loading — please wait a moment.
-            </div>
-          )}
 
           <div className="space-y-4">
             <div>
@@ -198,10 +191,10 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
                 id="new-lead-channel"
                 value={channel}
                 onChange={(e) => setChannel(e.target.value)}
-                disabled={submitting || channels.length === 0}
+                disabled={submitting}
                 className={INPUT_CLASS}
               >
-                <option value="">{channels.length === 0 ? 'Loading channels…' : 'Select a channel'}</option>
+                <option value="">Select a channel</option>
                 {channels.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -238,7 +231,7 @@ export default function SubmitLeadForm({ channels, onClose, onSubmitted }: Props
           </DrawerClose>
           <UiSdkButton variant="unstyled" size="unstyled"
             onClick={submit}
-            disabled={submitting || !channelsReady}
+            disabled={submitting}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {submitting ? 'Submitting…' : 'Submit Lead'}

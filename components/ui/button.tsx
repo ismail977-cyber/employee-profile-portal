@@ -13,6 +13,8 @@ export const buttonVariants = cva(
         default: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-[var(--accent)] text-white shadow-sm hover:opacity-90',
         outline: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] shadow-sm hover:bg-[var(--surface-2)]',
         ghost: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors text-[var(--text-2)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]',
+        destructive: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-red-600 text-white shadow-sm hover:bg-red-700',
+        success: 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-green-600 text-white shadow-sm hover:bg-green-700',
         unstyled: '',
       },
       size: {
