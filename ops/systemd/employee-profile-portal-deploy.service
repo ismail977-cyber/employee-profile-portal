@@ -1,0 +1,19 @@
+[Unit]
+Description=Deploy employee profile portal after a successful GitHub Actions build
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=tenms
+Group=tenms
+SupplementaryGroups=docker
+WorkingDirectory=/ssd/10ms_cx_digital_crm
+Environment=HOME=/home/tenms
+StateDirectory=employee-profile-portal-deploy
+StateDirectoryMode=0750
+ExecStart=/ssd/10ms_cx_digital_crm/ops/deploy-main-if-ready.sh
+TimeoutStartSec=40min
+NoNewPrivileges=true
+PrivateTmp=true

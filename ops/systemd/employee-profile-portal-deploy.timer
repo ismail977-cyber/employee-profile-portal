@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for a successful portal build and deploy it
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=20s
+Unit=employee-profile-portal-deploy.service
+
+[Install]
+WantedBy=timers.target

@@ -50,9 +50,20 @@ reached over HTTPS from the server — nothing else needs to move:
    the old Vercel deployment untouched as a fallback until the new host
    has run cleanly for a few days.
 
+## Deployments
+
+GitHub Actions builds each `main` commit. The server-side
+`employee-profile-portal-deploy.timer` checks every two minutes for a
+successful build of the latest `main` commit, then fast-forwards this checkout
+and runs `docker compose -f docker-compose.yml -f docker-compose.server.yml
+up -d --build`. This deploy path does not require public SSH access from
+GitHub-hosted runners.
+
+For a manual update, run `git pull` followed by
+`docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build`.
+
 ## Notes
 
-- Updates: `git pull && docker compose up -d --build`
 - Logs: `docker compose logs -f portal`
 - The container needs outbound HTTPS to script.google.com,
   *.supabase.co and Google OAuth. No inbound ports besides the proxy.
