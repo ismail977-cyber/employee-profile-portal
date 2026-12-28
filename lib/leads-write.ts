@@ -23,6 +23,7 @@
  * - Submit duplicate guard: same mobile + course within 24 hours.
  */
 
+import { CALLBACK_LEAD_CHANNEL } from '@/lib/callback-requests';
 import { getSupabase } from '@/lib/supabase';
 import { isReviewerRole } from '@/lib/roles';
 import {
@@ -263,7 +264,12 @@ export interface SubmitLeadFields {
 /** Submit a new lead from the portal, straight into Supabase. Advisor
  *  identity is derived server-side; a Team Leader submission lands
  *  Unassigned. Same validation + duplicate guard as the old action. */
-export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadFields) {
+export async function submitLeadToSupabase(
+  user: PortalUser,
+  fields: SubmitLeadFields,
+  /** Server-side callers only: advisor for a Team Leader submission. */
+  options: { assignTo?: string } = {},
+) {
   if (user.role === 'viewer') return { ok: false, error: 'View-only access: viewers cannot submit leads' };
   if (isReviewerRole(user.role)) return { ok: false, error: 'View-only access: reviewers cannot submit leads' };
 
@@ -293,7 +299,7 @@ export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadF
 
   // Channel must be one the data already knows (Messenger / WhatsApp /
   // Live chat today) — guards against a forged request.
-  if (['Messenger', 'WhatsApp', 'Live chat'].indexOf(channel) === -1) {
+  if (['Messenger', 'WhatsApp', 'Live chat', CALLBACK_LEAD_CHANNEL].indexOf(channel) === -1) {
     const { data: known } = await sb.from('leads').select('sheet_row').eq('channel', channel).limit(1);
     if (!known || known.length === 0) {
       return { ok: false, error: 'Invalid lead source channel: ' + channel };
@@ -321,7 +327,7 @@ export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadF
   }
 
   const submittedWall = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 19) + '+00:00';
-  const advisorName = user.role === 'advisor' ? user.advisorName : '';
+  const advisorName = user.role === 'advisor' ? user.advisorName : options.assignTo || '';
   const { data: inserted, error: insertError } = await sb
     .from('leads')
     .insert({

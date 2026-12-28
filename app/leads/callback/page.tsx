@@ -9,7 +9,10 @@ import { Select as UiSdkSelect } from '@/components/ui/select';
 // to Supabase (portal_* columns, never overwritten by sheet sync).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Phone, PhoneCall, UserPlus } from 'lucide-react';
 import { DateRangePicker } from '@/components/ui';
+import CallbackCallDialog from '@/components/CallbackCallDialog';
+import CallbackLeadDialog from '@/components/CallbackLeadDialog';
 
 interface CallbackRow {
   source_row: number;
@@ -27,6 +30,8 @@ interface CallbackRow {
   portal_sales_status: string | null;
   portal_remark: string | null;
   updated_by: string | null;
+  /** Newest Potential Lead with the same mobile number, if any. */
+  lead_id: string | null;
 }
 
 const CALL_STATUSES = ['Pending', 'Received', 'Purchased', 'No Answer', 'Not Reachable', 'Others'];
@@ -52,6 +57,12 @@ export default function CallbackRequestPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [datePreset, setDatePreset] = useState('');
+  const [callRow, setCallRow] = useState<CallbackRow | null>(null);
+  const [inCallRow, setInCallRow] = useState<number | null>(null);
+  const [leadRow, setLeadRow] = useState<CallbackRow | null>(null);
+  const [notice, setNotice] = useState('');
+  // Reviewers read everything but cannot call or add leads.
+  const canAct = role === 'advisor' || role === 'team-leader';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -319,6 +330,9 @@ export default function CallbackRequestPage() {
       {error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
       ) : null}
+      {notice ? (
+        <div role="status" className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>
+      ) : null}
       {loading ? <p className="text-xs text-slate-500">Loading call back requests…</p> : null}
       {!loading && visible.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
@@ -330,12 +344,13 @@ export default function CallbackRequestPage() {
         <table className="w-full table-fixed text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-              <th className="w-[9%] px-2 py-1.5 font-medium">Time</th>
-              <th className="w-[15%] px-2 py-1.5 font-medium">Student</th>
-              <th className="w-[15%] px-2 py-1.5 font-medium">Advisor</th>
-              <th className="w-[27%] px-2 py-1.5 font-medium">Reason / Preferred / Remark</th>
-              <th className="w-[17%] px-2 py-1.5 font-medium">Call Status</th>
-              <th className="w-[17%] px-2 py-1.5 font-medium">Sales Status</th>
+              <th className="w-[8%] px-2 py-1.5 font-medium">Time</th>
+              <th className="w-[14%] px-2 py-1.5 font-medium">Student</th>
+              <th className="w-[14%] px-2 py-1.5 font-medium">Advisor</th>
+              <th className="px-2 py-1.5 font-medium">Reason / Preferred / Remark</th>
+              <th className="w-[13%] px-2 py-1.5 font-medium">Call Status</th>
+              <th className="w-[13%] px-2 py-1.5 font-medium">Sales Status</th>
+              {canAct ? <th className="w-[17%] px-2 py-1.5 font-medium">Actions</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -375,11 +390,52 @@ export default function CallbackRequestPage() {
                     ) : null}
                   </UiSdkSelect>
                 </td>
+                {canAct ? (
+                  <td className="px-2 py-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <UiSdkButton type="button" size="sm" className="px-2.5 text-xs"
+                        variant={inCallRow === r.source_row ? 'destructive' : 'success'}
+                        disabled={!r.student_phone}
+                        aria-label={`${inCallRow === r.source_row ? 'Manage call with' : 'Call'} ${r.student_name || r.student_phone}`}
+                        onClick={() => setCallRow(r)}>
+                        {inCallRow === r.source_row
+                          ? <><PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />In call</>
+                          : <><Phone className="h-3.5 w-3.5" aria-hidden="true" />Call</>}
+                      </UiSdkButton>
+                      <UiSdkButton type="button" size="sm" variant="outline" className="px-2.5 text-xs"
+                        aria-label={`Add ${r.student_name || r.student_phone} to Potential Leads`}
+                        onClick={() => { setNotice(''); setLeadRow(r); }}>
+                        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />Add Lead
+                      </UiSdkButton>
+                    </div>
+                    {r.lead_id ? <span className="mt-1 block text-[11px] font-medium text-emerald-700">In leads: {r.lead_id}</span> : null}
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {callRow ? (
+        <CallbackCallDialog
+          request={callRow}
+          inCall={inCallRow === callRow.source_row}
+          onInCallChange={(active) => setInCallRow(active ? callRow.source_row : null)}
+          onClose={() => setCallRow(null)}
+        />
+      ) : null}
+      {leadRow ? (
+        <CallbackLeadDialog
+          request={leadRow}
+          onClose={() => setLeadRow(null)}
+          onAdded={(leadId) => {
+            setRows((prev) => prev.map((x) => (x.source_row === leadRow.source_row ? { ...x, lead_id: leadId } : x)));
+            setNotice(`${leadRow.student_name || leadRow.student_phone} was added to Potential Leads as ${leadId}.`);
+            setLeadRow(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

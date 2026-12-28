@@ -3,6 +3,7 @@ import { authOptions } from '@/lib/auth';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getLeadFromSupabase, getPortalUser } from '@/lib/leads-supabase';
 import { isReviewerRole } from '@/lib/roles';
+import { normalizeBdMobile, placeIHelpCall } from '@/lib/ihelp';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,45 +43,12 @@ export async function POST(request: Request) {
     );
   }
   const lead = leadRes.data;
-  let digits = (lead.phoneDigits || lead.phoneNumber || '').replace(/\D/g, '');
-  if (digits.startsWith('880')) digits = digits.slice(2);
-  if (!/^01\d{9}$/.test(digits)) {
+  const digits = normalizeBdMobile(lead.phoneDigits || lead.phoneNumber);
+  if (!digits) {
     return Response.json({ ok: false, error: 'This lead has no valid mobile number (01XXXXXXXXX).' }, { status: 400 });
   }
-  const agentUser = String(user.iHelpId || '').trim();
-  if (!agentUser) {
-    return Response.json(
-      { ok: false, error: 'Your I-help ID is not set in your profile. Please inform your Team Leader.' },
-      { status: 400 },
-    );
-  }
-  const apiKey = (process.env.IHELP_API_KEY || '').trim();
-  if (!apiKey) {
-    return Response.json({ ok: false, error: 'Call Now is not configured on the server yet.' }, { status: 503 });
-  }
-
-  // Not 502/504: Cloudflare can replace those with its own HTML page,
-  // which hides the i-help reason from the agent.
-  let result: { status?: string; data?: { result_reason?: string } } = {};
-  try {
-    const res = await fetch('https://10msin.ihelpbd.com/ihelp_call_api/click_to_call.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: apiKey },
-      body: JSON.stringify({ agent_user: agentUser, value: digits }),
-      signal: AbortSignal.timeout(20000),
-    });
-    result = (await res.json().catch(() => ({}))) as typeof result;
-    if (!res.ok || result.status !== 'SUCCESS') {
-      console.warn(`[call] i-help rejected call for agent ${agentUser}: HTTP ${res.status} ${result.data?.result_reason || 'no reason given'}`);
-      return Response.json(
-        { ok: false, error: `Call failed: ${(result.data?.result_reason || `i-help HTTP ${res.status}`).replace(/\.+$/, '')}. Make sure you are logged in to i-help.` },
-        { status: 500 },
-      );
-    }
-  } catch (err) {
-    console.warn(`[call] i-help unreachable: ${(err as Error)?.message || err}`);
-    return Response.json({ ok: false, error: 'Could not reach i-help. Please try again.' }, { status: 500 });
-  }
+  const call = await placeIHelpCall(user.iHelpId, digits);
+  if (!call.ok) return Response.json({ ok: false, error: call.error }, { status: call.status });
 
   // Log attempt in follow-up history (best effort, never blocks the call).
   try {

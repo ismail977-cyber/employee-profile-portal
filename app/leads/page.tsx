@@ -29,6 +29,8 @@ const STATUS_OPTIONS = [
 ];
 
 const CHANNEL_OPTIONS = ['Messenger', 'WhatsApp', 'Live chat'];
+// Leads added from the Call Back Request page carry their own source.
+const CHANNEL_FILTER_OPTIONS = [...CHANNEL_OPTIONS, 'Call Back Request'];
 
 // Special Advisor-filter value: Team Leader only, shows leads whose
 // advisor name matches nobody in the Employee Database sheet (or is blank).
@@ -569,7 +571,7 @@ export default function LeadsPage() {
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           >
             <option value="">All channels</option>
-            {CHANNEL_OPTIONS.map((c) => (
+            {CHANNEL_FILTER_OPTIONS.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

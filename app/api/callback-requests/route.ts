@@ -2,6 +2,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getSupabase } from '@/lib/supabase';
 import { getPortalUser } from '@/lib/leads-supabase';
+import { normalizeAdvisorName as norm } from '@/lib/callback-requests';
+import { normalizeBdMobile } from '@/lib/ihelp';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,13 +12,21 @@ export const dynamic = 'force-dynamic';
 // update only requests assigned to their own name; TL/reviewers see
 // all; viewer blocked (student phone numbers).
 
-function norm(s: string): string {
-  // Sheet names carry nicknames in brackets ("Tanjila Merin Muna (Merin)")
-  // and spelling variants; normalize both sides so advisors see their rows.
-  let out = s.toLowerCase().replace(/\([^)]*\)/g, ' ')
-    .replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
-  out = out.replace(/^(mst|md|mr)\s+/, '');
-  out = out.replace(/\bmuntaha\b/g, 'munthana');
+/** Newest lead id per mobile number, so the page can show which requests
+ *  are already in Potential Leads. */
+async function leadIdsByPhone(phones: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const sb = getSupabase();
+  const unique = Array.from(new Set(phones.filter(Boolean)));
+  if (!sb) return out;
+  for (let i = 0; i < unique.length; i += 200) {
+    const { data } = await sb
+      .from('leads')
+      .select('sheet_row,phone_digits')
+      .in('phone_digits', unique.slice(i, i + 200).flatMap((p) => [p, p.slice(1)]))
+      .order('sheet_row', { ascending: true });
+    for (const l of data || []) out.set(normalizeBdMobile(l.phone_digits), `LEAD-${l.sheet_row}`);
+  }
   return out;
 }
 
@@ -72,7 +82,12 @@ export async function GET() {
     const mine = norm(user.advisorName || '');
     rows = rows.filter((r) => norm(String(r.digital_advisor || '')) === mine);
   }
-  return Response.json({ ok: true, role: user.role, rows });
+  const leadIds = await leadIdsByPhone(rows.map((r) => normalizeBdMobile(r.student_phone)));
+  return Response.json({
+    ok: true,
+    role: user.role,
+    rows: rows.map((r) => ({ ...r, lead_id: leadIds.get(normalizeBdMobile(r.student_phone)) || null })),
+  });
 }
 
 export async function POST(req: Request) {

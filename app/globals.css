@@ -284,6 +284,7 @@ input::placeholder {
 [data-theme='dark'] .text-emerald-900 { color: #a7f3d0; }
 [data-theme='dark'] .border-emerald-200 { border-color: #065f46; }
 [data-theme='dark'] .bg-amber-50 { background-color: #451a03; }
+[data-theme='dark'] .bg-amber-50\/60 { background-color: rgb(69 26 3 / 0.6); }
 [data-theme='dark'] .bg-amber-100 { background-color: #78350f; }
 [data-theme='dark'] .bg-amber-500 { background-color: #f59e0b; }
 [data-theme='dark'] .text-amber-800 { color: #fcd34d; }
