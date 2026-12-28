@@ -129,8 +129,8 @@ export default function LeadDetailDrawer({
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId }),
       });
-      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok || !json.ok) throw new Error(json.error || `Call failed (HTTP ${res.status}).`);
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || `Call failed: the server sent an unexpected reply (HTTP ${res.status}). Please try again.`);
       setCallMsg(json.message || 'Calling…');
       setConfirmCall(false);
       lastCalledLeadId = leadId;
@@ -145,8 +145,8 @@ export default function LeadDetailDrawer({
     setHangingUp(true); setCallMsg(''); setCallError('');
     try {
       const res = await fetch('/api/leads/call/hangup', { method: 'POST' });
-      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok || !json.ok) throw new Error(json.error || `Hang up failed (HTTP ${res.status}).`);
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || `Hang up failed: the server sent an unexpected reply (HTTP ${res.status}). If the call is still active, end it in i-help.`);
       setCallMsg(json.message || 'Call ended.');
       lastCalledLeadId = '';
       setCallPlaced(false);
@@ -376,7 +376,7 @@ export default function LeadDetailDrawer({
                     </UiSdkButton>
                   )}
                   {lead.phoneNumber && confirmCall && (
-                    <div className="mt-2 rounded-lg border border-green-200 bg-green-50 p-2.5">
+                    <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
                       <p className="text-xs text-slate-700">Call <b>{lead.phoneNumber}</b> now via i-help?</p>
                       <div className="mt-2 flex gap-2">
                         <UiSdkButton type="button" variant="success" size="sm" className="flex-1" disabled={calling} onClick={placeCall}>
@@ -394,7 +394,7 @@ export default function LeadDetailDrawer({
                       {hangingUp ? 'Hanging up…' : 'Hang Up'}
                     </UiSdkButton>
                   )}
-                  {callMsg && <p className="mt-2 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs text-green-800">{callMsg}</p>}
+                  {callMsg && <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">{callMsg}</p>}
                   {callError && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">{callError}</p>}
                 </div>
                 <div>

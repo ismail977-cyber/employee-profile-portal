@@ -34,6 +34,8 @@ export async function POST() {
     return Response.json({ ok: false, error: 'Hang Up is not configured on the server yet.' }, { status: 503 });
   }
 
+  // Not 502/504: Cloudflare can replace those with its own HTML page,
+  // which hides the i-help reason from the agent.
   try {
     const res = await fetch('https://10msin.ihelpbd.com/ihelp_call_api/call_hangup.php', {
       method: 'POST',
@@ -43,13 +45,15 @@ export async function POST() {
     });
     const result = (await res.json().catch(() => ({}))) as { status?: string; data?: { result_reason?: string } };
     if (!res.ok || result.status !== 'SUCCESS') {
+      console.warn(`[hangup] i-help rejected hangup for agent ${agentUser}: HTTP ${res.status} ${result.data?.result_reason || 'no reason given'}`);
       return Response.json(
-        { ok: false, error: `Hang up failed: ${result.data?.result_reason || `i-help HTTP ${res.status}`}. If the call is still active, end it in i-help.` },
-        { status: 502 },
+        { ok: false, error: `Hang up failed: ${(result.data?.result_reason || `i-help HTTP ${res.status}`).replace(/\.+$/, '')}. If the call is still active, end it in i-help.` },
+        { status: 500 },
       );
     }
-  } catch {
-    return Response.json({ ok: false, error: 'Could not reach i-help. If the call is still active, end it in i-help.' }, { status: 502 });
+  } catch (err) {
+    console.warn(`[hangup] i-help unreachable: ${(err as Error)?.message || err}`);
+    return Response.json({ ok: false, error: 'Could not reach i-help. If the call is still active, end it in i-help.' }, { status: 500 });
   }
   return Response.json({ ok: true, message: 'Call ended.' });
 }
