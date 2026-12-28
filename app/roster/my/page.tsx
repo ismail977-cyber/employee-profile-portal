@@ -10,10 +10,10 @@ import { Button as UiSdkButton } from '@/components/ui/button';
 
 
 import { Select } from '@/components/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { swapApi, type SwapRequest } from '@/lib/swap';
 import {
   dhakaTodayIso,
@@ -44,7 +44,7 @@ const MONTH_NAMES = [
   'December',
 ];
 
-export default function MyRosterPage() {
+function MyRosterPageInner() {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
   const role = session?.user?.role;
@@ -60,8 +60,16 @@ export default function MyRosterPage() {
   const todayIso = dhakaTodayIso();
   const currentYear = +todayIso.slice(0, 4);
   const currentMonth = +todayIso.slice(5, 7);
-  const [year, setYear] = useState(currentYear);
-  const [month, setMonth] = useState(currentMonth); // 1–12
+  const searchParams = useSearchParams();
+  const paramYear = Number(searchParams.get('year'));
+  const paramMonth = Number(searchParams.get('month'));
+  const paramAdvisor = (searchParams.get('advisor') || '').trim();
+  const [year, setYear] = useState(
+    Number.isInteger(paramYear) && paramYear >= 2020 && paramYear <= 2100 ? paramYear : currentYear,
+  );
+  const [month, setMonth] = useState(
+    Number.isInteger(paramMonth) && paramMonth >= 1 && paramMonth <= 12 ? paramMonth : currentMonth,
+  ); // 1–12
   const isCurrentMonth = year === currentYear && month === currentMonth;
   const monthYearLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
@@ -69,7 +77,7 @@ export default function MyRosterPage() {
   const { iHelpId: ownIHelpId, loading: ownLoading, error: ownError } = useOwnIHelpId();
 
   // TL/reviewers advisor picker — defaults to the first advisor in the grid.
-  const [pickedIHelpId, setPickedIHelpId] = useState('');
+  const [pickedIHelpId, setPickedIHelpId] = useState(paramAdvisor);
   useEffect(() => {
     if ((isTeamLeader || isReviewer) && roster && roster.advisors.length > 0) {
       setPickedIHelpId((prev) =>
@@ -405,5 +413,13 @@ export default function MyRosterPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function MyRosterPage() {
+  return (
+    <Suspense fallback={<div className="mt-16 h-40 animate-pulse rounded-2xl bg-slate-100" />}>
+      <MyRosterPageInner />
+    </Suspense>
   );
 }
