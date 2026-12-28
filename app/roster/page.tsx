@@ -19,6 +19,7 @@ import { Input, Select } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import KpiCard, { IconAlert, IconCalendar, IconCheck, IconClock, IconUsers } from '@/components/KpiCard';
 import { legendEntries, sheetCellStyle } from '@/lib/roster-colors';
 import {
@@ -680,7 +681,17 @@ export default function TeamRosterPage() {
                         {adv.iHelpId || '—'}
                       </td>
                       <td className="sticky left-24 z-10 w-48 whitespace-nowrap bg-white px-4 py-2.5 font-medium text-slate-900">
-                        {adv.name}
+                        {adv.iHelpId ? (
+                          <Link
+                            href={`/roster/my?advisor=${encodeURIComponent(adv.iHelpId)}&year=${year}&month=${month}`}
+                            className="text-blue-700 hover:text-blue-900 hover:underline"
+                            title={`Open ${adv.name}'s individual roster`}
+                          >
+                            {adv.name}
+                          </Link>
+                        ) : (
+                          adv.name
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{adv.device || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{adv.designation || '—'}</td>
