@@ -11,6 +11,17 @@ export function normalizeBdMobile(raw: string | null | undefined): string {
   return /^01\d{9}$/.test(digits) ? digits : '';
 }
 
+/** Tell the agent what to do about an i-help rejection. */
+function callErrorMessage(reason: string, agentUser: string): string {
+  if (/not allowed to place manual dial/i.test(reason)) {
+    return `Your i-help account isn't allowed to make calls yet. Ask your Team Leader to get manual dialing enabled in i-help for ID ${agentUser}.`;
+  }
+  if (/not logged in/i.test(reason)) {
+    return `You're not logged in to i-help. Log in to i-help with ID ${agentUser}, then call again.`;
+  }
+  return `Call failed: ${reason.replace(/\.+$/, '')}. If it keeps happening, send this message to your Team Leader.`;
+}
+
 /** Ring the agent's i-help dialer and connect it to `number`. Failures use
  *  500, not 502/504: Cloudflare can replace those with its own HTML page,
  *  which hides the i-help reason from the agent. */
@@ -35,7 +46,7 @@ export async function placeIHelpCall(
     if (!res.ok || result.status !== 'SUCCESS') {
       const reason = result.data?.result_reason || `i-help HTTP ${res.status}`;
       console.warn(`[call] i-help rejected call for agent ${agentUser}: HTTP ${res.status} ${reason}`);
-      return { ok: false, status: 500, error: `Call failed: ${reason.replace(/\.+$/, '')}. Make sure you are logged in to i-help.` };
+      return { ok: false, status: 500, error: callErrorMessage(reason, agentUser) };
     }
   } catch (err) {
     console.warn(`[call] i-help unreachable: ${(err as Error)?.message || err}`);

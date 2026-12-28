@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getSupabase } from '@/lib/supabase';
 import { getPortalUser } from '@/lib/leads-supabase';
-import { normalizeAdvisorName as norm } from '@/lib/callback-requests';
+import { callbackCallsFor, normalizeAdvisorName as norm } from '@/lib/callback-requests';
 import { normalizeBdMobile } from '@/lib/ihelp';
 
 export const dynamic = 'force-dynamic';
@@ -82,11 +82,19 @@ export async function GET() {
     const mine = norm(user.advisorName || '');
     rows = rows.filter((r) => norm(String(r.digital_advisor || '')) === mine);
   }
-  const leadIds = await leadIdsByPhone(rows.map((r) => normalizeBdMobile(r.student_phone)));
+  const requests = rows.map((r) => ({ sourceRow: r.source_row, number: normalizeBdMobile(r.student_phone) }));
+  const [leadIds, calls] = await Promise.all([
+    leadIdsByPhone(requests.map((r) => r.number)),
+    callbackCallsFor(requests),
+  ]);
   return Response.json({
     ok: true,
     role: user.role,
-    rows: rows.map((r) => ({ ...r, lead_id: leadIds.get(normalizeBdMobile(r.student_phone)) || null })),
+    rows: rows.map((r) => ({
+      ...r,
+      lead_id: leadIds.get(normalizeBdMobile(r.student_phone)) || null,
+      calls: calls.get(r.source_row) || [],
+    })),
   });
 }
 

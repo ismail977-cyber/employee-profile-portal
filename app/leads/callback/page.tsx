@@ -11,7 +11,7 @@ import { Select as UiSdkSelect } from '@/components/ui/select';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Phone, PhoneCall, UserPlus } from 'lucide-react';
 import { DateRangePicker } from '@/components/ui';
-import CallbackCallDialog from '@/components/CallbackCallDialog';
+import CallbackCallDialog, { formatCallTime, type CallbackCall } from '@/components/CallbackCallDialog';
 import CallbackLeadDialog from '@/components/CallbackLeadDialog';
 
 interface CallbackRow {
@@ -32,6 +32,8 @@ interface CallbackRow {
   updated_by: string | null;
   /** Newest Potential Lead with the same mobile number, if any. */
   lead_id: string | null;
+  /** Calls placed from the portal, newest first. */
+  calls: CallbackCall[];
 }
 
 const CALL_STATUSES = ['Pending', 'Received', 'Purchased', 'No Answer', 'Not Reachable', 'Others'];
@@ -380,6 +382,11 @@ export default function CallbackRequestPage() {
                     onChange={(e) => update(r, { portal_call_status: e.target.value })}>
                     {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                   </UiSdkSelect>
+                  {r.calls[0] ? (
+                    <span className="mt-1 block break-words text-[11px] text-slate-500">
+                      Called {r.calls.length === 1 ? 'once' : `${r.calls.length} times`} · {formatCallTime(r.calls[0].at)} by {r.calls[0].by || 'Unknown'}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-2 py-1.5">
                   <UiSdkSelect value={effectiveSales(r)} className={selectCls}
@@ -420,6 +427,9 @@ export default function CallbackRequestPage() {
       {callRow ? (
         <CallbackCallDialog
           request={callRow}
+          calls={rows.find((r) => r.source_row === callRow.source_row)?.calls ?? []}
+          onCalled={(call) => setRows((prev) => prev.map((r) => (
+            r.source_row === callRow.source_row ? { ...r, calls: [call, ...r.calls] } : r)))}
           inCall={inCallRow === callRow.source_row}
           onInCallChange={(active) => setInCallRow(active ? callRow.source_row : null)}
           onClose={() => setCallRow(null)}

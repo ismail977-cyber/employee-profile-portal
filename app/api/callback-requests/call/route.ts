@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getPortalUser } from '@/lib/leads-supabase';
-import { getActionableCallback } from '@/lib/callback-requests';
+import { getActionableCallback, logCallbackCall } from '@/lib/callback-requests';
 import { normalizeBdMobile, placeIHelpCall } from '@/lib/ihelp';
 
 export const dynamic = 'force-dynamic';
@@ -24,5 +24,6 @@ export async function POST(request: Request) {
   }
   const call = await placeIHelpCall(user.iHelpId, number);
   if (!call.ok) return Response.json({ ok: false, error: call.error }, { status: call.status });
-  return Response.json({ ok: true, message: `Calling ${number}… please stay logged in to i-help.` });
+  const logged = await logCallbackCall(user, found.row.source_row, number);
+  return Response.json({ ok: true, call: logged, message: `Calling ${number}… please stay logged in to i-help.` });
 }

@@ -5,7 +5,12 @@ import { Phone, PhoneOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
-type ApiReply = { ok?: boolean; message?: string; error?: string };
+export interface CallbackCall { at: string; by: string }
+type ApiReply = { ok?: boolean; message?: string; error?: string; call?: CallbackCall | null };
+
+export function formatCallTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
 
 async function post(url: string, body?: unknown): Promise<ApiReply> {
   const res = await fetch(url, {
@@ -22,6 +27,9 @@ async function post(url: string, body?: unknown): Promise<ApiReply> {
 
 interface Props {
   request: { source_row: number; student_name: string; student_phone: string };
+  /** Calls already placed to this request, newest first. */
+  calls: CallbackCall[];
+  onCalled: (call: CallbackCall) => void;
   /** A call to this request was placed and not hung up from the portal yet. */
   inCall: boolean;
   onInCallChange: (inCall: boolean) => void;
@@ -29,7 +37,7 @@ interface Props {
 }
 
 /** Confirm, place and hang up a click-to-call call for one request. */
-export default function CallbackCallDialog({ request, inCall, onInCallChange, onClose }: Props) {
+export default function CallbackCallDialog({ request, calls, onCalled, inCall, onInCallChange, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -40,6 +48,7 @@ export default function CallbackCallDialog({ request, inCall, onInCallChange, on
       const json = await action();
       setMessage(json.message || '');
       onInCallChange(nextInCall);
+      if (json.call) onCalled(json.call);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally { setBusy(false); }
@@ -56,6 +65,19 @@ export default function CallbackCallDialog({ request, inCall, onInCallChange, on
         <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <p className="text-sm font-medium text-slate-900">{request.student_name || 'Unnamed student'}</p>
           <p className="text-lg font-semibold tabular-nums text-slate-900">{request.student_phone}</p>
+        </div>
+        <div className="mt-3 text-xs text-slate-600">
+          <p className="font-medium text-slate-900">Previous calls</p>
+          {calls.length === 0 ? <p className="mt-1">No calls recorded from the portal yet.</p> : (
+            <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto">
+              {calls.map((c) => (
+                <li key={c.at} className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{c.by || 'Unknown'}</span>
+                  <span className="shrink-0 tabular-nums">{formatCallTime(c.at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {message && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{message}</p>}
         {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{error}</p>}
