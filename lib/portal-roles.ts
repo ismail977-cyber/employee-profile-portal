@@ -15,6 +15,7 @@
  */
 
 import { getSupabase } from '@/lib/supabase';
+import { portalUserCache } from '@/lib/portal-user-cache';
 
 export const PORTAL_ROLES = [
   'team-leader',
@@ -146,6 +147,7 @@ export async function assignRole(
     },
     { onConflict: 'email' },
   );
+  portalUserCache.clear();
   return error ? 'Could not save the role: ' + error.message : null;
 }
 
@@ -170,5 +172,6 @@ export async function removeRoleAssignment(
     return 'This is the last Admin — assign another Admin first.';
   }
   const { error } = await sb.from('portal_roles').delete().eq('email', target);
+  portalUserCache.clear();
   return error ? 'Could not remove the role: ' + error.message : null;
 }

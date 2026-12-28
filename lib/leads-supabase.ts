@@ -29,6 +29,7 @@
 import { getSupabase } from '@/lib/supabase';
 import { callAppsScript } from '@/lib/appscript';
 import { isReviewerRole } from '@/lib/roles';
+import { portalUserCache } from '@/lib/portal-user-cache';
 import type { PortalRole } from '@/lib/auth';
 import type {
   Lead,
@@ -101,6 +102,12 @@ export interface PortalUser {
 const PORTAL_ROLE_NAMES = ['team-leader', 'advisor', 'viewer', 'qa', 'trainer', 'assistant-manager'];
 
 export async function getPortalUser(email: string): Promise<PortalUser | null> {
+  const key = email.trim().toLowerCase();
+  const user = await portalUserCache.get(key, () => lookupPortalUser(email));
+  return user && { ...user };
+}
+
+async function lookupPortalUser(email: string): Promise<PortalUser | null> {
   const { json } = await callAppsScript({ action: 'auth', email });
   const auth = json as { ok?: boolean; role?: string; advisorName?: string; employeeId?: string; iHelpId?: string };
   if (auth && auth.ok && auth.role && PORTAL_ROLE_NAMES.includes(auth.role)) {
@@ -795,6 +802,9 @@ async function leadStatsFromRows(
 export async function leadStatsFromSupabase(
   user: PortalUser,
   q: LeadListQuery = {},
+  /** false skips the 1st/2nd call and not-reachable counts, which need
+   *  a read of the whole leads table. */
+  includeCallCounts = true,
 ): Promise<LeadStats | { ok: false; error: string }> {
   if (q.refresh === '1') invalidateLeadRowsCache({ all: true });
   const supabase = getSupabase();
@@ -827,7 +837,7 @@ export async function leadStatsFromSupabase(
       const stats = data as LeadStats | { ok: false; error: string };
       // lead_stats_summary RPC predates the calling-status KPI cards;
       // fill those three counts from the rows until the RPC is updated.
-      if (stats.ok && stats.firstCallDone === undefined) {
+      if (includeCallCounts && stats.ok && stats.firstCallDone === undefined) {
         const rows = await fetchScopedLeads(user, STATS_COLUMNS);
         const extra = await leadStatsFromRows(user, rows.map(toLead), q);
         if (extra.ok) {

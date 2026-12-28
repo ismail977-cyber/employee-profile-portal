@@ -17,6 +17,8 @@
  */
 
 import { getSupabase } from '@/lib/supabase';
+import { portalUserCache } from '@/lib/portal-user-cache';
+import { TtlCache } from '@/lib/ttl-cache';
 import { DESIGNATIONS, type Employee } from '@/lib/types';
 
 export const EMPLOYEE_PHOTO_BUCKET = 'employee-photos';
@@ -74,6 +76,19 @@ async function fetchAllRows(): Promise<EmployeeRow[]> {
   const { data, error } = await supabase.from('employees').select(COLUMNS);
   if (error) throw new Error(`Could not load employees: ${error.message}`);
   return (data || []) as EmployeeRow[];
+}
+
+const employeeListCache = new TtlCache<Employee[]>(60_000, 1);
+
+/** Every employee, kept for 60 seconds. For report joins (names, emails,
+ *  I-help IDs) — the directory itself always reads fresh rows. */
+export function listAllEmployeesCached(): Promise<Employee[]> {
+  return employeeListCache.get('all', async () => (await fetchAllRows()).map(rowToEmployee));
+}
+
+function clearEmployeeCaches() {
+  employeeListCache.clear();
+  portalUserCache.clear();
 }
 
 function sortEmployees(list: Employee[], sort: EmployeeSort): Employee[] {
@@ -286,6 +301,7 @@ export async function createEmployee(
     .insert(inputToRow(input))
     .select(COLUMNS)
     .single();
+  clearEmployeeCaches();
   if (error) return { error: `Could not create employee: ${error.message}` };
   return { employee: rowToEmployee(data as EmployeeRow) };
 }
@@ -306,6 +322,7 @@ export async function updateEmployee(
     .eq('employee_id', id)
     .select(COLUMNS)
     .maybeSingle();
+  clearEmployeeCaches();
   if (error) return { error: `Could not update employee: ${error.message}` };
   if (!data) return { error: `Employee not found: ${id}` };
   return { employee: rowToEmployee(data as EmployeeRow) };
@@ -323,6 +340,7 @@ export async function deleteEmployee(
     .delete()
     .eq('employee_id', id)
     .select('employee_id');
+  clearEmployeeCaches();
   if (error) return { error: `Could not remove employee: ${error.message}` };
   if (!data || data.length === 0) return { error: `Employee not found: ${id}` };
   return { ok: true };

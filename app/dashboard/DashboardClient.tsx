@@ -5,7 +5,7 @@
 // actions + data health. English UI, one page, no horizontal scroll.
 // Data from /api/executive-dashboard (role-scoped + 5-min cached
 // server-side). Live status refreshes every 60s, hidden-tab guard.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import KpiCard, {
   IconAlert, IconCalendar, IconCheck, IconClock, IconPercent, IconPhone, IconUsers,
@@ -135,23 +135,41 @@ export default function DashboardClient() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
+  const requestId = useRef(0);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // The server may answer with its saved copy while it rebuilds
+  // (`refreshing`); ask again shortly to pick up the new numbers.
+  const load = useCallback(async (retriesLeft = 3) => {
+    clearTimeout(refreshTimer.current);
+    const id = ++requestId.current;
     setLoading(true);
     try {
       const res = await fetch(`/api/executive-dashboard?month=${month}&mode=${mode}`);
       const json = await res.json();
+      if (id !== requestId.current) return; // a newer month/mode was picked
       if (!json.ok) throw new Error(json.error || 'Could not load dashboard.');
       setData(json.data);
       setLive(json.data.live);
       setError('');
+      if (json.refreshing && retriesLeft > 0) {
+        refreshTimer.current = setTimeout(() => load(retriesLeft - 1), 5_000);
+      }
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : 'Could not load dashboard.');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [month, mode]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => {
+      requestId.current += 1;
+      clearTimeout(refreshTimer.current);
+    };
+  }, [load]);
   useEffect(() => {
     const t = setInterval(async () => {
       if (document.hidden) return; // egress guard
@@ -295,7 +313,7 @@ export default function DashboardClient() {
       {error && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}{' '}
-          <UiSdkButton variant="unstyled" size="unstyled" type="button" onClick={load}
+          <UiSdkButton variant="unstyled" size="unstyled" type="button" onClick={() => load()}
             className="font-bold underline">Retry</UiSdkButton>
         </div>
       )}
@@ -631,7 +649,7 @@ export default function DashboardClient() {
                 <li><span className="font-bold text-emerald-400">✓</span> Cached up to 5 minutes (database quota safe)</li>
               </ul>
               <UiSdkButton variant="unstyled" size="unstyled" type="button" aria-label="Refresh data"
-                onClick={load}
+                onClick={() => load()}
                 className="mt-3 rounded-full border border-teal-400/60 px-3 py-1 text-xs font-bold text-teal-300">
                 Refresh Data
               </UiSdkButton>

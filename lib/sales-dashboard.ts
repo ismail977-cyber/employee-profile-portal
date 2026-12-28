@@ -32,8 +32,9 @@
 
 import { getSupabase } from '@/lib/supabase';
 import { canonicalSalesEmail } from '@/lib/sales-email-alias';
-import { callAppsScript } from '@/lib/appscript';
-import { getRosterMonth } from '@/lib/roster';
+import { getRosterMonth, type RosterMonthResponse } from '@/lib/roster';
+import { listAllEmployeesCached } from '@/lib/employees-db';
+import { TtlCache } from '@/lib/ttl-cache';
 import {
   getPortalUser,
   normName_,
@@ -42,6 +43,7 @@ import {
   type PortalUser,
 } from '@/lib/leads-supabase';
 import type {
+  Employee,
   SalesAdvisorRow,
   SalesBreakdownRow,
   SalesDailyPoint,
@@ -152,22 +154,9 @@ async function fetchLastSyncedAt(): Promise<string | null> {
   return row?.synced_at || null;
 }
 
-interface EmployeeRow {
-  employeeId?: string;
-  employeeName?: string;
-  email?: string;
-  designation?: string;
-  iHelpId?: string;
-}
-
-/** All employees from the Employee Database sheet (Apps Script
- *  `employees` action). Used to join roster advisors to their email. */
-async function fetchEmployees(): Promise<EmployeeRow[]> {
-  const { json } = await callAppsScript({ action: 'employees', pageSize: '200' });
-  const data = json as { ok?: boolean; data?: EmployeeRow[]; error?: string };
-  if (!data || !data.ok) throw new Error('Employees could not be loaded: ' + (data?.error || 'unexpected response'));
-  return (data.data || []) as EmployeeRow[];
-}
+// The roster comes from Apps Script (1-4s per read), so keep it for 5
+// minutes here. The roster and swap pages still read it fresh.
+const rosterMonthCache = new TtlCache<RosterMonthResponse>(300_000, 12);
 
 function emailKey(v: string | null | undefined): string {
   return canonicalSalesEmail(v);
@@ -206,8 +195,8 @@ export async function salesDashboardFromSupabase(
   const [txRes, syncedRes, rosterRes, employeesRes] = await Promise.allSettled([
     fetchSalesRows(dateFrom, dateTo),
     fetchLastSyncedAt(),
-    getRosterMonth(endYear, endMonth),
-    fetchEmployees(),
+    rosterMonthCache.get(`${endYear}-${endMonth}`, () => getRosterMonth(endYear, endMonth)),
+    listAllEmployeesCached(),
   ]);
   if (txRes.status === 'rejected') {
     const msg = String((txRes.reason as Error)?.message || txRes.reason);
@@ -234,13 +223,13 @@ export async function salesDashboardFromSupabase(
     }));
   }
 
-  let employees: EmployeeRow[] = [];
+  let employees: Employee[] = [];
   if (employeesRes.status === 'fulfilled') {
     employees = employeesRes.value;
   }
-  const byIHelp = new Map<string, EmployeeRow>();
-  const byEmail = new Map<string, EmployeeRow>();
-  const byName = new Map<string, EmployeeRow>();
+  const byIHelp = new Map<string, Employee>();
+  const byEmail = new Map<string, Employee>();
+  const byName = new Map<string, Employee>();
   employees.forEach((e) => {
     if (e.iHelpId) byIHelp.set(String(e.iHelpId).trim(), e);
     if (e.email) byEmail.set(emailKey(e.email), e);

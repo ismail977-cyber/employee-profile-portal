@@ -3,7 +3,8 @@
 // performance overview, lead stats, quality/chat RPCs, KPI sheet) and
 // adds only light, column-pruned count queries. EGRESS: the whole
 // payload is cached in-memory for 5 minutes per scope+month+mode
-// (live status 60s), so dashboard loads never re-pull source tables
+// (live status 60s). After that the saved copy is still served while
+// one background rebuild runs, so nobody waits for it, and dashboard loads never re-pull source tables
 // per request — the lesson from the 2026-12-22 Performance Alert
 // removal. Role scoping is enforced here, server-side: advisors only
 // ever receive their own numbers, viewers aggregates only.
@@ -19,7 +20,8 @@ import {
 import { salesDashboardFromSupabase } from '@/lib/sales-dashboard';
 import { canonicalSalesEmail } from '@/lib/sales-email-alias';
 import { currentMonthDhaka, getPerformanceOverview, periodLabel } from '@/lib/performance';
-import { getKpi } from '@/lib/kpi';
+import { getKpi, type KpiData } from '@/lib/kpi';
+import { TtlCache } from '@/lib/ttl-cache';
 import { getQualityReport } from '@/lib/quality-analytics';
 import { getChatOverview } from '@/lib/chat-analytics';
 
@@ -109,6 +111,10 @@ export interface ExecutiveDashboard {
 const TTL_MS = 300_000; // 5 minutes — egress guard
 const LIVE_TTL_MS = 60_000;
 const cache = new Map<string, { data: ExecutiveDashboard; expiresAt: number }>();
+const buildsInFlight = new Map<string, Promise<ExecutiveDashboard>>();
+// The KPI sheet read takes 1-4s through Apps Script. The KPI page still
+// reads it directly.
+const kpiCache = new TtlCache<KpiData>(TTL_MS, 1);
 const liveCache = new Map<string, { data: LiveStatus; expiresAt: number }>();
 
 function monthRange(month: string): { from: string; to: string } {
@@ -219,7 +225,7 @@ async function buildDashboard(
             .eq('work_date', today)
             .limit(200),
       salesDashboardFromSupabase(user, from, to),
-      leadStatsFromSupabase(user, {}), // overall pipeline, matches /leads (not period submissions)
+      leadStatsFromSupabase(user, {}, false), // overall pipeline, matches /leads (not period submissions)
       scope === 'viewer'
         ? Promise.resolve(null) // chat blocked for viewer
         : getChatOverview({ from, to }),
@@ -228,7 +234,7 @@ async function buildDashboard(
         : getQualityReport({ from, to }), // team aggregates; advisor card filtered server-side below
       scope === 'viewer' || mode === 'today' || month !== currentMonthDhaka()
         ? Promise.resolve(null) // KPI sheet holds the current period only
-        : getKpi(),
+        : kpiCache.get('current', () => getKpi()),
       isTeam
         ? sb!.from('roster_swap_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_tl')
         : Promise.resolve(null),
@@ -631,17 +637,45 @@ export async function getExecutiveDashboard(
   const scope: DashboardScope = user.role === 'viewer' ? 'viewer' : 'team';
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) ? monthIn : currentMonthDhaka();
   const mode: DashboardMode = modeIn === 'today' ? 'today' : 'monthly';
-  const key = `${scope}|${month}|${mode}`;
+  // The date is part of the key so yesterday's "today" numbers are never
+  // served as a saved copy the next morning.
+  const key = `${scope}|${month}|${mode}|${todayDhaka()}`;
   const hit = cache.get(key);
-  if (hit && hit.expiresAt > Date.now()) {
+  if (hit) {
+    const refreshing = hit.expiresAt <= Date.now();
+    if (refreshing) {
+      refreshDashboard(key, user, scope, month, mode).catch((err) => {
+        console.error('[dashboard] background refresh failed:', err);
+      });
+    }
     // Refresh only the light live section (60s cache inside).
     const live = await getLiveStatus(user, scope);
-    return { status: 200, body: { ok: true, data: { ...hit.data, live } } };
+    return { status: 200, body: { ok: true, refreshing, data: { ...hit.data, role: user.role, live } } };
   }
-  const data = await buildDashboard(user, scope, month, mode);
-  if (cache.size >= 24) cache.delete(cache.keys().next().value!);
-  cache.set(key, { data, expiresAt: Date.now() + TTL_MS });
-  return { status: 200, body: { ok: true, data } };
+  const data = await refreshDashboard(key, user, scope, month, mode);
+  return { status: 200, body: { ok: true, refreshing: false, data: { ...data, role: user.role } } };
+}
+
+/** Build and save one dashboard. Concurrent callers share one build. */
+function refreshDashboard(
+  key: string, user: PortalUser, scope: DashboardScope, month: string, mode: DashboardMode,
+): Promise<ExecutiveDashboard> {
+  const existing = buildsInFlight.get(key);
+  if (existing) return existing;
+  // The saved copy is shared by everyone in the scope, so it must not
+  // depend on who opened the page: lead stats are filtered by role, and an
+  // advisor's own leads would otherwise be saved as the team's numbers.
+  const builder: PortalUser = scope === 'team' ? { ...user, role: 'team-leader' } : user;
+  const pending = buildDashboard(builder, scope, month, mode)
+    .then((data) => {
+      cache.delete(key);
+      if (cache.size >= 24) cache.delete(cache.keys().next().value!);
+      cache.set(key, { data, expiresAt: Date.now() + TTL_MS });
+      return data;
+    })
+    .finally(() => { buildsInFlight.delete(key); });
+  buildsInFlight.set(key, pending);
+  return pending;
 }
 
 export async function getExecutiveLive(email: string): Promise<{ status: number; body: unknown }> {

@@ -16,7 +16,7 @@
 // it is never shown as Absent.
 
 import { getSupabase } from '@/lib/supabase';
-import { callAppsScript } from '@/lib/appscript';
+import { listAllEmployeesCached } from '@/lib/employees-db';
 import type { PortalUser } from '@/lib/leads-supabase';
 import type {
   PerformanceAdvisorOption,
@@ -202,27 +202,15 @@ interface EmployeeInfo {
   team: string;
 }
 
-/** Employee Database rows keyed by I-help ID (canonical names, Employee
- *  IDs and teams for the header / selector). Best-effort: an Apps Script
- *  failure returns an empty map and the caller falls back to the sheet's
- *  own advisor_name — the page never fails for this. */
+/** Employees keyed by I-help ID (canonical names, Employee IDs and teams
+ *  for the header / selector). Best-effort: a failed read returns an
+ *  empty map and the caller falls back to the sheet's own advisor_name. */
 async function fetchEmployeeMap_(): Promise<Map<string, EmployeeInfo>> {
   const map = new Map<string, EmployeeInfo>();
   try {
-    const { json } = await callAppsScript({ action: 'employees', pageSize: '200' });
-    const data = json as {
-      ok?: boolean;
-      data?: { employeeId?: string; employeeName?: string; teamName?: string; iHelpId?: string }[];
-    };
-    if (!data || !data.ok || !Array.isArray(data.data)) return map;
-    data.data.forEach((e) => {
-      const id = String(e.iHelpId || '').trim();
-      if (!id) return;
-      map.set(id, {
-        employeeId: String(e.employeeId || ''),
-        name: String(e.employeeName || ''),
-        team: String(e.teamName || ''),
-      });
+    (await listAllEmployeesCached()).forEach((e) => {
+      const id = e.iHelpId.trim();
+      if (id) map.set(id, { employeeId: e.employeeId, name: e.employeeName, team: e.teamName });
     });
   } catch {
     // Fall through with an empty map — sheet names are the fallback.
