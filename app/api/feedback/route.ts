@@ -54,15 +54,21 @@ export async function POST(request: Request) {
   if ('error' in auth) return auth.error;
   const { user } = auth;
   if (user.role !== 'team-leader') return Response.json({ ok: false, error: 'Only the Team Leader can give feedback.' }, { status: 403 });
-  let body: Record<string, string>;
+  let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return Response.json({ ok: false, error: 'Invalid request.' }, { status: 400 }); }
   const advisorEmail = String(body.advisorEmail || '').trim().toLowerCase();
   const feedbackDate = String(body.feedbackDate || '').trim();
-  const category = String(body.feedbackType || '').trim();
+  // Multiple types per entry: accept feedback_types array (or feedbackTypes),
+  // fall back to legacy single feedbackType string. Stored joined ', '.
+  const rawTypes = Array.isArray(body.feedback_types) ? body.feedback_types
+    : Array.isArray(body.feedbackTypes) ? body.feedbackTypes
+    : body.feedbackType ? [body.feedbackType] : [];
+  const categories = [...new Set(rawTypes.map((t) => String(t || '').trim()).filter(Boolean))];
   const note = String(body.note || '').trim();
   const followUpDate = String(body.followUpDate || '').trim();
-  if (!advisorEmail || !DATE_RE.test(feedbackDate) || !TYPES.includes(category) || !note) {
-    return Response.json({ ok: false, error: 'Advisor, date, feedback type and feedback note are required.' }, { status: 400 });
+  if (!advisorEmail || !DATE_RE.test(feedbackDate) || categories.length === 0 ||
+      !categories.every((c) => TYPES.includes(c)) || !note) {
+    return Response.json({ ok: false, error: 'Advisor, date, at least one feedback type and feedback note are required.' }, { status: 400 });
   }
   if (followUpDate && !DATE_RE.test(followUpDate)) return Response.json({ ok: false, error: 'Invalid follow-up date.' }, { status: 400 });
   const sb = getSupabase()!;
@@ -72,7 +78,7 @@ export async function POST(request: Request) {
     advisor_name: emp.employee_name,
     advisor_email: String(emp.email).toLowerCase(),
     feedback_date: feedbackDate,
-    feedback_type: category,
+    feedback_type: categories.join(', '),
     note: note.slice(0, 2000),
     follow_up_date: followUpDate || null,
     status: 'open',
