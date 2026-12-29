@@ -97,10 +97,10 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
         <span className="block whitespace-nowrap">{cell.label}</span>
-        {cell.name && <span className="block whitespace-nowrap text-[11px] font-medium opacity-80">{cell.name}</span>}
+        {cell.name && <span className="block text-[10px] font-medium leading-tight opacity-80">{cell.name}</span>}
       </span>
     );
   }
@@ -108,7 +108,7 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
         OFF
       </span>
@@ -118,7 +118,7 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-20 rounded-md px-2 py-1 text-center text-xs font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
         Regine
       </span>
@@ -146,6 +146,19 @@ export default function TeamRosterPage() {
   const [month, setMonth] = useState(currentMonth); // 1–12
   const isCurrentMonth = year === currentYear && month === currentMonth;
   const monthYearLabel = `${MONTH_NAMES[month - 1]} ${year}`;
+
+  // 15-days-per-page view: page 1 = days 1-15, page 2 = day 16 to month
+  // end, so the table fits one page with no left-right scroll. The
+  // current month opens on the page containing today; any other month
+  // opens on page 1.
+  const todayDay = +todayIso.slice(8, 10);
+  const [dayPage, setDayPage] = useState<1 | 2>(todayDay > 15 ? 2 : 1);
+  useEffect(() => {
+    setDayPage(isCurrentMonth && todayDay > 15 ? 2 : 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [year, month]);
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const shortMonth = MONTH_NAMES[month - 1].slice(0, 3);
 
   const goToMonth = useCallback((y: number, m: number) => {
     // Normalise overflow (e.g. month 0 -> December of the previous year).
@@ -221,6 +234,15 @@ export default function TeamRosterPage() {
     if (!roster) return [];
     return roster.dates.map((d, i) => ({ ...d, index: i })).filter((d) => d.date !== '');
   }, [roster]);
+
+  const visibleDateIndexes = useMemo(
+    () =>
+      validDateIndexes.filter(({ date }) => {
+        const day = +date.slice(8, 10);
+        return dayPage === 1 ? day <= 15 : day > 15;
+      }),
+    [validDateIndexes, dayPage],
+  );
 
   const hasRoster = roster !== null && roster.title !== null && roster.advisors.length > 0;
 
@@ -636,6 +658,32 @@ export default function TeamRosterPage() {
             </div>
           )}
 
+          {/* ---- 15-days-per-page toggle ---- */}
+          <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Roster day range">
+            {([
+              { page: 1 as const, label: `1\u201315 ${shortMonth}` },
+              { page: 2 as const, label: `16\u2013${lastDayOfMonth} ${shortMonth}` },
+            ]).map(({ page, label }) => (
+              <UiSdkButton
+                key={page}
+                variant="unstyled"
+                size="unstyled"
+                onClick={() => setDayPage(page)}
+                aria-pressed={dayPage === page}
+                className={
+                  dayPage === page
+                    ? 'rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700'
+                    : 'rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50'
+                }
+              >
+                {label}
+              </UiSdkButton>
+            ))}
+            <span className="text-xs text-slate-400">
+              Showing {dayPage === 1 ? `1\u201315` : `16\u2013${lastDayOfMonth}`} {monthYearLabel} \u00b7 summary cards cover the full month
+            </span>
+          </div>
+
           {/* ---- Monthly roster table ---- */}
           {filteredAdvisors.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -647,23 +695,17 @@ export default function TeamRosterPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <th scope="col" className="sticky left-0 z-20 w-24 bg-slate-50 px-4 py-3 font-medium">
-                      I-help ID
-                    </th>
-                    <th scope="col" className="sticky left-24 z-20 w-48 bg-slate-50 px-4 py-3 font-medium">
+                    <th scope="col" className="sticky left-0 z-20 w-52 min-w-52 bg-slate-50 px-3 py-3 font-medium">
                       Employee Name
                     </th>
-                    <th scope="col" className="px-4 py-3 font-medium">Device</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Designation</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Gender</th>
-                    {validDateIndexes.map(({ date, weekday }) => {
+                    {visibleDateIndexes.map(({ date, weekday }) => {
                       const { day, shortWeekday } = dateHeader(date, weekday);
                       const isToday = isCurrentMonth && date === todayIso;
                       return (
                         <th
                           key={date}
                           scope="col"
-                          className={`min-w-24 whitespace-nowrap px-2 py-3 text-center font-medium ${
+                          className={`whitespace-nowrap px-0.5 py-3 text-center font-medium ${
                             isToday ? 'bg-amber-100 text-amber-900' : ''
                           }`}
                         >
@@ -677,10 +719,7 @@ export default function TeamRosterPage() {
                 <tbody>
                   {filteredAdvisors.map((adv) => (
                     <tr key={adv.iHelpId || adv.name} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 w-24 whitespace-nowrap bg-white px-4 py-2.5 font-mono text-slate-800">
-                        {adv.iHelpId || '—'}
-                      </td>
-                      <td className="sticky left-24 z-10 w-48 whitespace-nowrap bg-white px-4 py-2.5 font-medium text-slate-900">
+                      <td className="sticky left-0 z-10 w-52 min-w-52 bg-white px-3 py-2.5 font-medium text-slate-900">
                         {adv.iHelpId ? (
                           <Link
                             href={`/roster/my?advisor=${encodeURIComponent(adv.iHelpId)}&year=${year}&month=${month}`}
@@ -692,17 +731,19 @@ export default function TeamRosterPage() {
                         ) : (
                           adv.name
                         )}
+                        <span className="block text-[11px] font-normal leading-tight text-slate-500">
+                          {[adv.iHelpId ? `ID ${adv.iHelpId}` : '', adv.designation, adv.device ? `Device ${adv.device}` : '', adv.gender]
+                            .filter(Boolean)
+                            .join(' \u00b7 ')}
+                        </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{adv.device || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{adv.designation || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{adv.gender || '—'}</td>
-                      {validDateIndexes.map(({ date, index }) => {
+                      {visibleDateIndexes.map(({ date, index }) => {
                         const cell = adv.cells[index];
                         const isToday = isCurrentMonth && date === todayIso;
                         return (
                           <td
                             key={date}
-                            className={`whitespace-nowrap px-2 py-2.5 text-center ${isToday ? 'bg-amber-50' : ''}`}
+                            className={`whitespace-nowrap px-0.5 py-2 text-center ${isToday ? 'bg-amber-50' : ''}`}
                           >
                             {cell ? <RosterCell cell={cell} /> : <span className="text-slate-400">—</span>}
                           </td>
