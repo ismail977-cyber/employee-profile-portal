@@ -185,6 +185,14 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    // Advisor Feedback (Ismail 2026-12-30): TL gives improvement
+    // feedback; advisors see their own as Team Leader Feedback.
+    label: 'Advisor Feedback',
+    icon: 'feedback',
+    href: '/feedback',
+    roles: TEAM_REVIEWERS_ADVISOR,
+  },
+  {
     label: 'Settings',
     icon: 'settings',
     href: '/settings',
