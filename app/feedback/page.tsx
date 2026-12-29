@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Button as UiSdkButton } from '@/components/ui/button';
 import { Select, DatePicker, Textarea } from '@/components/ui';
+import { Checkbox as UiSdkCheckbox } from '@/components/ui/checkbox';
 import { dhakaTodayIso } from '@/lib/activity-format';
 import { isReviewerRole } from '@/lib/roles';
 
@@ -19,6 +20,9 @@ interface Feedback {
 }
 
 const selCls = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800';
+
+// feedback_type stores one or more types joined ', ' (multi-type entries).
+const splitTypes = (value: string) => value.split(',').map((t) => t.trim()).filter(Boolean);
 
 export default function FeedbackPage() {
   const { data: session, status } = useSession();
@@ -41,7 +45,7 @@ export default function FeedbackPage() {
   const [showForm, setShowForm] = useState(false);
   const [advisorEmail, setAdvisorEmail] = useState('');
   const [date, setDate] = useState(dhakaTodayIso());
-  const [type, setType] = useState(TYPES[0]);
+  const [types, setTypes] = useState<string[]>([TYPES[0]]);
   const [note, setNote] = useState('');
   const [followUp, setFollowUp] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,14 +66,14 @@ export default function FeedbackPage() {
 
   const filtered = useMemo(() => rows.filter((r) =>
     (!fAdvisor || r.advisor_email === fAdvisor) &&
-    (!fType || r.feedback_type === fType) &&
+    (!fType || splitTypes(r.feedback_type).includes(fType)) &&
     (!fStatus || r.status === fStatus)), [rows, fAdvisor, fType, fStatus]);
 
   const summary = useMemo(() => {
     const month = dhakaTodayIso().slice(0, 7);
     const thisMonth = rows.filter((r) => r.feedback_date.startsWith(month));
     const counts = new Map<string, number>();
-    rows.forEach((r) => counts.set(r.feedback_type, (counts.get(r.feedback_type) || 0) + 1));
+    rows.forEach((r) => splitTypes(r.feedback_type).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
     const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
     return {
       thisMonth: thisMonth.length,
@@ -84,11 +88,11 @@ export default function FeedbackPage() {
     try {
       const res = await fetch('/api/feedback', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ advisorEmail, feedbackDate: date, feedbackType: type, note, followUpDate: followUp }),
+        body: JSON.stringify({ advisorEmail, feedbackDate: date, feedback_types: types, note, followUpDate: followUp }),
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Could not save feedback.');
-      setNote(''); setFollowUp(''); setShowForm(false);
+      setNote(''); setFollowUp(''); setTypes([TYPES[0]]); setShowForm(false);
       setMsg('Feedback saved.');
       await load();
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not save feedback.'); }
@@ -155,19 +159,34 @@ export default function FeedbackPage() {
             <label className="text-sm font-medium text-slate-700">Date
               <DatePicker value={date} onChange={(e) => setDate(e.target.value)} aria-label="Feedback date" className="mt-1 w-full" />
             </label>
-            <label className="text-sm font-medium text-slate-700">Feedback Type
-              <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Feedback type" className={`${selCls} mt-1 w-full`}>
-                {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </Select>
-            </label>
             <label className="text-sm font-medium text-slate-700">Follow-up Date (optional)
               <DatePicker value={followUp} onChange={(e) => setFollowUp(e.target.value)} aria-label="Follow-up date" className="mt-1 w-full" />
             </label>
           </div>
+          <div className="mt-3">
+            <p className="text-sm font-medium text-slate-700">Feedback Types <span className="font-normal text-slate-500">(select one or more)</span></p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {TYPES.map((t) => {
+                const selected = types.includes(t);
+                return (
+                  <label key={t} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${selected ? 'border-teal-600 bg-teal-50 text-teal-800' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                    <UiSdkCheckbox
+                      checked={selected}
+                      onChange={(e) => setTypes((prev) => e.target.checked ? [...prev, t] : prev.filter((x) => x !== t))}
+                      aria-label={`Feedback type ${t}`}
+                      className="h-4 w-4 rounded border-slate-300 accent-teal-600"
+                    />
+                    {t}
+                  </label>
+                );
+              })}
+            </div>
+            {types.length === 0 && <p className="mt-1 text-xs font-medium text-red-600">Select at least one feedback type.</p>}
+          </div>
           <label className="mt-3 block text-sm font-medium text-slate-700">Feedback Note
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full" placeholder="What was discussed / what to improve…" />
           </label>
-          <UiSdkButton variant="unstyled" size="unstyled" onClick={submit} disabled={saving || !advisorEmail || !note.trim()}
+          <UiSdkButton variant="unstyled" size="unstyled" onClick={submit} disabled={saving || !advisorEmail || types.length === 0 || !note.trim()}
             className="mt-3 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
             {saving ? 'Saving…' : 'Save Feedback'}
           </UiSdkButton>
@@ -198,8 +217,11 @@ export default function FeedbackPage() {
           filtered.map((r) => (
             <div key={r.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 p-4 last:border-0">
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900">
-                  {r.feedback_date} · {isAdvisor ? r.feedback_type : `${r.advisor_name} — ${r.feedback_type}`}
+                <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <span>{r.feedback_date}{isAdvisor ? '' : ` · ${r.advisor_name}`}</span>
+                  {splitTypes(r.feedback_type).map((t) => (
+                    <span key={t} className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">{t}</span>
+                  ))}
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{r.note}</p>
                 {r.follow_up_date && <p className="mt-1 text-xs text-slate-500">Follow-up: {r.follow_up_date}</p>}
