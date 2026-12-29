@@ -97,10 +97,17 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`block w-full rounded-md px-0.5 py-1 text-center text-[10px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
-        <span className="block whitespace-nowrap">{cell.label}</span>
-        {cell.name && <span className="block text-[10px] font-medium leading-tight opacity-80">{cell.name}</span>}
+        {cell.label.split('-').length === 2 ? (
+          <>
+            <span className="block whitespace-nowrap">{cell.label.split('-')[0]}-</span>
+            <span className="block whitespace-nowrap">{cell.label.split('-')[1]}</span>
+          </>
+        ) : (
+          <span className="block truncate" title={cell.label}>{cell.label}</span>
+        )}
+        {cell.name && <span className="block truncate text-[9px] font-medium leading-tight opacity-80" title={cell.name}>{cell.name}</span>}
       </span>
     );
   }
@@ -108,7 +115,7 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`block w-full rounded-md px-0.5 py-1 text-center text-[10px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
         OFF
       </span>
@@ -118,7 +125,7 @@ function RosterCell({ cell }: { cell: RosterMonthCell }) {
     return (
       <span
         style={sheetStyle ?? undefined}
-        className={`inline-block min-w-[3.9rem] rounded-md px-1 py-1 text-center text-[11px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
+        className={`block w-full rounded-md px-0.5 py-1 text-center text-[10px] leading-tight font-semibold ${sheetStyle ? '' : cellClass(cell.status)}`}
       >
         Regine
       </span>
@@ -680,7 +687,7 @@ export default function TeamRosterPage() {
               </UiSdkButton>
             ))}
             <span className="text-xs text-slate-400">
-              Showing {dayPage === 1 ? `1\u201315` : `16\u2013${lastDayOfMonth}`} {monthYearLabel} \u00b7 summary cards cover the full month
+              Showing {dayPage === 1 ? '1-15' : `16-${lastDayOfMonth}`} {monthYearLabel} {'\u00b7'} summary cards cover the full month
             </span>
           </div>
 
@@ -692,10 +699,16 @@ export default function TeamRosterPage() {
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[880px] table-fixed text-left text-sm">
+                <colgroup>
+                  <col style={{ width: '13.5%' }} />
+                  {visibleDateIndexes.map(({ date }) => (
+                    <col key={date} />
+                  ))}
+                </colgroup>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <th scope="col" className="sticky left-0 z-20 w-52 min-w-52 bg-slate-50 px-3 py-3 font-medium">
+                    <th scope="col" className="sticky left-0 z-20 bg-slate-50 px-2 py-3 font-medium">
                       Employee Name
                     </th>
                     {visibleDateIndexes.map(({ date, weekday }) => {
@@ -719,19 +732,19 @@ export default function TeamRosterPage() {
                 <tbody>
                   {filteredAdvisors.map((adv) => (
                     <tr key={adv.iHelpId || adv.name} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 w-52 min-w-52 bg-white px-3 py-2.5 font-medium text-slate-900">
+                      <td className="sticky left-0 z-10 overflow-hidden bg-white px-2 py-2.5 font-medium text-slate-900">
                         {adv.iHelpId ? (
                           <Link
                             href={`/roster/my?advisor=${encodeURIComponent(adv.iHelpId)}&year=${year}&month=${month}`}
-                            className="text-blue-700 hover:text-blue-900 hover:underline"
+                            className="block truncate text-[13px] text-blue-700 hover:text-blue-900 hover:underline"
                             title={`Open ${adv.name}'s individual roster`}
                           >
                             {adv.name}
                           </Link>
                         ) : (
-                          adv.name
+                          <span className="block truncate text-[13px]" title={adv.name}>{adv.name}</span>
                         )}
-                        <span className="block text-[11px] font-normal leading-tight text-slate-500">
+                        <span className="block truncate text-[10px] font-normal leading-tight text-slate-500">
                           {[adv.iHelpId ? `ID ${adv.iHelpId}` : '', adv.designation, adv.device ? `Device ${adv.device}` : '', adv.gender]
                             .filter(Boolean)
                             .join(' \u00b7 ')}
