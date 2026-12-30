@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getPortalUser, invalidateLeadRowsCache, listTrashedLeadsFromSupabase } from '@/lib/leads-supabase';
 import { deleteAllTrashedLeadsInSupabase } from '@/lib/leads-write';
 import type { PortalUser } from '@/lib/leads-supabase';
@@ -33,7 +33,18 @@ export async function GET() {
   if (userOrDenied instanceof Response) return userOrDenied;
   try {
     const result = await listTrashedLeadsFromSupabase(userOrDenied);
-    return Response.json(result);
+    // Active advisors for the per-row Assign dropdown (same pattern as
+    // /api/feedback). TL-only route, so names/emails stay TL-side.
+    let advisors: { name: string; email: string }[] = [];
+    const sb = getSupabase();
+    if (sb) {
+      const { data: emps } = await sb.from('employees')
+        .select('employee_name,email,employment_status').order('employee_name');
+      advisors = (emps || [])
+        .filter((e) => String(e.employment_status || '').toLowerCase() !== 'inactive' && e.email)
+        .map((e) => ({ name: e.employee_name, email: String(e.email).toLowerCase() }));
+    }
+    return Response.json({ ...result, advisors });
   } catch (err) {
     return Response.json({ ok: false, error: String((err as Error)?.message || err) }, { status: 500 });
   }
