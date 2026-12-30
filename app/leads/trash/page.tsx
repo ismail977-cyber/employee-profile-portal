@@ -1,5 +1,6 @@
 'use client';
 import { Button as UiSdkButton } from '@/components/ui/button';
+import { Select } from '@/components/ui';
 
 
 import { clearClientFetchCache, clientFetch } from '@/lib/client-fetch-cache';
@@ -53,6 +54,10 @@ export default function TrashPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+  const [advisors, setAdvisors] = useState<{ name: string; email: string }[]>([]);
+  const [assignChoice, setAssignChoice] = useState<Record<string, string>>({});
+  const [confirmAssignId, setConfirmAssignId] = useState('');
+  const [assigningId, setAssigningId] = useState('');
 
   const loadTrash = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) clearClientFetchCache();
@@ -60,9 +65,10 @@ export default function TrashPage() {
     setError('');
     try {
       const res = await clientFetch('/api/leads/trash');
-      const json = (await res.json()) as LeadsResponse;
+      const json = (await res.json()) as LeadsResponse & { advisors?: { name: string; email: string }[] };
       if (!res.ok || !json.ok) throw new Error(json.error || `Trash sync failed (HTTP ${res.status}).`);
       setLeads(json.data || []);
+      setAdvisors(json.advisors || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the trash bin.');
     } finally {
@@ -91,6 +97,31 @@ export default function TrashPage() {
     } finally {
       setDeletingId('');
       setConfirmDeleteId('');
+    }
+  }
+
+  async function assignOne(lead: Lead) {
+    const id = lead.leadId;
+    const advisorEmail = assignChoice[id] || '';
+    if (!advisorEmail) return;
+    setAssigningId(id);
+    setError('');
+    setNotice('');
+    try {
+      const res = await clientFetch(`/api/leads/trash/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ advisorEmail }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; advisorName?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || `Assign failed (HTTP ${res.status}).`);
+      setLeads((prev) => prev.filter((l) => l.leadId !== id));
+      setNotice(`Lead ${id} assigned to ${json.advisorName || 'the advisor'} — it is back in their lead list as Pending.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not assign this lead.');
+    } finally {
+      setAssigningId('');
+      setConfirmAssignId('');
     }
   }
 
@@ -144,9 +175,8 @@ export default function TrashPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Not Interested Leads</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Leads removed with Not Interested land here. They stay here until you permanently delete them —
-            only you can see this trash bin, advisors no longer see these leads. Delete them permanently, one by one
-            or all at once.
+            Leads removed with Not Interested land here — only you can see this bin. Assign a lead back to an
+            advisor to give it another chance, or permanently delete it, one by one or all at once.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -215,44 +245,109 @@ export default function TrashPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full table-fixed text-left text-xs">
+            <colgroup>
+              <col className="w-[11%]" />
+              <col className="w-[17%]" />
+              <col className="w-[16%]" />
+              <col className="w-[13%]" />
+              <col className="w-[16%]" />
+              <col className="w-[19%]" />
+              <col className="w-[8%]" />
+            </colgroup>
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-                <th className="px-4 py-3 font-medium">Lead ID</th>
-                <th className="px-4 py-3 font-medium">Advisor</th>
-                <th className="px-4 py-3 font-medium">Student</th>
-                <th className="px-4 py-3 font-medium">Phone</th>
-                <th className="px-4 py-3 font-medium">Course</th>
-                <th className="px-4 py-3 font-medium">Channel</th>
-                <th className="px-4 py-3 font-medium">Removed on</th>
-                <th className="px-4 py-3 font-medium">Actions</th>
+              <tr className="border-b border-slate-200 uppercase tracking-wide text-slate-400">
+                <th className="px-2 py-2 font-medium">Lead / Removed</th>
+                <th className="px-2 py-2 font-medium">Student</th>
+                <th className="px-2 py-2 font-medium">Course</th>
+                <th className="px-2 py-2 font-medium">Previous Advisor</th>
+                <th className="px-2 py-2 font-medium">Remarks</th>
+                <th className="px-2 py-2 font-medium">Assign to Advisor</th>
+                <th className="px-2 py-2 font-medium">Delete</th>
               </tr>
             </thead>
             <tbody>
-              {leads.map((lead) => (
-                <tr key={lead.leadId} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{lead.leadId || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.advisorName || '—'}</td>
-                  <td className="px-4 py-3 text-slate-700">{lead.userName || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.phoneNumber || '—'}</td>
-                  <td className="px-4 py-3 text-slate-700">{lead.courseName || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{lead.channel || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatRemovedAt(lead.updatedAt)}</td>
-                  <td className="whitespace-nowrap px-4 py-3">
+              {leads.map((lead) => {
+                const chosen = advisors.find((a) => a.email === (assignChoice[lead.leadId] || ''));
+                return (
+                <tr key={lead.leadId} className="border-b border-slate-100 align-top last:border-0 hover:bg-slate-50">
+                  <td className="break-words px-2 py-2">
+                    <span className="font-medium text-slate-900">{lead.leadId || '—'}</span>
+                    <span className="block text-slate-500">{formatRemovedAt(lead.updatedAt)}</span>
+                  </td>
+                  <td className="break-words px-2 py-2 text-slate-700">
+                    {lead.userName || '—'}
+                    <span className="block text-slate-500">{lead.phoneNumber || '—'}</span>
+                  </td>
+                  <td className="break-words px-2 py-2 text-slate-700">
+                    {lead.courseName || '—'}
+                    {lead.channel && <span className="block text-slate-500">{lead.channel}</span>}
+                  </td>
+                  <td className="break-words px-2 py-2 text-slate-700">{lead.advisorName || '—'}</td>
+                  <td className="break-words px-2 py-2 text-slate-600">
+                    <span className="line-clamp-3">{lead.remarks || lead.followUpNote || '—'}</span>
+                  </td>
+                  <td className="px-2 py-2">
+                    {confirmAssignId === lead.leadId ? (
+                      <span className="block">
+                        <span className="block text-slate-700">
+                          Assign {lead.leadId} to <strong>{chosen?.name}</strong>?
+                        </span>
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          <UiSdkButton variant="unstyled" size="unstyled"
+                            onClick={() => assignOne(lead)}
+                            disabled={assigningId === lead.leadId}
+                            className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            {assigningId === lead.leadId ? 'Assigning…' : 'Confirm assign'}
+                          </UiSdkButton>
+                          <UiSdkButton variant="unstyled" size="unstyled"
+                            onClick={() => setConfirmAssignId('')}
+                            disabled={assigningId === lead.leadId}
+                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Cancel
+                          </UiSdkButton>
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1">
+                        <Select
+                          value={assignChoice[lead.leadId] || ''}
+                          onChange={(e) => setAssignChoice((prev) => ({ ...prev, [lead.leadId]: e.target.value }))}
+                          aria-label={`Assign ${lead.leadId} to advisor`}
+                          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                        >
+                          <option value="">Select advisor</option>
+                          {advisors.map((a) => (
+                            <option key={a.email} value={a.email}>{a.name}</option>
+                          ))}
+                        </Select>
+                        <UiSdkButton variant="unstyled" size="unstyled"
+                          onClick={() => setConfirmAssignId(lead.leadId)}
+                          disabled={!assignChoice[lead.leadId]}
+                          className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
+                        >
+                          Assign
+                        </UiSdkButton>
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
                     {confirmDeleteId === lead.leadId ? (
-                      <span className="inline-flex items-center gap-2">
+                      <span className="flex flex-wrap gap-1">
                         <UiSdkButton variant="unstyled" size="unstyled"
                           onClick={() => deleteOne(lead)}
                           disabled={deletingId === lead.leadId}
-                          className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                          className="rounded-lg bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                         >
-                          {deletingId === lead.leadId ? 'Deleting…' : 'Confirm delete'}
+                          {deletingId === lead.leadId ? 'Deleting…' : 'Confirm'}
                         </UiSdkButton>
                         <UiSdkButton variant="unstyled" size="unstyled"
                           onClick={() => setConfirmDeleteId('')}
                           disabled={deletingId === lead.leadId}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Cancel
                         </UiSdkButton>
@@ -260,14 +355,15 @@ export default function TrashPage() {
                     ) : (
                       <UiSdkButton variant="unstyled" size="unstyled"
                         onClick={() => setConfirmDeleteId(lead.leadId)}
-                        className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        className="rounded-lg border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                       >
                         Delete
                       </UiSdkButton>
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
