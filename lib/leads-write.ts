@@ -23,7 +23,6 @@
  * - Submit duplicate guard: same mobile + course within 24 hours.
  */
 
-import { CALLBACK_LEAD_CHANNEL } from '@/lib/callback-requests';
 import { getSupabase } from '@/lib/supabase';
 import { isReviewerRole } from '@/lib/roles';
 import {
@@ -264,12 +263,7 @@ export interface SubmitLeadFields {
 /** Submit a new lead from the portal, straight into Supabase. Advisor
  *  identity is derived server-side; a Team Leader submission lands
  *  Unassigned. Same validation + duplicate guard as the old action. */
-export async function submitLeadToSupabase(
-  user: PortalUser,
-  fields: SubmitLeadFields,
-  /** Server-side callers only: advisor for a Team Leader submission. */
-  options: { assignTo?: string } = {},
-) {
+export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadFields) {
   if (user.role === 'viewer') return { ok: false, error: 'View-only access: viewers cannot submit leads' };
   if (isReviewerRole(user.role)) return { ok: false, error: 'View-only access: reviewers cannot submit leads' };
 
@@ -299,7 +293,7 @@ export async function submitLeadToSupabase(
 
   // Channel must be one the data already knows (Messenger / WhatsApp /
   // Live chat today) — guards against a forged request.
-  if (['Messenger', 'WhatsApp', 'Live chat', CALLBACK_LEAD_CHANNEL].indexOf(channel) === -1) {
+  if (['Messenger', 'WhatsApp', 'Live chat'].indexOf(channel) === -1) {
     const { data: known } = await sb.from('leads').select('sheet_row').eq('channel', channel).limit(1);
     if (!known || known.length === 0) {
       return { ok: false, error: 'Invalid lead source channel: ' + channel };
@@ -327,7 +321,7 @@ export async function submitLeadToSupabase(
   }
 
   const submittedWall = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 19) + '+00:00';
-  const advisorName = user.role === 'advisor' ? user.advisorName : options.assignTo || '';
+  const advisorName = user.role === 'advisor' ? user.advisorName : '';
   const { data: inserted, error: insertError } = await sb
     .from('leads')
     .insert({
@@ -453,6 +447,117 @@ export async function deleteAllTrashedLeadsInSupabase(user: PortalUser, userName
     ok: true,
     deleted: trashed.length,
     leadIds: trashed.map((r) => 'LEAD-' + r.sheet_row),
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+/** Reassign ONE trashed lead back to an advisor (Team Leader only,
+ *  Ismail 2026-12-30). Trash is not a flag: a lead is trashed when
+ *  BOTH statuses are Not Interested, so un-trashing resets them to the
+ *  new-lead starting pair (Pending / Not Called, same as submitLead).
+ *  Assignment is the advisor_name column (advisors are matched by
+ *  normalized name everywhere). Validity renews like a changed open
+ *  save: today (Asia/Dhaka) + 4 days. Remarks are kept; a short
+ *  reassignment line is appended to the follow-up note so the new
+ *  advisor sees where the lead came from. */
+export async function reassignTrashedLead(
+  user: PortalUser,
+  userName: string,
+  id: string,
+  advisorEmail: string,
+) {
+  if (user.role !== 'team-leader') {
+    return { ok: false, error: 'Only the Team Leader can reassign trashed leads.' };
+  }
+  const rowNumber = parseLeadId_(id);
+  if (!rowNumber) return { ok: false, error: 'Invalid lead id: ' + id };
+  const email = String(advisorEmail || '').trim().toLowerCase();
+  if (!email) return { ok: false, error: 'Select an advisor to assign this lead to.' };
+
+  const row = await fetchLeadRow(rowNumber);
+  if (!row) return { ok: false, error: 'Lead not found: ' + id };
+  if (
+    normalizeLeadStatus_(row.lead_status) !== 'Not Interested' ||
+    normalizeCallingStatus_(row.calling_status) !== 'Not Interested'
+  ) {
+    return {
+      ok: false,
+      error: 'This lead is not in the Not Interested trash bin — only trashed leads can be reassigned from here.',
+    };
+  }
+
+  const sb = getSupabase();
+  if (!sb) return { ok: false, error: 'Supabase is not configured.' };
+  const { data: emp, error: empError } = await sb
+    .from('employees')
+    .select('employee_name,email,employment_status')
+    .ilike('email', email)
+    .maybeSingle();
+  if (empError) return { ok: false, error: 'Could not look up the advisor: ' + empError.message };
+  if (!emp || !emp.employee_name) return { ok: false, error: 'Advisor not found.' };
+  if (String(emp.employment_status || '').toLowerCase() === 'inactive') {
+    return { ok: false, error: 'That advisor is inactive — select an active advisor.' };
+  }
+
+  const oldRemarks = String(row.remarks ?? '').trim();
+  const oldNote = String(row.follow_up_note ?? '').trim();
+  const today = todayDhaka();
+  const reassignLine = `Reassigned by Team Leader to ${emp.employee_name} on ${today}.`;
+  const newNote = (oldNote ? oldNote + '\n' + reassignLine : reassignLine).slice(0, MAX_NOTE_LENGTH);
+  const newExpiry = addDaysStr(today, 4);
+
+  const { data: updatedRows, error: updateError } = await sb
+    .from('leads')
+    .update({
+      advisor_name: emp.employee_name,
+      lead_status: 'Pending',
+      calling_status: 'Not Called',
+      follow_up_note: newNote,
+      next_follow_up_expiry: newExpiry,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('sheet_row', rowNumber)
+    // Guard against a race: only un-trash if it is still trashed.
+    .eq('lead_status', row.lead_status)
+    .eq('calling_status', row.calling_status)
+    .select('sheet_row');
+  if (updateError) return { ok: false, error: 'Could not reassign the lead: ' + updateError.message };
+  if (!updatedRows || updatedRows.length === 0) {
+    return { ok: false, error: 'This lead changed just now. Please refresh and try again.' };
+  }
+
+  const historyError = await appendHistory([
+    {
+      leadId: id,
+      rowNumber,
+      updatedByEmail: user.email,
+      updatedByName: userName.trim() || user.advisorName || user.email,
+      role: user.role,
+      oldStatus: 'Not Interested',
+      newStatus: 'Pending',
+      oldCallingStatus: 'Not Interested',
+      newCallingStatus: 'Not Called',
+      oldRemarks,
+      newRemarks: oldRemarks,
+      oldFollowUpNote: oldNote,
+      newFollowUpNote: newNote,
+      newExpiry,
+    },
+  ]);
+  if (historyError) {
+    return {
+      ok: false,
+      error: 'The lead was reassigned, but its history entry could not be recorded. Please tell the Team Leader.',
+    };
+  }
+  const fresh = await fetchLeadRow(rowNumber);
+  return {
+    ok: true,
+    reassigned: true,
+    leadId: id,
+    advisorName: emp.employee_name,
+    advisorEmail: String(emp.email || email).toLowerCase(),
+    data: fresh ? toLead(fresh) : undefined,
     lastSyncedAt: new Date().toISOString(),
   };
 }
