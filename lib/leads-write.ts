@@ -263,7 +263,7 @@ export interface SubmitLeadFields {
 /** Submit a new lead from the portal, straight into Supabase. Advisor
  *  identity is derived server-side; a Team Leader submission lands
  *  Unassigned. Same validation + duplicate guard as the old action. */
-export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadFields) {
+export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadFields, options?: { assignTo?: string }) {
   if (user.role === 'viewer') return { ok: false, error: 'View-only access: viewers cannot submit leads' };
   if (isReviewerRole(user.role)) return { ok: false, error: 'View-only access: reviewers cannot submit leads' };
 
@@ -321,7 +321,7 @@ export async function submitLeadToSupabase(user: PortalUser, fields: SubmitLeadF
   }
 
   const submittedWall = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 19) + '+00:00';
-  const advisorName = user.role === 'advisor' ? user.advisorName : '';
+  const advisorName = user.role === 'advisor' ? user.advisorName : (user.role === 'team-leader' && options?.assignTo ? options.assignTo : '');
   const { data: inserted, error: insertError } = await sb
     .from('leads')
     .insert({
