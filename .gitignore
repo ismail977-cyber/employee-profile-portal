@@ -25,4 +25,6 @@ yarn-error.log*
 
 # vercel
 .vercel
-cloudflared/
+# Cloudflare ingress config is tracked; tunnel credentials stay local.
+/cloudflared/credentials.json
+/cloudflared/*.json

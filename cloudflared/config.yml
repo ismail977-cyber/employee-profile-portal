@@ -1,0 +1,6 @@
+tunnel: cc258dec-f86d-433e-9b70-3c8d350b757c
+credentials-file: /etc/cloudflared/credentials.json
+ingress:
+  - hostname: digital.indiehive.xyz
+    service: http://portal:3000
+  - service: http_status:404

@@ -1,4 +1,4 @@
-name: Build production Docker image
+name: Build and deploy production Docker image
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-docker-build
+  group: production-deploy
   cancel-in-progress: false
 
 jobs:
@@ -24,3 +24,43 @@ jobs:
 
       - name: Build production Docker image
         run: docker build --pull --tag employee-profile-portal:${{ github.sha }} .
+
+  deploy:
+    name: Deploy to ThinkPad
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Prepare SSH credentials
+        env:
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          chmod 600 "$HOME/.ssh/known_hosts" "$RUNNER_TEMP/deploy_key"
+
+      - name: Confirm SSH target is ThinkPad
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: >-
+          ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
+          -o BatchMode=yes -o StrictHostKeyChecking=yes
+          -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
+          'test "$(hostname)" = thinkpad'
+
+      - name: Deploy latest main on ThinkPad
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: >-
+          ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
+          -o BatchMode=yes -o StrictHostKeyChecking=yes
+          -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
+          'cd /Project/10ms_cx_digital_crm && git pull --ff-only origin main &&
+          docker compose -f docker-compose.yml -f docker-compose.server.yml
+          up -d --build --remove-orphans'

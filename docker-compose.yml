@@ -6,6 +6,18 @@ services:
     env_file:
       - .env
     ports:
-      # Put a reverse proxy with HTTPS (Caddy/Nginx) in front of this
-      # port for the public domain. See README-DOCKER.md.
-      - "3000:3000"
+      # Local development access. The production override removes this
+      # host port; cloudflared reaches the app over the Compose network.
+      - "127.0.0.1:3000:3000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: cx-digital-team-portal-tunnel
+    user: "1000:1000"
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro
+    depends_on:
+      - portal
