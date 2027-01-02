@@ -48,7 +48,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: >-
           ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
-          -o BatchMode=yes -o StrictHostKeyChecking=yes
+          -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10
           -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
           'test "$(hostname)" = thinkpad'
 
@@ -59,7 +59,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: >-
           ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
-          -o BatchMode=yes -o StrictHostKeyChecking=yes
+          -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10
           -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
           'cd /Project/10ms_cx_digital_crm && git pull --ff-only origin main &&
           docker compose -f docker-compose.yml -f docker-compose.server.yml
