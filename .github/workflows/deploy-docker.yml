@@ -31,36 +31,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Prepare SSH credentials
-        env:
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      - name: Install NetBird client
         run: |
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
-          chmod 600 "$HOME/.ssh/known_hosts" "$RUNNER_TEMP/deploy_key"
+          curl -fsSL https://pkgs.netbird.io/install.sh -o "$RUNNER_TEMP/netbird-install.sh"
+          NETBIRD_RELEASE=v0.85.2 sh "$RUNNER_TEMP/netbird-install.sh"
 
-      - name: Confirm SSH target is ThinkPad
+      - name: Join the self-hosted NetBird network
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: >-
-          ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
-          -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10
-          -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
-          'test "$(hostname)" = thinkpad'
+          NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
+        run: |
+          sudo netbird up \
+            --management-url https://vpn.indiehive.xyz:443 \
+            --setup-key "$NETBIRD_SETUP_KEY"
 
-      - name: Deploy latest main on ThinkPad
+      - name: Prepare restricted SSH credentials
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          THINKPAD_KNOWN_HOSTS: ${{ secrets.THINKPAD_KNOWN_HOSTS }}
+          THINKPAD_DEPLOY_SSH_KEY: ${{ secrets.THINKPAD_DEPLOY_SSH_KEY }}
+        run: |
+          printf '%s\n' "$THINKPAD_KNOWN_HOSTS" > "$RUNNER_TEMP/thinkpad_known_hosts"
+          printf '%s\n' "$THINKPAD_DEPLOY_SSH_KEY" > "$RUNNER_TEMP/thinkpad_deploy_key"
+          chmod 600 "$RUNNER_TEMP/thinkpad_known_hosts" "$RUNNER_TEMP/thinkpad_deploy_key"
+
+      - name: Wait for ThinkPad SSH over NetBird
+        run: |
+          for attempt in $(seq 1 30); do
+            if timeout 3 bash -c 'echo >/dev/tcp/100.91.37.232/22' 2>/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ThinkPad SSH is not reachable over NetBird. Check its access policy for TCP port 22."
+          exit 1
+
+      - name: Deploy on ThinkPad
         run: >-
-          ssh -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes
-          -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10
-          -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
-          'cd /Project/10ms_cx_digital_crm && git pull --ff-only origin main &&
-          docker compose -f docker-compose.yml -f docker-compose.server.yml
-          up -d --build --remove-orphans'
+          ssh -i "$RUNNER_TEMP/thinkpad_deploy_key"
+          -o UserKnownHostsFile="$RUNNER_TEMP/thinkpad_known_hosts"
+          -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+          -o ConnectTimeout=10 -p 22 arafat@100.91.37.232 deploy
+
+      - name: Disconnect ephemeral NetBird peer
+        if: always()
+        run: sudo netbird down || true

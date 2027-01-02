@@ -40,11 +40,11 @@ reached over HTTPS from the server — nothing else needs to move:
    - Sign in as an advisor (personal Gmail) — only own leads visible.
 ## Deployments
 
-GitHub Actions builds each push to `main`, then connects over SSH and runs
-`git pull --ff-only` and `docker compose up -d --build` on ThinkPad. The
-repository secrets `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`,
-`DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS` provide the SSH target and key.
-The workflow checks that the SSH host is ThinkPad before deploying.
+GitHub Actions builds each push to `main`, joins the self-hosted NetBird
+network with an ephemeral runner peer, then connects to ThinkPad over SSH.
+The SSH key is restricted to the `deploy` command. Repository secrets
+`NETBIRD_SETUP_KEY`, `THINKPAD_DEPLOY_SSH_KEY`, and
+`THINKPAD_KNOWN_HOSTS` provide the NetBird credential and SSH identity.
 
 For a manual update, run `git pull --ff-only` followed by
 `docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build`.
